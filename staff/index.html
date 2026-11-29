@@ -242,7 +242,7 @@ let COSTS={labor:0,extras:0};
 function costOf(o){if(o.cost)return{...o.cost,est:false};const it=INVL.find(i=>i.name===o.fabric),q=o.qty||1;return{fab:(o.invM||0)*(it&&it.cost||0),lab:q*(COSTS.labor||0),ext:q*(COSTS.extras||0),est:true}}
 function profitOf(o){const b=billOf(o),c=costOf(o),cost=c.fab+c.lab+c.ext;return{total:b.total,cost,profit:Math.round((b.total-cost)*100)/100,margin:b.total?Math.round((b.total-cost)/b.total*100):0,c}}
 let SET={};
-async function loadOrders(){try{const r=await api("orders");O=r.orders;if(r.costs)COSTS=r.costs;if(r.settings){SET=r.settings;fillSet()}drawOrders()}catch(e){say("om",e.message,true)}
+async function loadOrders(){try{const r=await api("orders");O=r.orders;if(r.costs)COSTS=r.costs;if(r.settings){SET=r.settings;fillSet()}drawOrders();if(ROLE==="owner"&&!window.__peeked&&window.ACC){window.__peeked=1;ACC.peek()}}catch(e){say("om",e.message,true)}
   if(ROLE!=="staff"){try{ELGINV((await api("inv-list")).items)}catch(e){}loadReqs();drawCamp()}}
 /* طلبات من التطبيق (اطلب بدون زيارة) */
 let RQ=[],CONV=null;const RQS={new:"جديد",confirmed:"تأكد مع العميل",done:"صار طلب",rejected:"مرفوض"};
@@ -372,7 +372,7 @@ $("st_save").onclick=async()=>{say("st_msg","لحظة…");try{SET=(await api("s
 $("setC").querySelector("details").ontoggle=async function(){if(!this.open)return;try{const r=(await api("refs")).refs;$("refL").innerHTML=r.length?r.map((x,i)=>'<div class="row" style="border-bottom:1px solid var(--line);padding:6px 0;flex-wrap:wrap"><b>'+(i<3?["🥇","🥈","🥉"][i]:"")+' '+esc(x.name)+'</b><span class="pill">ملف '+esc(x.file)+'</span><span class="pill ok">'+num(x.count)+' صديق</span><span class="mut" style="font-size:13px;flex-basis:100%">'+x.friends.map(esc).join("، ")+'</span><a class="sm g" target="_blank" rel="noopener" href="'+esc(waTo(x.phone,"هلا "+x.name.split(" ")[0]+"، شكراً إنك دليت أصدقاءك على إليغانزا 🤍 لك عندنا: "+(SET.refReward||"")))+'">اشكره واتساب</a></div>').join(""):'<p class="mut">ما فيه دعوات مسجلة للحين. اكتب «كود الدعوة» في الطلب لما العميل يقول فلان دلّني.</p>'}catch(e){$("refL").textContent=e.message}};
 const dl=(name,blob)=>{const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500)};
 const stamp=()=>new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Riyadh"});
-$("bk_json").onclick=async()=>{say("bk_msg","لحظة، أجمع البيانات…");try{const r=await api("backup");dl("Eleganza-نسخة-احتياطية-"+stamp()+".json",new Blob([JSON.stringify(r,null,1)],{type:"application/json"}));say("bk_msg","نزلت النسخة ✓")}catch(er){say("bk_msg",er.message,true)}};
+$("bk_json").onclick=async()=>{say("bk_msg","لحظة، أجمع البيانات…");try{const r=await api("backup");dl("Eleganza-نسخة-احتياطية-"+stamp()+".json",new Blob([JSON.stringify(r,null,1)],{type:"application/json"}));try{localStorage.setItem("elg_last_backup",Date.now())}catch(e){}say("bk_msg","نزلت النسخة ✓")}catch(er){say("bk_msg",er.message,true)}};
 $("bk_xl").onclick=async()=>{if(!window.XLSX){say("bk_msg","لحظة وجرب مرة ثانية",true);return}say("bk_msg","لحظة…");try{const d=(await api("backup")).data,X=window.XLSX,wb=X.utils.book_new();
   const ords=d.order||[],cnt={};ords.forEach(o=>{if(o.file)cnt[o.file]=(cnt[o.file]||0)+1});
   const ws=X.utils.aoa_to_sheet([["رقم الملف","الاسم","الجوال","عدد الطلبات",...MF.map(m=>m[1]+" (سم)"),"ملاحظات المقاس","تاريخ المقاسات"],...(d.file||[]).sort((a,b)=>String(a.file).localeCompare(String(b.file))).map(f=>{const m=f.meas||{};return[f.file,f.name,f.phone,cnt[f.file]||0,...MF.map(x=>m[x[0]]||""),m.notes||"",f.measAt?new Date(f.measAt).toLocaleDateString("en-CA"):""]})]);
@@ -428,6 +428,6 @@ if(tok)start();else show(false);
 }
 </script>
 <script src="xlsx.min.js" defer></script>
-<script src="acc.js?v=5" defer></script><script src="admin.js?v=1" defer></script>
+<script src="acc.js?v=6" defer></script><script src="admin.js?v=1" defer></script>
 </body>
 </html>

@@ -487,6 +487,37 @@ export default async (req: Request, context: Context) => {
     const costs = ((await s.get("config/costs", { type: "json" })) as any) || { labor: 0, extras: 0 };
     return json(req, { orders: list.sort((a, b) => b.created - a.created).map(({ fails, lockUntil, ...o }) => o), costs, settings: await settings() });
   }
+  /* ===== الخطة المالية: الفواتير الثابتة + الميزانيات + يوم الرواتب ===== */
+  if (action === "plan-get") {
+    const plan = ((await s.get("config/plan", { type: "json" })) as any) || { bills: [], budgets: {}, payday: 27 };
+    const m = /^\d{4}-\d{2}$/.test(String(body.month)) ? body.month : today().slice(0, 7);
+    const paid = await listJSON<any>("billpaid/" + m + "/");
+    return json(req, { plan, paid });
+  }
+  if (action === "plan-save") {
+    const p = body.plan || {};
+    const bills = (Array.isArray(p.bills) ? p.bills : []).slice(0, 40).map((b: any) => ({
+      id: str(b.id, 10) || rid(6), name: str(b.name, 40), cat: str(b.cat, 40) || "مصاريف متنوعة", amount: money2(b.amount),
+      day: Math.max(1, Math.min(31, parseInt(b.day) || 1)), every: b.every === "yearly" ? "yearly" : "monthly",
+      month: Math.max(1, Math.min(12, parseInt(b.month) || 1)), method: str(b.method, 20) || "تحويل بنكي" })).filter((b: any) => b.name);
+    const budgets: Record<string, number> = {};
+    for (const [k, v] of Object.entries(p.budgets || {})) { const n = money2(v); if (n) budgets[str(k, 40)] = n; }
+    const plan = { bills, budgets, payday: Math.max(1, Math.min(31, parseInt(p.payday) || 27)) };
+    await s.setJSON("config/plan", plan); return json(req, { plan });
+  }
+  if (action === "bill-pay") {
+    const m = str(body.month, 7); if (!/^\d{4}-\d{2}$/.test(m)) return err(req, "الشهر غير صحيح");
+    const plan = ((await s.get("config/plan", { type: "json" })) as any) || { bills: [] };
+    const b = (plan.bills || []).find((x: any) => x.id === body.id); if (!b) return err(req, "الفاتورة غير موجودة", 404);
+    const pk = "billpaid/" + m + "/" + b.id;
+    if (body.undo) { const r = (await s.get(pk, { type: "json" })) as any; if (r?.accKey) await s.delete(r.accKey); await s.delete(pk); return json(req, { ok: true }); }
+    if (await s.get(pk)) return err(req, "انقيدت من قبل");
+    const amount = money2(body.amount) || b.amount; if (!amount) return err(req, "اكتب المبلغ");
+    const accKey = "acc/" + today() + "/" + Date.now() + "-" + rid(4);
+    await s.setJSON(accKey, { date: today(), type: "out", amount, cat: b.cat, method: str(body.method, 20) || b.method, note: b.name + " · " + m, order: "", t: Date.now(), auto: true });
+    const rec = { id: b.id, month: m, amount, accKey, t: Date.now() }; await s.setJSON(pk, rec);
+    return json(req, { paid: rec });
+  }
   if (action === "settings-get") return json(req, { settings: await settings() });
   if (action === "settings-set") {
     const v = { review: str(body.review, 300), refFriend: str(body.refFriend, 120), refReward: str(body.refReward, 160) };
