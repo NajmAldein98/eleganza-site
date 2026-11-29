@@ -61,7 +61,11 @@ const str = (v: unknown, n: number) => String(v ?? "").trim().slice(0, n);
 const rid = (n: number) => { const A = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; const b = randomBytes(n); let s = ""; for (const x of b) s += A[x % A.length]; return s; };
 
 type Order = { id: string; cert: string; file?: string; name: string; phone: string; item: string; fabric: string; tailor: string; stage: number;
-  due: string; note: string; created: number; updated: number; done?: number; history: { t: number; stage: number }[]; fails?: number; lockUntil?: number };
+  due: string; note: string; created: number; updated: number; done?: number; history: { t: number; stage: number }[]; fails?: number; lockUntil?: number;
+  qty?: number; unit?: number; disc?: number; pays?: { t: number; amount: number; method: string; key: string }[] };
+// الفاتورة: الإجمالي = العدد × سعر الثوب − الخصم، والمدفوع مجموع الدفعات (كل دفعة تنقيد في الحسابات)
+const money2 = (v: unknown) => { const n = Math.round(Number(v) * 100) / 100; return n > 0 && n < 10000000 ? n : 0; };
+const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Riyadh" });
 
 type CFile = { file: string; name: string; phone: string; meas?: Record<string, string>; measAt?: number; salt?: string; pin?: string; fails?: number; lockUntil?: number; created: number };
 // المقاسات: يضيفها ويعدّلها المدير، ويشوفها الموظفون، وما توصل للعميل أبداً
@@ -341,9 +345,24 @@ export default async (req: Request, context: Context) => {
     if (!fields.name || !fields.item) return err(req, "اكتب اسم العميل ووصف الطلب");
     const stage = Math.max(0, Math.min(STAGES - 1, parseInt(o.stage) || 0));
     const file = await ensureFile(phone, fields.name);
+    const bill = { qty: Math.max(1, Math.min(99, parseInt(o.qty) || 1)), unit: money2(o.unit), disc: money2(o.disc) };
+    const m = cleanMeas(body.meas || {});
+    if (Object.keys(m).length) await update<CFile>("file/" + file, (x) => { x.meas = m; x.measAt = Date.now(); });
+    // دفعة جديدة مع الطلب: تنحفظ في الطلب، وتنقيد دخل في الحسابات لو طلبت
+    const payAmt = money2(body.pay?.amount), payMethod = str(body.pay?.method, 20) || "نقد";
+    const addPay = async (id: string) => {
+      if (!payAmt) return null;
+      let key = "";
+      if (body.pay?.toAcc !== false) {
+        key = "acc/" + today() + "/" + Date.now() + "-" + rid(4);
+        await s.setJSON(key, { date: today(), type: "in", amount: payAmt, cat: "تفصيل ثياب", method: payMethod, note: "دفعة طلب #" + id + " · " + fields.name, order: id, t: Date.now(), auto: true });
+      }
+      return { t: Date.now(), amount: payAmt, method: payMethod, key };
+    };
     if (o.id) {
+      const pay = await addPay(str(o.id, 10));
       const r = await update<Order>("order/" + str(o.id, 10), (x) => {
-        Object.assign(x, fields); x.file = file;
+        Object.assign(x, fields, bill); x.file = file; if (pay) (x.pays = x.pays || []).push(pay);
         if (x.stage !== stage) { x.stage = stage; x.history.push({ t: Date.now(), stage }); if (stage === STAGES - 1 && !x.done) x.done = Date.now(); }
         x.updated = Date.now();
       });
@@ -352,12 +371,31 @@ export default async (req: Request, context: Context) => {
     let n = 1001 + (await s.list({ prefix: "order/" })).blobs.length;
     let order: Order | null = null;
     for (let i = 0; i < 20 && !order; i++, n++) {
-      const cand: Order = { id: String(n), cert: rid(10), file, ...fields, stage, created: Date.now(), updated: Date.now(), history: [{ t: Date.now(), stage }], ...(stage === STAGES - 1 ? { done: Date.now() } : {}) };
+      const cand: Order = { id: String(n), cert: rid(10), file, ...fields, ...bill, pays: [], stage, created: Date.now(), updated: Date.now(), history: [{ t: Date.now(), stage }], ...(stage === STAGES - 1 ? { done: Date.now() } : {}) };
       if ((await s.setJSON("order/" + cand.id, cand, { onlyIfNew: true })).modified) order = cand;
     }
     if (!order) return err(req, "حاول مرة ثانية");
     await s.set("cert/" + order.cert, order.id);
+    const pay = await addPay(order.id);
+    if (pay) { const r = await update<Order>("order/" + order.id, (x) => { (x.pays = x.pays || []).push(pay); }); if (typeof r !== "string") order = r; }
     return json(req, { order });
+  }
+  // حذف دفعة خاطئة: تنشال من الطلب ومن الحسابات
+  if (action === "pay-del") {
+    const t = Number(body.t); let accKey = "";
+    const r = await update<Order>("order/" + str(body.id, 10), (x) => { const p = (x.pays || []).find((y) => y.t === t); if (p) accKey = p.key; x.pays = (x.pays || []).filter((y) => y.t !== t); });
+    if (typeof r === "string") return err(req, r);
+    if (accKey.startsWith("acc/")) await s.delete(accKey);
+    return json(req, { order: r });
+  }
+  // عميل قديم: نجيب ملفه ومقاساته من رقم الجوال
+  if (action === "client-find") {
+    const p = normPhone(body.phone); if (!p) return json(req, { found: false });
+    const fn = await s.get("filephone/" + hkey(p)); if (!fn) return json(req, { found: false });
+    const f = (await s.get("file/" + fn, { type: "json" })) as CFile | null;
+    if (!f) return json(req, { found: false });
+    const orders = (await listJSON<Order>("order/")).filter((o) => o.file === f.file).length;
+    return json(req, { found: true, file: f.file, name: f.name, meas: f.meas || {}, measAt: f.measAt || null, orders });
   }
   if (action === "order-delete") {
     const id = str(body.id, 10);

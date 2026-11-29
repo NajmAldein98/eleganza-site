@@ -65,7 +65,21 @@ textarea{padding:10px 12px;min-height:70px}
 .sheet{position:fixed;inset:0;background:#000b;display:none;place-items:center;z-index:9;padding:16px}.sheet.on{display:grid}
 .label{background:#fff;color:#111;border-radius:16px;padding:22px;text-align:center;width:min(340px,100%);display:grid;gap:8px;justify-items:center}
 .label svg{width:200px;height:200px}.label b{font:700 18px "Reem Kufi"}
-@media print{body *{visibility:hidden}.label,.label *{visibility:visible}.label{position:fixed;inset:0;margin:auto;height:max-content}}
+@media print{body:not(.pdoc) *{visibility:hidden}body:not(.pdoc) .label,body:not(.pdoc) .label *{visibility:visible}.label{position:fixed;inset:0;margin:auto;height:max-content}
+body.pdoc{background:#fff!important}body.pdoc>*:not(#prt){display:none!important}body.pdoc #prt{display:block!important}}
+#prt{display:none;background:#fff;color:#111;font:13px/1.6 "IBM Plex Sans Arabic",Tahoma,sans-serif}
+#prt .doc{max-width:720px;margin:0 auto;padding:6mm}#prt .doc+.doc{break-before:page}
+#prt .dh{display:flex;align-items:center;gap:12px;border-bottom:2px solid #b0915a;padding-bottom:8px;margin-bottom:10px}
+#prt .dh img{height:54px}#prt .dh b{font-size:20px;display:block}#prt .dh .mut,#prt .mut{color:#666}#prt h2{margin:0;font-size:18px;color:#7a5f2c}
+#prt .meta{display:grid;grid-template-columns:1fr 1fr;gap:2px 16px;margin:8px 0}
+#prt table{width:100%;border-collapse:collapse;margin:8px 0}#prt th,#prt td{border:1px solid #ccc;padding:6px 8px;text-align:start}#prt th{background:#f3eee4}
+#prt td.n{text-align:left;font-variant-numeric:tabular-nums;white-space:nowrap}#prt .tot td{font-weight:700}
+#prt .mg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}#prt .mg div{border:1px solid #ccc;border-radius:6px;padding:6px 8px}#prt .mg b{font-size:18px;display:block}
+#prt .ft{display:flex;justify-content:space-between;align-items:flex-end;margin-top:12px;gap:12px}#prt .ft svg{width:90px;height:90px}
+.sub{border:1px solid var(--line);border-radius:14px;padding:12px;margin-top:12px;background:#141311}.sub summary{cursor:pointer;font-weight:700;min-height:32px}.sub h3{margin:0 0 8px;font-size:16px}
+.billsum{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.billsum span{background:#211f1b;border-radius:99px;padding:4px 12px}.billsum b{font-variant-numeric:tabular-nums}
+.chk{display:flex!important;align-items:center;gap:8px;flex-direction:row!important}.chk input{width:auto;min-height:auto}
+.payl{display:flex;gap:8px;align-items:center;border-bottom:1px solid var(--line);padding:6px 0;font-size:14px}
 .hide{display:none!important}
 .msheet{position:fixed;inset:0;background:#000b;display:none;align-items:flex-end;justify-content:center;z-index:9}.msheet.on{display:flex}
 .mbox{background:#181715;border:1px solid var(--line);border-radius:22px 22px 0 0;width:min(620px,100%);max-height:92vh;overflow:auto;padding:18px 16px calc(20px + env(safe-area-inset-bottom));display:grid;gap:12px}
@@ -112,8 +126,19 @@ textarea{padding:10px 12px;min-height:70px}
         <label>المرحلة<select id="o_stage"></select></label>
         <label>ملاحظة داخلية<input id="o_note"></label>
       </div>
+      <details class="sub" id="o_mbox"><summary>📏 المقاسات <span class="mut" id="o_mhint" style="font-weight:400;font-size:14px"></span></summary>
+        <div class="mgrid" id="o_meas" style="margin-top:10px"></div>
+        <label style="margin-top:10px;display:block">ملاحظات المقاس<textarea id="o_mnotes" maxlength="300" placeholder="شكل الكتف، الياقة، الجيوب…"></textarea></label>
+      </details>
+      <div class="sub"><h3>💰 الفاتورة والدفع</h3>
+        <div class="f"><label>عدد الثياب<input id="o_qty" inputmode="numeric" dir="ltr" value="1"></label><label>سعر الثوب (ريال)<input id="o_unit" inputmode="decimal" dir="ltr" placeholder="0"></label><label>خصم (ريال)<input id="o_disc" inputmode="decimal" dir="ltr" placeholder="0"></label></div>
+        <div class="billsum" id="o_sum"></div>
+        <div class="f"><label>دفعة الآن (عربون أو كامل)<input id="o_pay" inputmode="decimal" dir="ltr" placeholder="0"></label><label>طريقة الدفع<select id="o_paym"><option>نقد</option><option>مدى</option><option>فيزا / ماستر</option><option>تحويل بنكي</option><option>تابي</option><option>تمارا</option><option>STC Pay</option></select></label></div>
+        <label class="chk" style="margin-top:8px"><input type="checkbox" id="o_toacc" checked> سجّل الدفعة في الحسابات تلقائياً</label>
+        <div id="o_pays"></div>
+      </div>
       <div class="row" style="margin-top:12px"><button class="btn" type="submit" id="ofB">حفظ الطلب</button><button class="sm hide" type="button" id="ofX">إلغاء التعديل</button></div>
-      <div class="msg" id="om" role="status"></div>
+      <div class="msg" id="om" role="status"></div><div class="row" id="o_after" style="margin-top:8px"></div>
     </form>
     <form class="card row" id="mlf" style="gap:8px"><b style="flex:none">📏 مقاسات ملف</b><input id="mlfn" inputmode="numeric" dir="ltr" placeholder="رقم الملف 10001" style="flex:1;min-width:120px"><button class="sm g" type="submit">افتح</button></form>
     <div class="card"><div class="row"><input id="oq" placeholder="ابحث بالاسم أو رقم الطلب أو الجوال" style="flex:1"><label class="chk"><input type="checkbox" id="oDone"> إظهار الجاهزة</label></div></div>
@@ -156,6 +181,7 @@ textarea{padding:10px 12px;min-height:70px}
 </main>
 </div>
 
+<div id="prt"></div>
 <div class="sheet" id="sheet"><div class="label" id="lbl"></div></div>
 <div class="msheet" id="msheet"><form class="mbox" id="mform"></form></div>
 
@@ -192,17 +218,40 @@ function drawOrders(){const q=$("oq").value.trim(),done=$("oDone").checked;
   const L=O.filter(o=>(done||o.stage<5)&&(!q||[o.id,o.name,o.phone,o.item,o.file||""].join(" ").includes(q))).sort((a,b)=>(late(b)-late(a))||String(a.due||"9").localeCompare(String(b.due||"9")));
   $("ol").innerHTML=L.length?L.map(o=>'<div class="card o"><div class="h"><span class="id">#'+esc(o.id)+'</span><b>'+esc(o.name)+'</b>'+(o.file?'<span class="pill">ملف '+esc(o.file)+'</span>':'')+'<span class="mut">'+esc(o.item)+(o.fabric?' · '+esc(o.fabric):'')+'</span></div>'+
     '<div class="prog">'+STAGES.map((_,i)=>'<i class="'+(i<=o.stage?"on":"")+'"></i>').join("")+'</div>'+
-    '<div class="row"><span class="pill '+(o.stage>=5?"ok":"")+'">'+esc(STAGES[o.stage])+'</span>'+(o.due?'<span class="pill '+(late(o)?"late":"")+'">التسليم '+esc(o.due)+'</span>':'')+(o.tailor?'<span class="pill">'+esc(o.tailor)+'</span>':'')+(o.note?'<span class="mut" style="font-size:14px">'+esc(o.note)+'</span>':'')+'</div>'+
-    '<div class="row">'+(o.file?'<button class="sm" data-a="meas" data-id="'+o.id+'">📏 المقاسات</button>':'')+(o.stage<5?'<button class="sm g" data-a="next" data-id="'+o.id+'">انقل إلى: '+esc(STAGES[o.stage+1])+'</button>':'')+(ROLE==="staff"?(o.stage>0?'<button class="sm" data-a="prev" data-id="'+o.id+'">رجّع إلى: '+esc(STAGES[o.stage-1])+'</button>':''):'<a class="sm g" target="_blank" rel="noopener" href="'+esc(waTo(o.phone,custMsg(o)))+'">واتساب العميل</a><button class="sm" data-a="qr" data-id="'+o.id+'">ملصق الياقة</button><button class="sm" data-a="edit" data-id="'+o.id+'">تعديل</button><button class="sm r" data-a="del" data-id="'+o.id+'">حذف</button>')+'</div></div>').join(""):'<div class="card mut">ما فيه طلبات.</div>'}
+    '<div class="row"><span class="pill '+(o.stage>=5?"ok":"")+'">'+esc(STAGES[o.stage])+'</span>'+(o.due?'<span class="pill '+(late(o)?"late":"")+'">التسليم '+esc(o.due)+'</span>':'')+(o.tailor?'<span class="pill">'+esc(o.tailor)+'</span>':'')+(o.note?'<span class="mut" style="font-size:14px">'+esc(o.note)+'</span>':'')+(ROLE!=="staff"&&billOf(o).total?'<span class="pill '+(billOf(o).left>0?"late":"ok")+'">'+(billOf(o).left>0?"المتبقي "+sar(billOf(o).left):"مدفوع ✓")+'</span>':'')+'</div>'+
+    '<div class="row">'+(o.file?'<button class="sm" data-a="meas" data-id="'+o.id+'">📏 المقاسات</button><button class="sm" data-a="pm" data-id="'+o.id+'">🖨 المقاسات</button>':'')+(ROLE!=="staff"?'<button class="sm" data-a="inv" data-id="'+o.id+'">🖨 الفاتورة</button>':'')+(o.stage<5?'<button class="sm g" data-a="next" data-id="'+o.id+'">انقل إلى: '+esc(STAGES[o.stage+1])+'</button>':'')+(ROLE==="staff"?(o.stage>0?'<button class="sm" data-a="prev" data-id="'+o.id+'">رجّع إلى: '+esc(STAGES[o.stage-1])+'</button>':''):'<a class="sm g" target="_blank" rel="noopener" href="'+esc(waTo(o.phone,custMsg(o)))+'">واتساب العميل</a><button class="sm" data-a="qr" data-id="'+o.id+'">ملصق الياقة</button><button class="sm" data-a="edit" data-id="'+o.id+'">تعديل</button><button class="sm r" data-a="del" data-id="'+o.id+'">حذف</button>')+'</div></div>').join(""):'<div class="card mut">ما فيه طلبات.</div>'}
 async function loadOrders(){try{O=(await api("orders")).orders;drawOrders()}catch(e){say("om",e.message,true)}}
-function fillForm(o){$("o_id").value=o?o.id:"";["name","phone","item","fabric","tailor","due","note"].forEach(k=>$("o_"+k).value=o?o[k]||"":"");$("o_stage").value=o?o.stage:0;$("ofT").textContent=o?"تعديل طلب #"+o.id:"طلب جديد";$("ofX").classList.toggle("hide",!o)}
+function fillForm(o){$("o_id").value=o?o.id:"";["name","phone","item","fabric","tailor","due","note"].forEach(k=>$("o_"+k).value=o?o[k]||"":"");$("o_stage").value=o?o.stage:0;$("ofT").textContent=o?"تعديل طلب #"+o.id:"طلب جديد";$("ofX").classList.toggle("hide",!o)
+  $("o_qty").value=o&&o.qty||1;$("o_unit").value=o&&o.unit||"";$("o_disc").value=o&&o.disc||"";$("o_pay").value="";$("o_toacc").checked=true;$("o_after").innerHTML="";
+  setMeas({});$("o_mhint").textContent="";$("o_mbox").open=false;EDIT=o||null;drawBill();
+  if(o&&o.file)api("meas-get",{file:o.file}).then(r=>{if(EDIT===o){setMeas(r.meas||{});$("o_mhint").textContent=r.measAt?"· محفوظة":"· ما فيه مقاسات"}}).catch(()=>{})}
+let EDIT=null;
+const sar=n=>(Math.round(n*100)/100).toLocaleString("en-US",{maximumFractionDigits:2})+" ر.س";
+function billOf(o){const total=Math.max(0,(o.qty||1)*(o.unit||0)-(o.disc||0)),paid=(o.pays||[]).reduce((a,p)=>a+p.amount,0);return{total,paid,left:Math.max(0,Math.round((total-paid)*100)/100)}}
+function nv(id){return Number(String($(id).value).replace(/[^\d.]/g,""))||0}
+function drawBill(){const o={qty:Math.max(1,parseInt($("o_qty").value)||1),unit:nv("o_unit"),disc:nv("o_disc"),pays:EDIT?EDIT.pays:[]},b=billOf(o),now=nv("o_pay");
+  $("o_sum").innerHTML='<span>الإجمالي <b>'+sar(b.total)+'</b></span><span>المدفوع <b>'+sar(b.paid)+'</b></span>'+(now?'<span>دفعة الآن <b>'+sar(now)+'</b></span>':'')+'<span>المتبقي <b>'+sar(Math.max(0,b.left-now))+'</b></span>';
+  $("o_pays").innerHTML=EDIT&&(EDIT.pays||[]).length?'<div class="mut" style="margin-top:8px">الدفعات السابقة</div>'+EDIT.pays.map(p=>'<div class="payl"><span style="flex:1">'+fmt(p.t)+' · '+esc(p.method)+'</span><b>'+sar(p.amount)+'</b><button class="sm r" type="button" data-pt="'+p.t+'" style="min-height:30px">حذف</button></div>').join(""):""}
+["o_qty","o_unit","o_disc","o_pay"].forEach(i=>$(i).addEventListener("input",drawBill));
+$("o_pays").onclick=async e=>{const b=e.target.closest("[data-pt]");if(!b||!EDIT||!confirm("حذف هذي الدفعة؟ (تنحذف من الحسابات كمان)"))return;
+  try{const r=await api("pay-del",{id:EDIT.id,t:Number(b.dataset.pt)});const i=O.findIndex(x=>x.id===r.order.id);if(i>=0)O[i]=r.order;EDIT=r.order;drawBill();drawOrders()}catch(er){alert(er.message)}};
+function getMeas(){const m={};document.querySelectorAll("#o_meas input").forEach(i=>{if(i.value.trim())m[i.name]=i.value.trim()});if($("o_mnotes").value.trim())m.notes=$("o_mnotes").value.trim();return m}
+function setMeas(m){document.querySelectorAll("#o_meas input").forEach(i=>i.value=m[i.name]||"");$("o_mnotes").value=m.notes||""}
+$("o_phone").addEventListener("change",async()=>{if(EDIT||ROLE==="staff")return;try{const r=await api("client-find",{phone:$("o_phone").value});if(!r.found){$("o_mhint").textContent="· عميل جديد";return}
+  if(!$("o_name").value)$("o_name").value=r.name;const has=Object.keys(r.meas).length;if(has&&!Object.keys(getMeas()).length){setMeas(r.meas);$("o_mbox").open=true}
+  $("o_mhint").textContent="· عميل قديم، ملف "+r.file+(has?" — عبّينا مقاساته المحفوظة":"")}catch(e){}});
 $("ofX").onclick=()=>fillForm(null);
-$("of").onsubmit=async e=>{e.preventDefault();say("om","لحظة…");const order={id:$("o_id").value||undefined,stage:$("o_stage").value};["name","phone","item","fabric","tailor","due","note"].forEach(k=>order[k]=$("o_"+k).value);
-  try{const r=await api("order-save",{order});const i=O.findIndex(x=>x.id===r.order.id);if(i>=0)O[i]=r.order;else O.unshift(r.order);fillForm(null);drawOrders();
-    say("om","تم حفظ الطلب #"+r.order.id+". أرسل للعميل رقم طلبه من زر «واتساب العميل».")}catch(er){say("om",er.message,true)}};
+$("of").onsubmit=async e=>{e.preventDefault();say("om","لحظة…");const order={id:$("o_id").value||undefined,stage:$("o_stage").value,qty:$("o_qty").value,unit:nv("o_unit"),disc:nv("o_disc")};["name","phone","item","fabric","tailor","due","note"].forEach(k=>order[k]=$("o_"+k).value);
+  const pay={amount:nv("o_pay"),method:$("o_paym").value,toAcc:$("o_toacc").checked};
+  try{const r=await api("order-save",{order,meas:getMeas(),pay});const i=O.findIndex(x=>x.id===r.order.id);if(i>=0)O[i]=r.order;else O.unshift(r.order);fillForm(null);drawOrders();
+    say("om","تم حفظ الطلب #"+r.order.id+(pay.amount&&pay.toAcc?" وانقيدت الدفعة في الحسابات":"")+". أرسل للعميل رقم طلبه من زر «واتساب العميل».");
+    $("o_after").innerHTML='<button class="sm g" type="button" id="pa1">🖨 الفاتورة</button><button class="sm" type="button" id="pa2">🖨 المقاسات</button><button class="sm" type="button" id="pa3">🖨 الاثنين</button>';
+    const o=r.order;$("pa1").onclick=()=>printOrder(o,"inv");$("pa2").onclick=()=>printOrder(o,"meas");$("pa3").onclick=()=>printOrder(o,"both")}catch(er){say("om",er.message,true)}};
 $("oq").oninput=drawOrders;$("oDone").onchange=drawOrders;
 $("ol").onclick=async e=>{const b=e.target.closest("[data-a]");if(!b)return;const o=O.find(x=>x.id===b.dataset.id);if(!o)return;
   if(b.dataset.a==="meas"){openMeas(o.file);return}
+  if(b.dataset.a==="inv"){printOrder(o,"inv");return}
+  if(b.dataset.a==="pm"){printOrder(o,"meas");return}
   if(b.dataset.a==="edit"){fillForm(o);scrollTo({top:0,behavior:"smooth"})}
   if(b.dataset.a==="next"||b.dataset.a==="prev"){const to=o.stage+(b.dataset.a==="next"?1:-1);b.disabled=true;
     try{const r=ROLE==="staff"?await api("order-stage",{id:o.id,stage:to}):await api("order-save",{order:{...o,stage:to}});Object.assign(o,r.order);drawOrders()}catch(er){alert(er.message);b.disabled=false}}
@@ -253,13 +302,35 @@ async function openMeas(file){$("mform").innerHTML='<p class="mut">لحظة…</
     $("mform").innerHTML='<div class="row"><h2 style="flex:1;margin:0">مقاسات ملف '+esc(r.file)+'</h2><button class="sm" type="button" id="mclose">إغلاق</button></div><div class="mut">'+esc(r.name)+(r.measAt?' · آخر تعديل '+fmt(r.measAt):' · ما فيه مقاسات للحين')+(ro?' · للعرض فقط':'')+'</div>'+
     '<div class="mgrid">'+MF.map(([k,l,u])=>'<label>'+l+'<input name="'+k+'" inputmode="decimal" dir="ltr" value="'+esc(m[k]||"")+'"'+(ro?' readonly':'')+'><span class="u">'+u+'</span></label>').join("")+'</div>'+
     '<label>ملاحظات (شكل الكتف، الياقة المفضلة، أي تفاصيل)<textarea name="notes"'+(ro?' readonly':'')+'>'+esc(m.notes||"")+'</textarea></label>'+
-    (ro?'':'<button class="btn" type="submit">حفظ المقاسات</button>')+'<div class="msg" id="mmsg" role="status"></div>';
+    '<div class="row">'+(ro?'':'<button class="btn" type="submit" style="flex:1">حفظ المقاسات</button>')+'<button class="sm" type="button" id="mprint">🖨 اطبع</button></div><div class="msg" id="mmsg" role="status"></div>';
+    $("mprint").onclick=()=>{const fd=new FormData($("mform")),mm={};for(const[k,v]of fd.entries())if(String(v).trim())mm[k]=String(v).trim();printDoc(measDoc({file:r.file,name:r.name},mm,null))};
     $("mclose").onclick=()=>$("msheet").classList.remove("on")}
   catch(er){$("mform").innerHTML='<div class="row"><p class="msg bad" style="flex:1">'+esc(er.message)+'</p><button class="sm" type="button" onclick="this.closest(\'.msheet\').classList.remove(\'on\')">إغلاق</button></div>'}}
 $("mform").onsubmit=async e=>{e.preventDefault();if(ROLE==="staff"||!MFILE)return;const fd=new FormData($("mform")),meas={};for(const[k,v]of fd.entries())meas[k]=String(v).trim();
   say("mmsg","لحظة…");try{await api("meas-set",{file:MFILE,meas});say("mmsg","انحفظت المقاسات ✓")}catch(er){say("mmsg",er.message,true)}};
 $("msheet").onclick=e=>{if(e.target.id==="msheet")$("msheet").classList.remove("on")};
 $("mlf").onsubmit=e=>{e.preventDefault();const f=$("mlfn").value.replace(/\D/g,"");if(f)openMeas(f)};
+$("o_meas").innerHTML=MF.map(([k,l,u])=>'<label>'+l+'<input name="'+k+'" inputmode="decimal" dir="ltr"><span class="u">'+u+'</span></label>').join("");
+/* الطباعة: فاتورة العميل وكرت المقاسات للخيّاط */
+const SHOP={name:"إليغانزا للخياطة الرجالية",city:"جدة",wa:"0575300170",site:"eleganza-tailor.com"};
+const dstr=t=>new Date(t||Date.now()).toLocaleDateString("ar-SA-u-ca-gregory-nu-latn",{timeZone:"Asia/Riyadh",year:"numeric",month:"long",day:"numeric"});
+const head=(title,sub)=>'<div class="dh"><img src="/img/logo-crown.png" alt=""><div style="flex:1"><b>'+SHOP.name+'</b><span class="mut">'+SHOP.city+' · واتساب '+SHOP.wa+' · '+SHOP.site+'</span></div><div style="text-align:left"><h2>'+title+'</h2><span class="mut">'+sub+'</span></div></div>';
+function qrSvg(u){if(!window.qrcode)return"";const q=qrcode(0,"M");q.addData(u);q.make();return q.createSvgTag({cellSize:4,margin:0,scalable:true})}
+function invDoc(o){const b=billOf(o);
+  return '<div class="doc">'+head("فاتورة","رقم "+esc(o.id)+" · "+dstr(o.created))+
+  '<div class="meta"><span>العميل: <b>'+esc(o.name)+'</b></span><span>رقم الملف: <b>'+esc(o.file||"—")+'</b></span><span>الجوال: <b dir="ltr">'+esc(o.phone)+'</b></span><span>موعد التسليم: <b>'+(o.due?dstr(o.due+"T12:00:00Z"):"—")+'</b></span></div>'+
+  '<table><thead><tr><th>البيان</th><th>القماش</th><th class="n">العدد</th><th class="n">السعر</th><th class="n">المجموع</th></tr></thead><tbody><tr><td>'+esc(o.item)+'</td><td>'+esc(o.fabric||"—")+'</td><td class="n">'+(o.qty||1)+'</td><td class="n">'+sar(o.unit||0)+'</td><td class="n">'+sar((o.qty||1)*(o.unit||0))+'</td></tr></tbody>'+
+  '<tfoot>'+(o.disc?'<tr><td colspan="4">الخصم</td><td class="n">− '+sar(o.disc)+'</td></tr>':'')+'<tr class="tot"><td colspan="4">الإجمالي</td><td class="n">'+sar(b.total)+'</td></tr><tr><td colspan="4">المدفوع</td><td class="n">'+sar(b.paid)+'</td></tr><tr class="tot"><td colspan="4">المتبقي</td><td class="n">'+sar(b.left)+'</td></tr></tfoot></table>'+
+  ((o.pays||[]).length?'<div class="mut">الدفعات: '+o.pays.map(p=>dstr(p.t)+' — '+sar(p.amount)+' ('+esc(p.method)+')').join(" · ")+'</div>':'')+
+  '<div class="ft"><div><b>شكراً لثقتك بإليغانزا</b><br><span class="mut">تابع ثوبك من التطبيق: '+SHOP.site+'/app — ادخل برقم ملفك وآخر ٤ أرقام من جوالك.<br>امسح الرمز لشهادة ميلاد ثوبك.</span></div>'+qrSvg("https://"+SHOP.site+"/thobe/?c="+o.cert)+'</div></div>'}
+function measDoc(c,m,o){
+  return '<div class="doc">'+head("كرت المقاسات","ملف "+esc(c.file)+" · "+dstr())+
+  '<div class="meta"><span>العميل: <b>'+esc(c.name)+'</b></span>'+(o?'<span>الطلب: <b>#'+esc(o.id)+' · '+esc(o.item)+'</b></span><span>القماش: <b>'+esc(o.fabric||"—")+'</b></span><span>العدد: <b>'+(o.qty||1)+'</b> · التسليم: <b>'+esc(o.due||"—")+'</b></span>'+(o.tailor?'<span>الخيّاط: <b>'+esc(o.tailor)+'</b></span>':''):'')+'</div>'+
+  '<div class="mg">'+MF.map(([k,l,u])=>'<div><span class="mut">'+l+'</span><b><span dir="ltr">'+esc(m[k]||"—")+'</span>'+(m[k]?' <small>'+u+'</small>':'')+'</b></div>').join("")+'</div>'+
+  (m.notes?'<p><b>ملاحظات:</b> '+esc(m.notes)+'</p>':'')+(o&&o.note?'<p><b>ملاحظة الطلب:</b> '+esc(o.note)+'</p>':'')+'</div>'}
+function printDoc(html){$("prt").innerHTML=html;document.body.classList.add("pdoc");const off=()=>{document.body.classList.remove("pdoc");removeEventListener("afterprint",off)};addEventListener("afterprint",off);setTimeout(()=>print(),60)}
+async function printOrder(o,kind){let m={};if(kind!=="inv"&&o.file){try{m=(await api("meas-get",{file:o.file})).meas||{}}catch(e){alert(e.message);return}}
+  printDoc((kind!=="meas"?invDoc(o):"")+(kind!=="inv"?measDoc({file:o.file,name:o.name},m,o):""))}
 const LOAD={orders:loadOrders,prefs:loadPrefs,seats:loadSeats,gifts:loadGifts,acc:()=>window.ACC&&ACC.load()};
 window.STAFF={api,esc,say,role:()=>ROLE};
 async function start(){show(true);
@@ -269,6 +340,6 @@ if(tok)start();else show(false);
 }
 </script>
 <script src="xlsx.min.js" defer></script>
-<script src="acc.js?v=2" defer></script>
+<script src="acc.js?v=3" defer></script>
 </body>
 </html>
