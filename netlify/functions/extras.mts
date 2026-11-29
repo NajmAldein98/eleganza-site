@@ -236,7 +236,30 @@ export default async (req: Request, context: Context) => {
       const c: any = cid ? await ls.get("card/" + cid, { type: "json" }) : null;
       if (c) loyalty = { stamps: (c.stamps || []).length, total: 10, discountAt: 5, discountPending: !!c.discountPending, freePending: c.freePending || 0 };
     } catch {}
-    return json(req, { file: f.file, name: f.name, phone4: f.phone.slice(-4), hasPin: !!f.pin, orders, loyalty });
+    const reqs = (await listJSON<any>("req/")).filter((r) => r.file === f.file).sort((a, b) => b.t - a.t).slice(0, 5)
+      .map((r) => ({ id: r.id, t: r.t, status: r.status, qty: r.qty, fabric: r.fabric, order: r.order || null }));
+    return json(req, { file: f.file, name: f.name, phone4: f.phone.slice(-4), hasPin: !!f.pin, orders, loyalty,
+      hasMeas: !!(f.meas && Object.keys(f.meas).length), measAt: f.measAt || null, reqs });
+  }
+  /* ===== اطلب ثوبك بدون زيارة: العميل يطلب على مقاساته المحفوظة، والمدير يأكد السعر ===== */
+  if (action === "app-fabrics" || action === "app-reorder") {
+    const d = verify(body.token);
+    if (!d || d.role !== "cust") return err(req, "سجّل دخولك من جديد", 401);
+    if (action === "app-fabrics") {
+      const inv = await listJSON<Inv>("inv/");
+      return json(req, { fabrics: inv.filter((i) => i.meters >= 4).map((i) => i.name).sort((a, b) => a.localeCompare(b, "ar")) });
+    }
+    const f = (await s.get("file/" + d.file, { type: "json" })) as CFile | null;
+    if (!f) return err(req, "سجّل دخولك من جديد", 401);
+    if (!f.meas || !Object.keys(f.meas).length) return err(req, "مقاساتك مو محفوظة عندنا للحين، زورنا أول مرة ناخذ مقاسك");
+    const mine = (await listJSON<any>("req/")).filter((r) => r.file === f.file && r.status === "new");
+    if (mine.length >= 3) return err(req, "عندك طلبات قيد المراجعة، بنتواصل معك قريب");
+    const design = Array.isArray(body.design) ? body.design.slice(0, 16).map((x: any) => [str(x?.[0], 30), str(x?.[1], 40)]) : [];
+    const r = { id: "R" + rid(5), file: f.file, name: f.name, phone: f.phone, qty: Math.max(1, Math.min(10, parseInt(body.qty) || 1)),
+      fabric: str(body.fabric, 60), design, fit: str(body.fit, 120), delivery: body.delivery === "delivery" ? "delivery" : "pickup",
+      address: str(body.address, 200), when: str(body.when, 10), note: str(body.note, 300), status: "new", t: Date.now() };
+    await s.setJSON("req/" + r.t + "-" + r.id, r);
+    return json(req, { id: r.id });
   }
 
   if (action === "owner-login") {
@@ -337,6 +360,27 @@ export default async (req: Request, context: Context) => {
       closes: cl.filter((c) => (!ok(from) || c.date >= from) && (!ok(to) || c.date <= to)), targets });
   }
   if (action === "order-deliver") return deliver(req, body);
+  if (action === "reqs") {
+    const { blobs } = await s.list({ prefix: "req/" });
+    const rows = await Promise.all(blobs.map(async (b) => ({ key: b.key, ...((await s.get(b.key, { type: "json" })) as any) })));
+    return json(req, { reqs: rows.sort((a, b) => b.t - a.t).slice(0, 100) });
+  }
+  if (action === "req-status") {
+    const key = str(body.key, 80); if (!key.startsWith("req/")) return err(req, "غير موجود", 404);
+    const st = ["new", "confirmed", "done", "rejected"].includes(body.status) ? body.status : "";
+    if (!st) return err(req, "حالة غير معروفة");
+    const r = await update<any>(key, (x) => { x.status = st; if (body.order) x.order = str(body.order, 10); x.updated = Date.now(); });
+    return typeof r === "string" ? err(req, r) : json(req, { req: { key, ...r } });
+  }
+  // حملة الموسم: العملاء اللي مقاساتهم محفوظة
+  if (action === "meas-clients") {
+    const files = (await listJSON<CFile>("file/")).filter((f) => f.meas && Object.keys(f.meas).length);
+    const orders = await listJSON<Order>("order/");
+    const last: Record<string, { t: number; n: number }> = {};
+    for (const o of orders) if (o.file) { const x = last[o.file] || { t: 0, n: 0 }; x.n++; x.t = Math.max(x.t, o.created); last[o.file] = x; }
+    return json(req, { clients: files.map((f) => ({ file: f.file, name: f.name, phone: f.phone, measAt: f.measAt || null, lastOrder: last[f.file]?.t || null, orders: last[f.file]?.n || 0 }))
+      .sort((a, b) => (a.lastOrder || 0) - (b.lastOrder || 0)) });
+  }
   /* ===== تقفيل الصندوق اليومي ===== */
   if (action === "close-set") {
     const date = str(body.date, 10); if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return err(req, "التاريخ غير صحيح");

@@ -158,6 +158,7 @@ function vHome(){if(!S.me)return vLogin();const m=S.me,n=first();
  let h=`<div class="saleh"><div class="av">${SALEH()}</div><div class="bubble"><div class="ttl">${L("العم صالح","Uncle Saleh")}</div><span id="salehTxt" class="typing" data-t="${esc(line)}"><span></span><span></span><span></span></span></div></div>`;
  if(lead)h+=`<section class="vbox hero">${vid(CLIP[lead.stage])}${capTag(lead.stage)}<div class="ov"></div><div class="tx"><div class="kick" style="color:#E3CB93">${L("طلب","Order")} ${num(lead.id)} · ${esc(STAGES()[lead.stage])}</div><h2 class="h2" style="margin-top:4px">${lead.stage===5?L("ثوبك جاهز للاستلام 🎉","Your thobe is ready for pickup 🎉"):L("ثوبك في الطريق إليك","Your thobe is on its way")}</h2></div></section>`;
  h+=[...active,...ready].map(o=>`<section class="card"><div class="kick">${L("طلب","Order")} ${num(o.id)}</div><h2 class="h2" style="margin-top:4px">${esc(o.item)}</h2><div class="mute">${o.fabric?esc(o.fabric)+" · ":""}${o.due&&o.stage<5?L("التسليم المتوقع ","Expected ")+dueTxt(o.due):""}</div>${timeline(o)}${o.cert?`<a class="btn ghost" style="margin-top:12px" href="../thobe/?c=${encodeURIComponent(o.cert)}" target="_blank" rel="noopener">${L("شهادة ميلاد ثوبك","Your thobe's birth certificate")}</a>`:""}</section>`).join("");
+ h+=reorderCard();
  h+=`<section><div class="kick" style="margin-bottom:8px">${L("رحلة الطلب","Order journey")}</div><div class="jclips">${STAGES().map((t,i)=>`<button class="jclip${lead&&lead.stage===i?" cur":""}" data-act="clip" data-i="${i}">${vid(CLIP[i],'preload="metadata"')}${capTag(i)}<span><b>${num(i+1)}</b>${esc(t)}</span></button>`).join("")}</div></section>`;
  if(!active.length&&!ready.length)h+=`<section class="card"><div class="empty">${L("ما عندك طلبات مفتوحة.","You have no open orders.")}<br><a class="btn" style="margin-top:14px" href="${wa(L("السلام عليكم، أبغى أحجز موعد مقاس — ملف رقم ","Hello, I'd like to book a fitting — file no. ")+m.file)}" target="_blank" rel="noopener">${L("احجز موعد مقاس","Book a fitting")}</a></div></section>`;
  const s=S.seats;if(s&&s.open&&s.total){const c=2*Math.PI*48,off=c*(1-s.left/s.total);
@@ -222,6 +223,27 @@ function thobeReal(D,model){
   return '<svg viewBox="0 '+(model?"50 400 530":"0 400 615")+'" role="img" aria-label="'+L("معاينة الثوب","Thobe preview")+'">'+s+'</svg>'}
 
 /* ===== صمّم ===== */
+/* ===== اطلب ثوبك بدون زيارة ===== */
+const RS={new:["قيد المراجعة، بنتواصل معك للتأكيد","Under review, we'll contact you to confirm"],confirmed:["تأكد طلبك ✓","Your order is confirmed ✓"],done:["صار طلب رسمي، تابعه من فوق","It's now an order, track it above"],rejected:["تواصل معنا بخصوصه","Please contact us about it"]};
+function reorderCard(){const m=S.me;if(!m)return"";
+ const rq=(m.reqs||[]).filter(r=>r.status!=="done"||Date.now()-r.t<7*864e5);
+ let h=rq.map(r=>`<section class="card"><div class="kick">${L("طلب من التطبيق","App request")} ${esc(r.id)}</div><b>${num(r.qty)} ${L("ثوب","thobe(s)")}${r.fabric?" · "+esc(r.fabric):""}</b><div class="mute">${L(...(RS[r.status]||RS.new))}</div></section>`).join("");
+ if(m.hasMeas)h+=`<section class="card gold"><div class="kick" style="color:#fff">${L("جديد · حصري لعملائنا","New · for our clients")}</div><h2 class="h2" style="margin:4px 0 6px;color:#fff">${L("اطلب ثوبك بدون ما تزورنا","Order your thobe without visiting")}</h2><p style="margin:0 0 12px;color:#fff">${L("مقاساتك محفوظة عندنا. اختر القماش والتصميم، ونفصّل لك ونسلّمك.","Your measurements are saved with us. Pick the fabric and design — we tailor and deliver.")}</p><button class="btn" data-act="reorder" style="background:#fff;color:#111">${L("ابدأ الطلب","Start the order")}</button></section>`;
+ else h+=`<section class="card"><div class="mute">${L("بعد أول زيارة نحفظ مقاساتك، وبعدها تطلب ثيابك من جوالك بدون زيارة.","After your first visit we save your measurements — then you can order from your phone.")}</div></section>`;
+ return h}
+function reorderSheet(fabs){const R=S.RO,D=S.D;
+ const ch=(k,v,t)=>`<button class="chip ${R[k]===v?"on":""}" data-act="ro" data-k="${k}" data-v="${esc(v)}">${esc(t)}</button>`;
+ sheet(`<div class="kick">${L("اطلب على مقاساتك","Order on your measurements")}</div><h2 class="h2">${L("ثوبك الجديد","Your new thobe")}</h2>
+ <h3>${L("القماش","Fabric")}</h3><div class="chips">${ch("fabric","",L("أختار في المحل / ساعدوني","Help me choose"))}${fabs.map(f=>ch("fabric",f,f)).join("")}</div>
+ <h3>${L("كم ثوب؟","How many?")}</h3><div class="row" style="gap:10px"><button class="chip" data-act="roQ" data-d="-1">−</button><b style="font-size:22px;min-width:2ch;text-align:center">${num(R.qty)}</b><button class="chip" data-act="roQ" data-d="1">+</button></div>
+ <h3>${L("التصميم","Design")}</h3><ul class="sumbox">${rows(D).map(([t,k])=>`<li><span>${esc(t)}:</span> ${esc(lab(k,D[k]))}</li>`).join("")}</ul><button class="btn ghost" data-go="studio" style="margin-top:6px">${L("عدّل التصميم في الاستوديو","Edit design in the studio")}</button>
+ <h3>${L("المقاس","Fit")}</h3><div class="chips">${ch("fit","same",L("نفس مقاسي المحفوظ","Same saved size"))}${ch("fit","adj",L("أبي تعديل بسيط","Small adjustment"))}</div>${R.fit==="adj"?`<input class="in" id="roFit" placeholder="${L("مثال: أطول ٢ سم، أوسع شوي من الصدر","e.g. 2cm longer, a bit wider at the chest")}" value="${esc(R.fitT||"")}">`:""}
+ <h3>${L("الاستلام","Pickup")}</h3><div class="chips">${ch("delivery","pickup",L("أستلم من المحل","Pick up in store"))}${ch("delivery","delivery",L("توصيل لبيتي","Deliver to me"))}</div>${R.delivery==="delivery"?`<input class="in" id="roAddr" placeholder="${L("الحي والعنوان أو رابط الموقع","District & address or location link")}" value="${esc(R.addr||"")}">`:""}
+ <h3>${L("تبيه قبل تاريخ؟ (اختياري)","Needed by? (optional)")}</h3><input class="in" id="roWhen" type="date" dir="ltr" value="${esc(R.when||"")}">
+ <input class="in" id="roNote" placeholder="${L("ملاحظة (اختياري)","Note (optional)")}" value="${esc(R.note||"")}" style="margin-top:10px">
+ <button class="btn" data-act="roGo" style="margin-top:14px">${L("أرسل الطلب","Send the order")}</button><div class="msg" id="roMsg"></div>
+ <p class="mute" style="margin:8px 0 0;font-size:13px">${L("بنتواصل معك نأكد السعر وموعد التسليم قبل ما نبدأ.","We'll confirm price and delivery date with you before we start.")}</p>`)}
+function roKeep(){const g=id=>{const e=$(id);return e?e.value:undefined};const R=S.RO;["roFit:fitT","roAddr:addr","roWhen:when","roNote:note"].forEach(x=>{const[i,k]=x.split(":");const v=g(i);if(v!==undefined)R[k]=v})}
 function rows(st){return [[L("اللون","Colour"),"color"]].concat(GROUPS.filter(g=>shown(g,st)).map(g=>[gt(g,st),g.k]))}
 function designMsg(){return L("السلام عليكم، هذي اختياراتي لثوب من إليغانزا","Hello, here are my choices for an Eleganza thobe")+(S.me?L(" (ملف "," (file ")+S.me.file+")":"")+":\n"+rows(S.D).map(([t,k])=>"• "+t+": "+lab(k,S.D[k])).join("\n")}
 function vStudio(){const D=S.D;
@@ -232,6 +254,7 @@ function vStudio(){const D=S.D;
  <section class="card cfgs">${opts}</section></div>
  <section class="card"><b class="ttl h3">${L("بطاقة طلبك","Your order card")}</b><ul class="sumbox" style="margin-top:8px">${rows(D).map(([t,k])=>`<li><span>${esc(t)}:</span> ${esc(lab(k,D[k]))}</li>`).join("")}</ul></section>
  <button class="btn" data-act="runway">${L("شاهد ثوبك على منصة العرض","See your thobe on the runway")}</button>
+ ${S.me&&S.me.hasMeas?`<button class="btn" data-act="reorder">${L("اطلب هذا التصميم على مقاساتي","Order this design on my measurements")}</button>`:""}
  <a class="btn ghost" href="${wa(designMsg())}" target="_blank" rel="noopener">${L("أرسل اختياراتي واتساب","Send my choices on WhatsApp")}</a>
  <p class="mute" style="text-align:center;margin:0">${L("التطريز والقماش النهائي نثبّتها معك في المحل، والتصاميم الخاصة تشوفها عندنا.","We confirm embroidery and the final fabric with you in store; private designs are shown there.")}</p>`}
 
@@ -281,10 +304,18 @@ function go(t){S.tab=t;closeSheet();render();const app=document.querySelector(".
 
 document.addEventListener("click",e=>{
  const tb=e.target.closest("[data-tab]");if(tb){go(tb.dataset.tab);return}
- const g=e.target.closest("[data-go]");if(g){go(g.dataset.go);return}
+ const g=e.target.closest("[data-go]");if(g){if($("sheet").classList.contains("open"))closeSheet();go(g.dataset.go);return}
  if(e.target.id==="sheet"){closeSheet();return}
  const a=e.target.closest("[data-act]");if(!a)return;const act=a.dataset.act;
  if(act==="close")closeSheet();
+ if(act==="reorder"){S.RO=S.RO||{qty:1,fabric:"",fit:"same",delivery:"pickup"};reorderSheet(S.FABS||[]);if(!S.FABS)api("app-fabrics",{token:S.tok}).then(r=>{S.FABS=r.fabrics;if($("roMsg")){roKeep();reorderSheet(S.FABS)}}).catch(()=>{S.FABS=[]})}
+ if(act==="ro"){roKeep();S.RO[a.dataset.k]=a.dataset.v;const y=$("sheetIn").scrollTop;reorderSheet(S.FABS||[]);$("sheetIn").scrollTop=y}
+ if(act==="roQ"){roKeep();S.RO.qty=Math.max(1,Math.min(10,S.RO.qty+Number(a.dataset.d)));const y=$("sheetIn").scrollTop;reorderSheet(S.FABS||[]);$("sheetIn").scrollTop=y}
+ if(act==="roGo"){roKeep();const R=S.RO,m=$("roMsg");if(R.delivery==="delivery"&&!(R.addr||"").trim()){m.classList.add("bad");m.textContent=L("اكتب عنوان التوصيل","Enter the delivery address");return}
+  m.classList.remove("bad");m.textContent=L("لحظة…","One moment…");a.disabled=true;
+  api("app-reorder",{token:S.tok,qty:R.qty,fabric:R.fabric,design:rows(S.D).map(([t,k])=>[t,lab(k,S.D[k])]),fit:R.fit==="adj"?(R.fitT||L("تعديل بسيط","small adjustment")):"",delivery:R.delivery,address:R.addr||"",when:R.when||"",note:R.note||""})
+  .then(async r=>{S.RO=null;await loadMe();render();sheet(`<div style="text-align:center"><div style="font-size:54px">🎉</div><h2 class="h2">${L("وصلنا طلبك","We got your order")} ${esc(r.id)}</h2><p>${L("بنراجعه ونتواصل معك نأكد السعر وموعد التسليم.","We'll review it and contact you to confirm price and date.")}</p><a class="btn" href="${wa(L("السلام عليكم، أرسلت طلب من التطبيق رقم ","Hello, I sent an app order no. ")+r.id+L(" — ملف "," — file ")+S.me.file)}" target="_blank" rel="noopener">${L("نبّه المحل واتساب","Notify the shop on WhatsApp")}</a></div>`);burst(document.querySelector("#sheetIn .btn"))})
+  .catch(er=>{a.disabled=false;m.classList.add("bad");m.textContent=er.message})}
  if(act==="opt"){S.D[a.dataset.k]=a.dataset.v;LS.set("elg_design2",JSON.stringify(S.D));const y=scrollY;render();scrollTo(0,y)}
  if(act==="runway"){sheet(`<div class="runway"><video id="runV" src="../media/runway.mp4" poster="../media/runway.jpg" autoplay muted loop playsinline></video><span class="light l1"></span><span class="light l2"></span><div class="floor"></div><div class="model">${thobeReal(S.D,true)}</div><div class="flash"></div><div class="name">${esc(lab("color",S.D.color))} · ${esc(lab("collar",S.D.collar))} · ${esc(lab("sleeve",S.D.sleeve))}</div><button class="snd" id="runS" type="button">🔇 ${L("الصوت","Sound")}</button></div><a class="btn" href="${wa(designMsg())}" target="_blank" rel="noopener">${L("أرسل اختياراتي واتساب","Send my choices on WhatsApp")}</a>`);
   const v=$("runV"),b=$("runS");b.onclick=()=>{v.muted=!v.muted;b.textContent=(v.muted?"🔇 ":"🔊 ")+L("الصوت","Sound");if(!v.muted)v.play().catch(()=>{})}}
