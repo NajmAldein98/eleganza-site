@@ -63,7 +63,10 @@ const rid = (n: number) => { const A = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; const
 type Order = { id: string; cert: string; file?: string; name: string; phone: string; item: string; fabric: string; tailor: string; stage: number;
   due: string; note: string; created: number; updated: number; done?: number; history: { t: number; stage: number }[]; fails?: number; lockUntil?: number };
 
-type CFile = { file: string; name: string; phone: string; salt?: string; pin?: string; fails?: number; lockUntil?: number; created: number };
+type CFile = { file: string; name: string; phone: string; meas?: Record<string, string>; measAt?: number; salt?: string; pin?: string; fails?: number; lockUntil?: number; created: number };
+// المقاسات: يضيفها ويعدّلها المدير، ويشوفها الموظفون، وما توصل للعميل أبداً
+const MEAS_KEYS = ["length", "shoulder", "chest", "waist", "hip", "sleeve", "arm", "neck", "cuff", "hem", "notes"];
+const cleanMeas = (m: any) => { const o: Record<string, string> = {}; for (const k of MEAS_KEYS) { const v = str(m?.[k], k === "notes" ? 300 : 12); if (v) o[k] = v; } return o; };
 const pinHash = (pin: string, salt: string) => scryptSync(pin, salt, 32).toString("hex");
 // ملف العميل: رقم ثابت لكل جوال، يتولّد أول مرة يتسجّل له طلب
 async function ensureFile(phone: string, name: string): Promise<string> {
@@ -250,6 +253,11 @@ export default async (req: Request, context: Context) => {
       return json(req, { role: "staff", orders: list.sort((a, b) => b.created - a.created).map((o) => ({
         id: o.id, file: o.file, name: o.name, item: o.item, fabric: o.fabric, tailor: o.tailor, stage: o.stage, due: o.due, note: o.note, created: o.created })) });
     }
+    if (action === "meas-get") {
+      const f = (await s.get("file/" + str(body.file, 8), { type: "json" })) as CFile | null;
+      if (!f) return err(req, "الملف غير موجود", 404);
+      return json(req, { file: f.file, name: f.name, meas: f.meas || {}, measAt: f.measAt || null, canEdit: false });
+    }
     if (action === "order-stage") {
       const stage = Math.max(0, Math.min(STAGES - 1, parseInt(body.stage)));
       if (isNaN(stage)) return err(req, "مرحلة غير صحيحة");
@@ -265,6 +273,15 @@ export default async (req: Request, context: Context) => {
   /* ===== للمالك فقط ===== */
   if (!ownerOk(body.token)) return err(req, "للمالك فقط", 401);
 
+  if (action === "meas-get") {
+    const f = (await s.get("file/" + str(body.file, 8), { type: "json" })) as CFile | null;
+    if (!f) return err(req, "الملف غير موجود", 404);
+    return json(req, { file: f.file, name: f.name, meas: f.meas || {}, measAt: f.measAt || null, canEdit: true });
+  }
+  if (action === "meas-set") {
+    const r = await update<CFile>("file/" + str(body.file, 8), (x) => { x.meas = cleanMeas(body.meas); x.measAt = Date.now(); });
+    return typeof r === "string" ? err(req, r) : json(req, { ok: true, meas: r.meas, measAt: r.measAt });
+  }
   if (action === "staff-code-set") {
     const c = str(body.code, 8);
     if (!/^\d{4}$/.test(c)) return err(req, "رمز الموظفين لازم يكون ٤ أرقام");

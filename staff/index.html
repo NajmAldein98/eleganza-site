@@ -62,6 +62,13 @@ textarea{padding:10px 12px;min-height:70px}
 .label svg{width:200px;height:200px}.label b{font:700 18px "Reem Kufi"}
 @media print{body *{visibility:hidden}.label,.label *{visibility:visible}.label{position:fixed;inset:0;margin:auto;height:max-content}}
 .hide{display:none!important}
+.msheet{position:fixed;inset:0;background:#000b;display:none;align-items:flex-end;justify-content:center;z-index:9}.msheet.on{display:flex}
+.mbox{background:#181715;border:1px solid var(--line);border-radius:22px 22px 0 0;width:min(620px,100%);max-height:92vh;overflow:auto;padding:18px 16px calc(20px + env(safe-area-inset-bottom));display:grid;gap:12px}
+.mgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
+.mgrid label{position:relative}
+.mgrid input{padding:0 40px 0 12px}
+.mgrid .u{position:absolute;right:12px;bottom:13px;color:var(--mut);font-size:13px;pointer-events:none}
+.mbox input[readonly],.mbox textarea[readonly]{background:#141311;border-color:#2e2b26;color:var(--iv)}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
 </head>
@@ -102,6 +109,7 @@ textarea{padding:10px 12px;min-height:70px}
       <div class="row" style="margin-top:12px"><button class="btn" type="submit" id="ofB">حفظ الطلب</button><button class="sm hide" type="button" id="ofX">إلغاء التعديل</button></div>
       <div class="msg" id="om" role="status"></div>
     </form>
+    <form class="card row" id="mlf" style="gap:8px"><b style="flex:none">📏 مقاسات ملف</b><input id="mlfn" inputmode="numeric" dir="ltr" placeholder="رقم الملف 10001" style="flex:1;min-width:120px"><button class="sm g" type="submit">افتح</button></form>
     <div class="card"><div class="row"><input id="oq" placeholder="ابحث بالاسم أو رقم الطلب أو الجوال" style="flex:1"><label class="chk"><input type="checkbox" id="oDone"> إظهار الجاهزة</label></div></div>
     <div id="ol" style="display:grid;gap:12px;margin-top:12px"></div>
     <form class="card owner-only" id="scf" style="margin-top:16px">
@@ -141,6 +149,7 @@ textarea{padding:10px 12px;min-height:70px}
 </div>
 
 <div class="sheet" id="sheet"><div class="label" id="lbl"></div></div>
+<div class="msheet" id="msheet"><form class="mbox" id="mform"></form></div>
 
 <script>
 {
@@ -176,7 +185,7 @@ function drawOrders(){const q=$("oq").value.trim(),done=$("oDone").checked;
   $("ol").innerHTML=L.length?L.map(o=>'<div class="card o"><div class="h"><span class="id">#'+esc(o.id)+'</span><b>'+esc(o.name)+'</b>'+(o.file?'<span class="pill">ملف '+esc(o.file)+'</span>':'')+'<span class="mut">'+esc(o.item)+(o.fabric?' · '+esc(o.fabric):'')+'</span></div>'+
     '<div class="prog">'+STAGES.map((_,i)=>'<i class="'+(i<=o.stage?"on":"")+'"></i>').join("")+'</div>'+
     '<div class="row"><span class="pill '+(o.stage>=5?"ok":"")+'">'+esc(STAGES[o.stage])+'</span>'+(o.due?'<span class="pill '+(late(o)?"late":"")+'">التسليم '+esc(o.due)+'</span>':'')+(o.tailor?'<span class="pill">'+esc(o.tailor)+'</span>':'')+(o.note?'<span class="mut" style="font-size:14px">'+esc(o.note)+'</span>':'')+'</div>'+
-    '<div class="row">'+(o.stage<5?'<button class="sm g" data-a="next" data-id="'+o.id+'">انقل إلى: '+esc(STAGES[o.stage+1])+'</button>':'')+(ROLE==="staff"?(o.stage>0?'<button class="sm" data-a="prev" data-id="'+o.id+'">رجّع إلى: '+esc(STAGES[o.stage-1])+'</button>':''):'<a class="sm g" target="_blank" rel="noopener" href="'+esc(waTo(o.phone,custMsg(o)))+'">واتساب العميل</a><button class="sm" data-a="qr" data-id="'+o.id+'">ملصق الياقة</button><button class="sm" data-a="edit" data-id="'+o.id+'">تعديل</button><button class="sm r" data-a="del" data-id="'+o.id+'">حذف</button>')+'</div></div>').join(""):'<div class="card mut">ما فيه طلبات.</div>'}
+    '<div class="row">'+(o.file?'<button class="sm" data-a="meas" data-id="'+o.id+'">📏 المقاسات</button>':'')+(o.stage<5?'<button class="sm g" data-a="next" data-id="'+o.id+'">انقل إلى: '+esc(STAGES[o.stage+1])+'</button>':'')+(ROLE==="staff"?(o.stage>0?'<button class="sm" data-a="prev" data-id="'+o.id+'">رجّع إلى: '+esc(STAGES[o.stage-1])+'</button>':''):'<a class="sm g" target="_blank" rel="noopener" href="'+esc(waTo(o.phone,custMsg(o)))+'">واتساب العميل</a><button class="sm" data-a="qr" data-id="'+o.id+'">ملصق الياقة</button><button class="sm" data-a="edit" data-id="'+o.id+'">تعديل</button><button class="sm r" data-a="del" data-id="'+o.id+'">حذف</button>')+'</div></div>').join(""):'<div class="card mut">ما فيه طلبات.</div>'}
 async function loadOrders(){try{O=(await api("orders")).orders;drawOrders()}catch(e){say("om",e.message,true)}}
 function fillForm(o){$("o_id").value=o?o.id:"";["name","phone","item","fabric","tailor","due","note"].forEach(k=>$("o_"+k).value=o?o[k]||"":"");$("o_stage").value=o?o.stage:0;$("ofT").textContent=o?"تعديل طلب #"+o.id:"طلب جديد";$("ofX").classList.toggle("hide",!o)}
 $("ofX").onclick=()=>fillForm(null);
@@ -185,6 +194,7 @@ $("of").onsubmit=async e=>{e.preventDefault();say("om","لحظة…");const orde
     say("om","تم حفظ الطلب #"+r.order.id+". أرسل للعميل رقم طلبه من زر «واتساب العميل».")}catch(er){say("om",er.message,true)}};
 $("oq").oninput=drawOrders;$("oDone").onchange=drawOrders;
 $("ol").onclick=async e=>{const b=e.target.closest("[data-a]");if(!b)return;const o=O.find(x=>x.id===b.dataset.id);if(!o)return;
+  if(b.dataset.a==="meas"){openMeas(o.file);return}
   if(b.dataset.a==="edit"){fillForm(o);scrollTo({top:0,behavior:"smooth"})}
   if(b.dataset.a==="next"||b.dataset.a==="prev"){const to=o.stage+(b.dataset.a==="next"?1:-1);b.disabled=true;
     try{const r=ROLE==="staff"?await api("order-stage",{id:o.id,stage:to}):await api("order-save",{order:{...o,stage:to}});Object.assign(o,r.order);drawOrders()}catch(er){alert(er.message);b.disabled=false}}
@@ -227,6 +237,21 @@ $("scf").onsubmit=async e=>{e.preventDefault();const c=$("sc_code").value.replac
 function applyRole(){const st=ROLE==="staff";document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("hide",st&&b.dataset.v!=="orders"));
   $("of").classList.toggle("hide",st);$("scf").classList.toggle("hide",st);document.querySelector(".top h1").textContent=st?"صفحة الفريق · موظف":"صفحة الفريق · المدير";
   if(st){document.querySelectorAll(".tab").forEach(x=>x.setAttribute("aria-pressed",String(x.dataset.v==="orders")));["prefs","seats","gifts"].forEach(v=>$(v).classList.add("hide"));$("orders").classList.remove("hide")}}
+/* المقاسات: المدير يضيف ويعدّل، والموظف يشوف بس */
+const MF=[["length","طول الثوب","سم"],["shoulder","الكتف","سم"],["chest","الصدر","سم"],["waist","الخصر","سم"],["hip","الورك","سم"],["sleeve","طول الكم","سم"],["arm","وسع الذراع","سم"],["neck","الرقبة","سم"],["cuff","الكبك / المعصم","سم"],["hem","وسع الذيل","سم"]];
+let MFILE=null;
+async function openMeas(file){$("mform").innerHTML='<p class="mut">لحظة…</p>';$("msheet").classList.add("on");
+  try{const r=await api("meas-get",{file});MFILE=r.file;const ro=!r.canEdit,m=r.meas||{};
+    $("mform").innerHTML='<div class="row"><h2 style="flex:1;margin:0">مقاسات ملف '+esc(r.file)+'</h2><button class="sm" type="button" id="mclose">إغلاق</button></div><div class="mut">'+esc(r.name)+(r.measAt?' · آخر تعديل '+fmt(r.measAt):' · ما فيه مقاسات للحين')+(ro?' · للعرض فقط':'')+'</div>'+
+    '<div class="mgrid">'+MF.map(([k,l,u])=>'<label>'+l+'<input name="'+k+'" inputmode="decimal" dir="ltr" value="'+esc(m[k]||"")+'"'+(ro?' readonly':'')+'><span class="u">'+u+'</span></label>').join("")+'</div>'+
+    '<label>ملاحظات (شكل الكتف، الياقة المفضلة، أي تفاصيل)<textarea name="notes"'+(ro?' readonly':'')+'>'+esc(m.notes||"")+'</textarea></label>'+
+    (ro?'':'<button class="btn" type="submit">حفظ المقاسات</button>')+'<div class="msg" id="mmsg" role="status"></div>';
+    $("mclose").onclick=()=>$("msheet").classList.remove("on")}
+  catch(er){$("mform").innerHTML='<div class="row"><p class="msg bad" style="flex:1">'+esc(er.message)+'</p><button class="sm" type="button" onclick="this.closest(\'.msheet\').classList.remove(\'on\')">إغلاق</button></div>'}}
+$("mform").onsubmit=async e=>{e.preventDefault();if(ROLE==="staff"||!MFILE)return;const fd=new FormData($("mform")),meas={};for(const[k,v]of fd.entries())meas[k]=String(v).trim();
+  say("mmsg","لحظة…");try{await api("meas-set",{file:MFILE,meas});say("mmsg","انحفظت المقاسات ✓")}catch(er){say("mmsg",er.message,true)}};
+$("msheet").onclick=e=>{if(e.target.id==="msheet")$("msheet").classList.remove("on")};
+$("mlf").onsubmit=e=>{e.preventDefault();const f=$("mlfn").value.replace(/\D/g,"");if(f)openMeas(f)};
 const LOAD={orders:loadOrders,prefs:loadPrefs,seats:loadSeats,gifts:loadGifts};
 async function start(){show(true);
   try{const j=await (await fetch("/content.json",{cache:"no-store"})).json();if(j&&j.journey){const s=j.journey.split("\n").map(l=>l.split("|")[0].trim()).filter(Boolean);if(s.length>=6)STAGES=s.slice(0,6)}}catch(e){}
