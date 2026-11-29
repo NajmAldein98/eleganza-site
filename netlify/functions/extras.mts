@@ -498,8 +498,11 @@ export default async (req: Request, context: Context) => {
     const p = body.plan || {};
     const bills = (Array.isArray(p.bills) ? p.bills : []).slice(0, 40).map((b: any) => ({
       id: str(b.id, 10) || rid(6), name: str(b.name, 40), cat: str(b.cat, 40) || "مصاريف متنوعة", amount: money2(b.amount),
-      day: Math.max(1, Math.min(31, parseInt(b.day) || 1)), every: b.every === "yearly" ? "yearly" : "monthly",
-      month: Math.max(1, Math.min(12, parseInt(b.month) || 1)), method: str(b.method, 20) || "تحويل بنكي" })).filter((b: any) => b.name);
+      day: Math.max(1, Math.min(31, parseInt(b.day) || 1)),
+      every: ["monthly", "2m", "3m", "6m", "yearly", "custom"].includes(b.every) ? b.every : "monthly",
+      // الأشهر اللي تستحق فيها (لكل الأنواع غير الشهري)
+      months: [...new Set((Array.isArray(b.months) ? b.months : b.month ? [b.month] : []).map((m: any) => parseInt(m)).filter((m: number) => m >= 1 && m <= 12))].sort((x: any, y: any) => x - y).slice(0, 12),
+      method: str(b.method, 20) || "تحويل بنكي" })).filter((b: any) => b.name);
     const budgets: Record<string, number> = {};
     for (const [k, v] of Object.entries(p.budgets || {})) { const n = money2(v); if (n) budgets[str(k, 40)] = n; }
     const plan = { bills, budgets, payday: Math.max(1, Math.min(31, parseInt(p.payday) || 27)) };

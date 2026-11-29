@@ -66,7 +66,12 @@ const billT=o=>Math.max(0,(o.qty||1)*(o.unit||0)-(o.disc||0));
 const pct=(a,b)=>b?Math.round((a-b)/b*100):null;
 /* ===== مركز التنبيهات ===== */
 const DRAW="مسحوبات المالك";
-function billDue(b,mk){if(b.every==="yearly"&&Number(mk.slice(5))!==b.month)return null;const last=Number(monthEnd(mk+"-01").slice(8));return mk+"-"+String(Math.min(b.day,last)).padStart(2,"0")}
+const EVERY=[["monthly","شهري",12],["2m","كل شهرين",6],["3m","ربع سنوي",4],["6m","نصف سنوي",2],["yearly","سنوي",1],["custom","أشهر محددة",0]];
+const MN=["يناير","فبراير","مارس","أبريل","مايو","يونيو","يوليو","أغسطس","سبتمبر","أكتوبر","نوفمبر","ديسمبر"];
+const bMonths=b=>b.months&&b.months.length?b.months:(b.month?[b.month]:[]);
+const evCount=(ev,b)=>ev==="custom"?Math.max(1,Math.min(12,parseInt(b&&b.count)||bMonths(b||{}).length||1)):(EVERY.find(x=>x[0]===ev)||EVERY[0])[2];
+const evLabel=b=>b.every==="monthly"?"شهري":(EVERY.find(x=>x[0]===b.every)||[0,"سنوي"])[1]+": "+bMonths(b).map(m=>MN[m-1]).join("، ");
+function billDue(b,mk){if(b.every!=="monthly"&&!bMonths(b).includes(Number(mk.slice(5))))return null;const last=Number(monthEnd(mk+"-01").slice(8));return mk+"-"+String(Math.min(b.day,last)).padStart(2,"0")}
 function alerts(){const L=[],T=today(),mk=T.slice(0,7),inMonth=A.day.slice(0,7)===mk;const add=(lvl,txt,act)=>L.push({lvl,txt,act});
   if(inMonth&&A.plan){for(const b of A.plan.bills){const due=billDue(b,mk);if(!due||A.paid.some(p=>p.id===b.id))continue;const d=Math.round((new Date(due+"T12:00:00Z")-new Date(T+"T12:00:00Z"))/864e5);
     if(d<0)add(3,`فاتورة «${b.name}» متأخرة ${-d} يوم (${money(b.amount)})`,"bills");else if(d<=3)add(2,`فاتورة «${b.name}» تستحق ${d?"بعد "+d+" يوم":"اليوم"} (${money(b.amount)})`,"bills")}}
@@ -91,17 +96,24 @@ function alertCard(L){const tab=document.querySelector('.tab[data-v="acc"]');if(
 function billsCard(){const mk=A.day.slice(0,7),P=A.plan||{bills:[]},T=today(),rows=P.bills.map(b=>({b,due:billDue(b,mk),paid:A.paid.find(p=>p.id===b.id)})).filter(x=>x.due).sort((a,b)=>a.due.localeCompare(b.due));
   const tot=rows.reduce((a,x)=>a+x.b.amount,0),pd=rows.filter(x=>x.paid).reduce((a,x)=>a+x.paid.amount,0);
   return `<div class="card" id="accBills"><h2>📅 الفواتير الثابتة · ${mk}</h2>${rows.length?`<p class="mut" style="margin:0 0 6px">انصرف ${money(pd)} من ${money(tot)}</p>`+rows.map(({b,due,paid})=>{const d=Math.round((new Date(due+"T12:00:00Z")-new Date(T+"T12:00:00Z"))/864e5);
-    return `<div class="ent" style="grid-template-columns:1fr auto"><span><b>${esc(b.name)}</b> <span class="mut">· ${esc(b.cat)} · يوم ${b.day}${b.every==="yearly"?" (سنوي)":""}</span><br><span class="${paid?"in":d<0?"outc":"mut"}" style="font-size:13px">${paid?"مدفوع ✓ "+money(paid.amount):d<0?"متأخر "+(-d)+" يوم":d===0?"يستحق اليوم":"باقي "+d+" يوم"}</span></span>
+    return `<div class="ent" style="grid-template-columns:1fr auto"><span><b>${esc(b.name)}</b> <span class="mut">· ${esc(b.cat)} · يوم ${b.day}${b.every!=="monthly"?" · "+esc(evLabel(b)):""}</span><br><span class="${paid?"in":d<0?"outc":"mut"}" style="font-size:13px">${paid?"مدفوع ✓ "+money(paid.amount):d<0?"متأخر "+(-d)+" يوم":d===0?"يستحق اليوم":"باقي "+d+" يوم"}</span></span>
     <span class="amt">${money(b.amount)}<br>${paid?`<button class="sm" type="button" data-bu="${b.id}" style="min-height:30px">تراجع</button>`:`<button class="sm g" type="button" data-bp="${b.id}" style="min-height:30px">دفعت</button>`}</span></div>`}).join(""):'<p class="mut">أضف الإيجار والكهرباء والاشتراكات، والنظام ينبهك قبل كل موعد بـ٣ أيام.</p>'}
   <details style="margin-top:10px"><summary style="cursor:pointer;font-weight:700">✏️ إدارة الفواتير الثابتة</summary><div id="billEd" style="display:grid;gap:8px;margin-top:8px">${(P.bills.length?P.bills:[]).map(billRow).join("")}</div>
   <div class="row" style="margin-top:8px;flex-wrap:wrap"><button class="sm" type="button" data-ac="billAdd">+ فاتورة</button><label class="row" style="gap:6px">يوم الرواتب<input id="payday" inputmode="numeric" dir="ltr" value="${(A.plan||{}).payday||27}" style="width:70px"></label><button class="sm g" type="button" data-ac="planSave">حفظ</button><span class="msg" id="planMsg"></span></div></details></div>`}
 function billRow(b){b=b||{id:"",name:"",cat:"مصاريف متنوعة",amount:"",day:1,every:"monthly",month:1,method:"تحويل بنكي"};
-  return `<div class="br" data-id="${esc(b.id)}" style="display:grid;grid-template-columns:1.5fr 1fr .8fr;gap:6px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:8px"><input class="bn" placeholder="اسم الفاتورة (مثال: إيجار المحل)" value="${esc(b.name)}" style="grid-row:1;grid-column:1/3"><select class="bc" style="grid-row:2;grid-column:1/4">${CATS.out.map(c=>`<option ${c===b.cat?"selected":""}>${esc(c)}</option>`).join("")}</select><input class="ba" style="grid-row:3;grid-column:1" inputmode="decimal" dir="ltr" placeholder="المبلغ" value="${b.amount||""}"><label style="grid-row:3;grid-column:2;font-size:13px;display:flex;align-items:center;gap:4px">يوم<input class="bd" inputmode="numeric" dir="ltr" value="${b.day}"></label><select class="be" style="grid-row:3;grid-column:3"><option value="monthly">شهري</option><option value="yearly" ${b.every==="yearly"?"selected":""}>سنوي</option></select><button class="sm r" type="button" data-ac="billDel" style="grid-row:1;grid-column:3;min-height:40px">حذف</button>${b.every==="yearly"?`<label style="grid-row:4;grid-column:1/-1;font-size:13px">شهر الاستحقاق<input class="bm" inputmode="numeric" dir="ltr" value="${b.month}" style="width:70px"></label>`:""}</div>`}
+  return `<div class="br" data-id="${esc(b.id)}" style="display:grid;grid-template-columns:1.1fr .8fr 1.4fr;gap:6px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:8px"><input class="bn" placeholder="اسم الفاتورة (مثال: إيجار المحل)" value="${esc(b.name)}" style="grid-row:1;grid-column:1/3"><select class="bc" style="grid-row:2;grid-column:1/4">${CATS.out.map(c=>`<option ${c===b.cat?"selected":""}>${esc(c)}</option>`).join("")}</select><input class="ba" style="grid-row:3;grid-column:1" inputmode="decimal" dir="ltr" placeholder="المبلغ" value="${b.amount||""}"><label style="grid-row:3;grid-column:2;font-size:13px;display:flex;align-items:center;gap:4px">يوم<input class="bd" inputmode="numeric" dir="ltr" value="${b.day}"></label><select class="be" style="grid-row:3;grid-column:3">${EVERY.map(([v,l])=>`<option value="${v}" ${b.every===v?"selected":""}>${l}</option>`).join("")}</select><button class="sm r" type="button" data-ac="billDel" style="grid-row:1;grid-column:3;min-height:40px">حذف</button>${b.every!=="monthly"?monthPick(b):""}</div>`}
+function monthPick(b){const ms=bMonths(b),n=evCount(b.every,b);
+  return `<div style="grid-row:4;grid-column:1/-1">${b.every==="custom"?`<label style="font-size:13px;display:flex;align-items:center;gap:6px;margin-bottom:6px">عدد الدفعات في السنة<input class="bcnt" inputmode="numeric" dir="ltr" value="${n}" style="width:64px"></label>`:""}
+  <div class="mut" style="font-size:13px;margin-bottom:4px">اختر ${n===1?"شهر الاستحقاق":"أشهر الاستحقاق ("+n+")"}: <b class="bmc">${ms.length}/${n}</b>${b.every!=="custom"&&n>1?" · اختر أول شهر ويتعبى الباقي لحاله":""}</div>
+  <div class="chs">${MN.map((m,i)=>`<button type="button" class="ch ${ms.includes(i+1)?"on":""}" data-mo="${i+1}" style="min-height:34px;padding:0 10px;font-size:13px">${m}</button>`).join("")}</div><input type="hidden" class="bms" value="${ms.join(",")}"></div>`}
+function rowData(r){return{id:r.dataset.id,name:r.querySelector(".bn").value,cat:r.querySelector(".bc").value,amount:Number(r.querySelector(".ba").value)||0,day:r.querySelector(".bd").value,every:r.querySelector(".be").value,
+  months:r.querySelector(".bms")?r.querySelector(".bms").value.split(",").filter(Boolean).map(Number):[],count:r.querySelector(".bcnt")?r.querySelector(".bcnt").value:undefined}}
+function rerow(r){if(!r||!r.isConnected||!r.parentNode)return;const d=rowData(r),n=evCount(d.every,d);if(d.every!=="monthly"&&d.months.length>n)d.months=d.months.slice(0,n);try{r.outerHTML=billRow(d)}catch(e){}}
 function budgetCard(){const mk=A.day.slice(0,7),B=(A.plan||{}).budgets||{},sp={};A.month.filter(e=>e.type==="out").forEach(e=>sp[e.cat]=(sp[e.cat]||0)+e.amount);
   const cats=CATS.out.filter(c=>c!=="أخرى");
   return `<div class="card" id="accBud"><h2>💼 الميزانيات · ${mk}</h2>${Object.keys(B).length?Object.entries(B).map(([c,b])=>{const v=sp[c]||0,p=v/b*100;return `<div style="padding:6px 0"><div class="row" style="justify-content:space-between"><span>${esc(c)}</span><span class="mut" style="font-variant-numeric:tabular-nums">${money(v)} / ${money(b)}</span></div><div style="height:9px;border-radius:9px;background:#2e2b26;overflow:hidden;margin-top:4px"><i style="display:block;height:100%;width:${Math.min(100,p)}%;background:${p>100?"#8e2f25":p>=80?"#c08a3e":"#2f6b4f"}"></i></div></div>`}).join(""):'<p class="mut">حدد سقف شهري لكل مصروف، والنظام ينبهك عند ٨٠٪ وعند التجاوز.</p>'}
   <details style="margin-top:10px"><summary style="cursor:pointer;font-weight:700">✏️ عدّل الميزانيات</summary><div class="f" style="margin-top:8px">${cats.map(c=>`<label>${esc(c)}<input class="bgt" data-c="${esc(c)}" inputmode="decimal" dir="ltr" value="${B[c]||""}" placeholder="بدون"></label>`).join("")}</div><button class="sm g" type="button" data-ac="planSave" style="margin-top:8px">حفظ الميزانيات</button></details></div>`}
-function readPlan(){const bills=[...document.querySelectorAll("#billEd .br")].map(r=>({id:r.dataset.id,name:r.querySelector(".bn").value,cat:r.querySelector(".bc").value,amount:Number(r.querySelector(".ba").value)||0,day:r.querySelector(".bd").value,every:r.querySelector(".be").value,month:r.querySelector(".bm")?r.querySelector(".bm").value:1}));
+function readPlan(){const bills=[...document.querySelectorAll("#billEd .br")].map(rowData);
   const budgets={};document.querySelectorAll(".bgt").forEach(i=>{const v=Number(String(i.value).replace(/[^\d.]/g,""));if(v)budgets[i.dataset.c]=v});return{bills,budgets,payday:$("payday")?$("payday").value:(A.plan||{}).payday}}
 function closeCard(dayL){const cash=dayL.filter(e=>e.method==="نقد"),ci=cash.filter(e=>e.type==="in").reduce((a,e)=>a+e.amount,0),co=cash.filter(e=>e.type==="out").reduce((a,e)=>a+e.amount,0);
   const cl=A.closes.find(c=>c.date===A.day),prevC=A.closes.filter(c=>c.date<A.day).sort((a,b)=>b.date.localeCompare(a.date))[0];
@@ -197,9 +209,15 @@ function bind(){const R=$("accRoot");
     if(t.dataset.go2){const g=t.dataset.go2;if(GO[g]){$(GO[g]).scrollIntoView({behavior:"smooth"});return}
       if(g==="backup"){document.querySelector('.tab[data-v="orders"]').click();setTimeout(()=>$("setC").scrollIntoView({behavior:"smooth"}),300);return}
       if(g==="draw")return;document.querySelector('.tab[data-v="'+g+'"]').click();return}
+    if(t.dataset.mo){const r=t.closest(".br"),d=rowData(r),n=evCount(d.every,d),m=Number(t.dataset.mo);let ms=d.months;
+      if(ms.includes(m))ms=ms.filter(x=>x!==m);
+      else if(d.every!=="custom"&&n>1&&ms.length===0){const step=12/n;ms=Array.from({length:n},(_,i)=>((m-1+i*step)%12)+1)}
+      else if(ms.length>=n){if(n===1)ms=[m];else{alert("اخترت "+n+" أشهر. شيل شهر قبل ما تختار غيره، أو غيّر عدد الدفعات.");return}}
+      else ms=ms.concat(m);
+      r.querySelector(".bms").value=ms.sort((a,b)=>a-b).join(",");rerow(r);return}
     if(t.dataset.ac==="billAdd"){$("billEd").insertAdjacentHTML("beforeend",billRow());return}
     if(t.dataset.ac==="billDel"){t.closest(".br").remove();return}
-    if(t.dataset.ac==="planSave"){const cur=readPlan();if(!document.querySelector("#billEd .br")&&A.plan&&A.plan.bills.length&&!$("billEd").closest("details").open)cur.bills=A.plan.bills;
+    if(t.dataset.ac==="planSave"){const cur=readPlan();const bad=cur.bills.find(b=>b.name&&b.every!=="monthly"&&!b.months.length);if(bad){alert("اختر أشهر الاستحقاق لفاتورة «"+bad.name+"»");return}if(!document.querySelector("#billEd .br")&&A.plan&&A.plan.bills.length&&!$("billEd").closest("details").open)cur.bills=A.plan.bills;
       try{const r=await ST().api("plan-save",{plan:cur});A.plan=r.plan;draw()}catch(er){alert(er.message)}return}
     if(t.dataset.bp){const b=A.plan.bills.find(x=>x.id===t.dataset.bp),v=prompt("المبلغ المدفوع لـ«"+b.name+"»",b.amount);if(v===null)return;
       try{const r=await ST().api("bill-pay",{id:b.id,month:A.day.slice(0,7),amount:Number(v)||b.amount});A.paid.push(r.paid);await loadMonth();draw()}catch(er){alert(er.message)}return}
@@ -213,6 +231,7 @@ function bind(){const R=$("accRoot");
     if(t.dataset.del){if(!confirm("حذف هذا القيد؟"))return;try{await ST().api("acc-del",{key:t.dataset.del});A.month=A.month.filter(x=>x.key!==t.dataset.del);draw()}catch(er){alert(er.message)}return}
     if(t.dataset.xl)return exportXL(t.dataset.xl)};
   $("accDay").onchange=e=>{if(e.target.value)setDay(e.target.value)};
+  R.onchange=e=>{const r=e.target.closest&&e.target.closest(".br");if(r&&(e.target.classList.contains("be")||e.target.classList.contains("bcnt")))setTimeout(()=>rerow(r),0)};
   $("accF").onsubmit=async e=>{e.preventDefault();if(A.busy)return;const amt=Number(String($("accAmt").value).replace(/[^\d.]/g,""));
     if(!(amt>0)){ST().say("accMsg","اكتب المبلغ",true);return}
     A.busy=true;ST().say("accMsg","لحظة…");
