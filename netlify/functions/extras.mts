@@ -63,8 +63,11 @@ const rid = (n: number) => { const A = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; const
 type Order = { id: string; cert: string; file?: string; name: string; phone: string; item: string; fabric: string; tailor: string; stage: number;
   due: string; note: string; created: number; updated: number; done?: number; history: { t: number; stage: number }[]; fails?: number; lockUntil?: number;
   qty?: number; unit?: number; disc?: number; pays?: { t: number; amount: number; method: string; key: string }[];
-  delivered?: number; invName?: string; invM?: number; cost?: { fab: number; lab: number; ext: number } };
+  delivered?: number; invName?: string; invM?: number; ref?: string; cost?: { fab: number; lab: number; ext: number } };
 // تكلفة الطلب: القماش (الأمتار × تكلفة المتر من المخزون) + أجرة الخياطة والإكسسوارات لكل ثوب
+// إعدادات المحل: رابط تقييم قوقل ونص مكافآت الدعوة
+const SET_DEF = { review: "https://maps.app.goo.gl/hA5cTmBiFtg6ndQj8", refFriend: "خصم ٥٠ ريال على أول طلب", refReward: "ختم إضافي في بطاقة الولاء عن كل صديق يفصّل عندنا" };
+const settings = async () => ({ ...SET_DEF, ...(((await db().get("config/settings", { type: "json" })) as any) || {}) });
 async function costOf(fabric: string, invM: number, qty: number) {
   const c = ((await db().get("config/costs", { type: "json" })) as any) || {};
   const it = fabric ? (await listJSON<Inv>("inv/")).find((x) => x.name === fabric) : null;
@@ -245,7 +248,10 @@ export default async (req: Request, context: Context) => {
     } catch {}
     const reqs = (await listJSON<any>("req/")).filter((r) => r.file === f.file).sort((a, b) => b.t - a.t).slice(0, 5)
       .map((r) => ({ id: r.id, t: r.t, status: r.status, qty: r.qty, fabric: r.fabric, order: r.order || null }));
+    const st = await settings();
+    const refFiles = new Set(all.filter((o) => o.ref === f.file && o.file && o.file !== f.file).map((o) => o.file));
     return json(req, { file: f.file, name: f.name, phone4: f.phone.slice(-4), hasPin: !!f.pin, orders, loyalty,
+      ref: { count: refFiles.size, friend: st.refFriend, reward: st.refReward },
       hasMeas: !!(f.meas && Object.keys(f.meas).length), measAt: f.measAt || null, reqs });
   }
   /* ===== اطلب ثوبك بدون زيارة: العميل يطلب على مقاساته المحفوظة، والمدير يأكد السعر ===== */
@@ -479,7 +485,33 @@ export default async (req: Request, context: Context) => {
     const list = await listJSON<Order>("order/");
     for (const o of list) if (!o.file) { o.file = await ensureFile(o.phone, o.name); await update<Order>("order/" + o.id, (x) => { x.file = o.file; }); }
     const costs = ((await s.get("config/costs", { type: "json" })) as any) || { labor: 0, extras: 0 };
-    return json(req, { orders: list.sort((a, b) => b.created - a.created).map(({ fails, lockUntil, ...o }) => o), costs });
+    return json(req, { orders: list.sort((a, b) => b.created - a.created).map(({ fails, lockUntil, ...o }) => o), costs, settings: await settings() });
+  }
+  if (action === "settings-get") return json(req, { settings: await settings() });
+  if (action === "settings-set") {
+    const v = { review: str(body.review, 300), refFriend: str(body.refFriend, 120), refReward: str(body.refReward, 160) };
+    if (v.review && !/^https:\/\//.test(v.review)) return err(req, "رابط التقييم لازم يبدأ بـ https://");
+    await s.setJSON("config/settings", v); return json(req, { settings: await settings() });
+  }
+  if (action === "refs") {
+    const orders = await listJSON<Order>("order/");
+    const by: Record<string, Set<string>> = {}; const names: Record<string, string[]> = {};
+    for (const o of orders) if (o.ref && o.file && o.ref !== o.file) { (by[o.ref] = by[o.ref] || new Set()).add(o.file); (names[o.ref] = names[o.ref] || []); if (!names[o.ref].includes(o.name)) names[o.ref].push(o.name); }
+    const rows = await Promise.all(Object.keys(by).map(async (k) => { const f = (await s.get("file/" + k, { type: "json" })) as CFile | null; return { file: k, name: f?.name || "", phone: f?.phone || "", count: by[k].size, friends: names[k].slice(0, 10) }; }));
+    return json(req, { refs: rows.sort((a, b) => b.count - a.count) });
+  }
+  // نسخة احتياطية كاملة (بدون الأرقام السرية)
+  if (action === "backup") {
+    const out: Record<string, any> = {};
+    for (const p of ["file/", "order/", "acc/", "inv/", "invlog/", "emp/", "empx/", "close/", "req/", "pref/", "gift/", "booking/"]) {
+      const { blobs } = await s.list({ prefix: p });
+      out[p.slice(0, -1)] = await Promise.all(blobs.map(async (b) => {
+        const v: any = await s.get(b.key, { type: "json" }); if (v && typeof v === "object") { delete v.salt; delete v.pin; delete v.fails; delete v.lockUntil; }
+        return { key: b.key, ...(v && typeof v === "object" ? v : { value: v }) };
+      }));
+    }
+    for (const k of ["seats", "targets", "costs", "settings"]) out["config_" + k] = await s.get("config/" + k, { type: "json" });
+    return json(req, { at: Date.now(), data: out });
   }
   if (action === "costs-set") {
     const c = { labor: money2(body.labor), extras: money2(body.extras), meters: money2(body.meters) || 4, margin: Math.max(0, Math.min(90, Number(body.margin) || 40)), t: Date.now() };
@@ -493,7 +525,13 @@ export default async (req: Request, context: Context) => {
     if (!fields.name || !fields.item) return err(req, "اكتب اسم العميل ووصف الطلب");
     const stage = Math.max(0, Math.min(STAGES - 1, parseInt(o.stage) || 0));
     const file = await ensureFile(phone, fields.name);
-    const bill = { qty: Math.max(1, Math.min(99, parseInt(o.qty) || 1)), unit: money2(o.unit), disc: money2(o.disc) };
+    const bill: any = { qty: Math.max(1, Math.min(99, parseInt(o.qty) || 1)), unit: money2(o.unit), disc: money2(o.disc) };
+    const refIn = str(o.ref, 8).replace(/\D/g, "");
+    if (refIn) {
+      if (refIn === file) return err(req, "كود الدعوة هو نفس رقم ملف العميل");
+      if (!(await s.get("file/" + refIn))) return err(req, "كود الدعوة (رقم الملف) غير موجود");
+      bill.ref = refIn;
+    } else bill.ref = "";
     const invM = money2(o.invM);
     const old = o.id ? ((await s.get("order/" + str(o.id, 10), { type: "json" })) as Order | null) : null;
     const syncInv = async (id: string) => {
