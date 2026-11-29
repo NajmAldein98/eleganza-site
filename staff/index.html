@@ -110,6 +110,8 @@ body.pdoc{background:#fff!important}body.pdoc>*:not(#prt){display:none!important
   <button class="tab" data-v="seats" aria-pressed="false">مقاعد الموسم</button>
   <button class="tab" data-v="gifts" aria-pressed="false">الهدايا</button>
   <button class="tab" data-v="acc" aria-pressed="false">الحسابات</button>
+  <button class="tab" data-v="inv" aria-pressed="false">المخزون</button>
+  <button class="tab" data-v="emp" aria-pressed="false">الموظفين</button>
 </div>
 <main>
   <section id="orders">
@@ -120,7 +122,8 @@ body.pdoc{background:#fff!important}body.pdoc>*:not(#prt){display:none!important
         <label>اسم العميل<input id="o_name" required></label>
         <label>جوال العميل<input id="o_phone" inputmode="tel" dir="ltr" placeholder="05xxxxxxxx / +971…" required></label>
         <label>الطلب<input id="o_item" placeholder="مثال: ثوبان صيفي" required></label>
-        <label>القماش<input id="o_fabric" placeholder="مثال: ياباني فاخر"></label>
+        <label>القماش<input id="o_fabric" list="fabList" placeholder="اختر من المخزون أو اكتب"><span class="mut" id="o_stock" style="font-size:13px"></span></label>
+        <label>أمتار القماش (تنخصم من المخزون)<input id="o_invM" inputmode="decimal" dir="ltr" placeholder="مثال: 7.5"></label>
         <label>الخيّاط<input id="o_tailor"></label>
         <label>موعد التسليم<input id="o_due" type="date" dir="ltr"></label>
         <label>المرحلة<select id="o_stage"></select></label>
@@ -142,6 +145,7 @@ body.pdoc{background:#fff!important}body.pdoc>*:not(#prt){display:none!important
     </form>
     <form class="card row" id="mlf" style="gap:8px"><b style="flex:none">📏 مقاسات ملف</b><input id="mlfn" inputmode="numeric" dir="ltr" placeholder="رقم الملف 10001" style="flex:1;min-width:120px"><button class="sm g" type="submit">افتح</button></form>
     <div class="card"><div class="row"><input id="oq" placeholder="ابحث بالاسم أو رقم الطلب أو الجوال" style="flex:1"><label class="chk"><input type="checkbox" id="oDone"> إظهار الجاهزة</label></div></div>
+    <div id="lowBan"></div><div id="rdy"></div>
     <div id="ol" style="display:grid;gap:12px;margin-top:12px"></div>
     <form class="card owner-only" id="scf" style="margin-top:16px">
       <h2>رمز الموظفين</h2>
@@ -174,6 +178,8 @@ body.pdoc{background:#fff!important}body.pdoc>*:not(#prt){display:none!important
   </section>
 
   <section id="acc" class="hide"><div id="accRoot"><p class="mut">لحظة…</p></div></section>
+  <section id="inv" class="hide"><div id="invRoot"></div></section>
+  <section id="emp" class="hide"><div id="empRoot"></div></section>
 
   <section id="gifts" class="hide">
     <div class="card"><h2>الهدايا</h2><div id="gl" style="display:grid;gap:12px"></div></div>
@@ -181,7 +187,7 @@ body.pdoc{background:#fff!important}body.pdoc>*:not(#prt){display:none!important
 </main>
 </div>
 
-<div id="prt"></div>
+<div id="prt"></div><datalist id="fabList"></datalist>
 <div class="sheet" id="sheet"><div class="label" id="lbl"></div></div>
 <div class="msheet" id="msheet"><form class="mbox" id="mform"></form></div>
 
@@ -205,7 +211,7 @@ function show(on){$("vLogin").classList.toggle("hide",on);$("vApp").classList.to
 function logout(){document.querySelectorAll(".owner-link").forEach(a=>a.classList.add("hide"));tok=null;ROLE="owner";try{localStorage.removeItem(KEY);localStorage.removeItem(KEY+"_role")}catch(e){}show(false)}
 $("logout").onclick=logout;
 $("lf").onsubmit=async e=>{e.preventDefault();say("lm","لحظة…");try{const r=await api("owner-login",{code:$("lc").value.replace(/\D/g,"")});tok=r.token;ROLE=r.role||"owner";try{localStorage.setItem(KEY,tok);localStorage.setItem(KEY+"_role",ROLE)}catch(x){}say("lm","");start()}catch(er){say("lm",er.message,true)}};
-document.querySelectorAll(".tab").forEach(b=>b.onclick=()=>{document.querySelectorAll(".tab").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));["orders","prefs","seats","gifts","acc"].forEach(v=>$(v).classList.toggle("hide",v!==b.dataset.v));LOAD[b.dataset.v]()});
+document.querySelectorAll(".tab").forEach(b=>b.onclick=()=>{document.querySelectorAll(".tab").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));["orders","prefs","seats","gifts","acc","inv","emp"].forEach(v=>$(v).classList.toggle("hide",v!==b.dataset.v));LOAD[b.dataset.v]()});
 
 /* الطلبات */
 let O=[];
@@ -214,15 +220,26 @@ function late(o){if(!o.due||o.stage>=5)return false;return Date.parse(o.due+"T23
 function custMsg(o){const n=o.name.split(" ")[0];
   if(o.stage>=5)return "هلا "+n+"، ثوبك جاهز في إليغانزا ✨ طلب رقم "+o.id+".\nوهذي شهادة ميلاد ثوبك: "+SITE+"/thobe/?c="+o.cert;
   return "هلا "+n+"، تم تسجيل طلبك في إليغانزا برقم "+o.id+".\n"+(o.file?"رقم ملفك: "+o.file+"\nتابع ثوبك خطوة بخطوة من تطبيق إليغانزا: "+SITE+"/app/\nادخل برقم ملفك، وكلمة المرور آخر ٤ أرقام من جوالك.":"تقدر تتابع مرحلة ثوبك من هنا: "+SITE+"/#track");}
-function drawOrders(){const q=$("oq").value.trim(),done=$("oDone").checked;
+function drawOrders(){drawReady();const q=$("oq").value.trim(),done=$("oDone").checked;
   const L=O.filter(o=>(done||o.stage<5)&&(!q||[o.id,o.name,o.phone,o.item,o.file||""].join(" ").includes(q))).sort((a,b)=>(late(b)-late(a))||String(a.due||"9").localeCompare(String(b.due||"9")));
   $("ol").innerHTML=L.length?L.map(o=>'<div class="card o"><div class="h"><span class="id">#'+esc(o.id)+'</span><b>'+esc(o.name)+'</b>'+(o.file?'<span class="pill">ملف '+esc(o.file)+'</span>':'')+'<span class="mut">'+esc(o.item)+(o.fabric?' · '+esc(o.fabric):'')+'</span></div>'+
     '<div class="prog">'+STAGES.map((_,i)=>'<i class="'+(i<=o.stage?"on":"")+'"></i>').join("")+'</div>'+
-    '<div class="row"><span class="pill '+(o.stage>=5?"ok":"")+'">'+esc(STAGES[o.stage])+'</span>'+(o.due?'<span class="pill '+(late(o)?"late":"")+'">التسليم '+esc(o.due)+'</span>':'')+(o.tailor?'<span class="pill">'+esc(o.tailor)+'</span>':'')+(o.note?'<span class="mut" style="font-size:14px">'+esc(o.note)+'</span>':'')+(ROLE!=="staff"&&billOf(o).total?'<span class="pill '+(billOf(o).left>0?"late":"ok")+'">'+(billOf(o).left>0?"المتبقي "+sar(billOf(o).left):"مدفوع ✓")+'</span>':'')+'</div>'+
+    '<div class="row"><span class="pill '+(o.stage>=5?"ok":"")+'">'+esc(STAGES[o.stage])+'</span>'+(o.delivered?'<span class="pill ok">استلمه العميل '+fmt(o.delivered)+'</span>':'')+(o.due&&!o.delivered?'<span class="pill '+(late(o)?"late":"")+'">التسليم '+esc(o.due)+'</span>':'')+(o.tailor?'<span class="pill">'+esc(o.tailor)+'</span>':'')+(o.note?'<span class="mut" style="font-size:14px">'+esc(o.note)+'</span>':'')+(ROLE!=="staff"&&billOf(o).total?'<span class="pill '+(billOf(o).left>0?"late":"ok")+'">'+(billOf(o).left>0?"المتبقي "+sar(billOf(o).left):"مدفوع ✓")+'</span>':'')+'</div>'+
     '<div class="row">'+(o.file?'<button class="sm" data-a="meas" data-id="'+o.id+'">📏 المقاسات</button><button class="sm" data-a="pm" data-id="'+o.id+'">🖨 المقاسات</button>':'')+(ROLE!=="staff"?'<button class="sm" data-a="inv" data-id="'+o.id+'">🖨 الفاتورة</button>':'')+(o.stage<5?'<button class="sm g" data-a="next" data-id="'+o.id+'">انقل إلى: '+esc(STAGES[o.stage+1])+'</button>':'')+(ROLE==="staff"?(o.stage>0?'<button class="sm" data-a="prev" data-id="'+o.id+'">رجّع إلى: '+esc(STAGES[o.stage-1])+'</button>':''):'<a class="sm g" target="_blank" rel="noopener" href="'+esc(waTo(o.phone,custMsg(o)))+'">واتساب العميل</a><button class="sm" data-a="qr" data-id="'+o.id+'">ملصق الياقة</button><button class="sm" data-a="edit" data-id="'+o.id+'">تعديل</button><button class="sm r" data-a="del" data-id="'+o.id+'">حذف</button>')+'</div></div>').join(""):'<div class="card mut">ما فيه طلبات.</div>'}
-async function loadOrders(){try{O=(await api("orders")).orders;drawOrders()}catch(e){say("om",e.message,true)}}
+async function loadOrders(){try{O=(await api("orders")).orders;drawOrders()}catch(e){say("om",e.message,true)}
+  if(ROLE!=="staff")try{ELGINV((await api("inv-list")).items)}catch(e){}}
+let INVL=[];
+window.ELGINV=items=>{INVL=items||[];$("fabList").innerHTML=INVL.map(i=>'<option value="'+esc(i.name)+'">'+esc(i.name)+' — '+i.meters+' م</option>').join("");
+  const low=INVL.filter(i=>i.meters<=i.min);$("lowBan").innerHTML=low.length?'<div class="card" style="border-color:#8e2f25;margin-top:12px">⚠️ <b>أقمشة قاربت تخلص:</b> '+low.map(i=>esc(i.name)+" ("+i.meters+" م)").join("، ")+'</div>':"";stockHint()};
+function stockHint(){const i=INVL.find(x=>x.name===$("o_fabric").value.trim());$("o_stock").textContent=i?"المتوفر في المخزون: "+i.meters+" م":($("o_fabric").value&&INVL.length?"مو موجود في المخزون (ما راح ينخصم)":"")}
+$("o_fabric").addEventListener("input",stockHint);
+function drawReady(){const R=O.filter(o=>o.stage>=5&&!o.delivered).map(o=>({o,d:Math.floor((Date.now()-(o.done||o.updated||o.created))/864e5)})).sort((a,b)=>b.d-a.d);
+  $("rdy").innerHTML=R.length?'<div class="card" style="margin-top:12px"><h2 style="margin-top:0">📦 جاهزة ولم تُستلم ('+num(R.length)+')</h2>'+R.map(({o,d})=>{const b=ROLE!=="staff"?billOf(o):{left:0};
+    const msg="هلا "+o.name.split(" ")[0]+"، ثوبك جاهز في إليغانزا من "+(d?d+" يوم":"اليوم")+" ✨ (طلب "+o.id+")"+(b.left>0?"\nالمتبقي: "+b.left+" ريال":"")+"\nننتظرك، ولو تبي نوصّله لك قول لنا.";
+    return '<div class="row" style="border-bottom:1px solid var(--line);padding:8px 0;flex-wrap:wrap"><b style="flex:1;min-width:140px">#'+esc(o.id)+' · '+esc(o.name)+'</b><span class="pill '+(d>=3?"late":"")+'">'+(d?"من "+num(d)+" يوم":"اليوم")+'</span>'+(b.left>0?'<span class="pill late">باقي '+sar(b.left)+'</span>':'')+
+    (ROLE!=="staff"?'<a class="sm g" target="_blank" rel="noopener" href="'+esc(waTo(o.phone,msg))+'">ذكّره واتساب</a>':'')+'<button class="sm" data-a="dlv" data-id="'+o.id+'">✓ تم التسليم</button></div>'}).join("")+'</div>':""}
 function fillForm(o){$("o_id").value=o?o.id:"";["name","phone","item","fabric","tailor","due","note"].forEach(k=>$("o_"+k).value=o?o[k]||"":"");$("o_stage").value=o?o.stage:0;$("ofT").textContent=o?"تعديل طلب #"+o.id:"طلب جديد";$("ofX").classList.toggle("hide",!o)
-  $("o_qty").value=o&&o.qty||1;$("o_unit").value=o&&o.unit||"";$("o_disc").value=o&&o.disc||"";$("o_pay").value="";$("o_toacc").checked=true;$("o_after").innerHTML="";
+  $("o_invM").value=o&&o.invM||"";stockHint();$("o_qty").value=o&&o.qty||1;$("o_unit").value=o&&o.unit||"";$("o_disc").value=o&&o.disc||"";$("o_pay").value="";$("o_toacc").checked=true;$("o_after").innerHTML="";
   setMeas({});$("o_mhint").textContent="";$("o_mbox").open=false;EDIT=o||null;drawBill();
   if(o&&o.file)api("meas-get",{file:o.file}).then(r=>{if(EDIT===o){setMeas(r.meas||{});$("o_mhint").textContent=r.measAt?"· محفوظة":"· ما فيه مقاسات"}}).catch(()=>{})}
 let EDIT=null;
@@ -241,7 +258,7 @@ $("o_phone").addEventListener("change",async()=>{if(EDIT||ROLE==="staff")return;
   if(!$("o_name").value)$("o_name").value=r.name;const has=Object.keys(r.meas).length;if(has&&!Object.keys(getMeas()).length){setMeas(r.meas);$("o_mbox").open=true}
   $("o_mhint").textContent="· عميل قديم، ملف "+r.file+(has?" — عبّينا مقاساته المحفوظة":"")}catch(e){}});
 $("ofX").onclick=()=>fillForm(null);
-$("of").onsubmit=async e=>{e.preventDefault();say("om","لحظة…");const order={id:$("o_id").value||undefined,stage:$("o_stage").value,qty:$("o_qty").value,unit:nv("o_unit"),disc:nv("o_disc")};["name","phone","item","fabric","tailor","due","note"].forEach(k=>order[k]=$("o_"+k).value);
+$("of").onsubmit=async e=>{e.preventDefault();say("om","لحظة…");const order={id:$("o_id").value||undefined,stage:$("o_stage").value,invM:nv("o_invM"),qty:$("o_qty").value,unit:nv("o_unit"),disc:nv("o_disc")};["name","phone","item","fabric","tailor","due","note"].forEach(k=>order[k]=$("o_"+k).value);
   const pay={amount:nv("o_pay"),method:$("o_paym").value,toAcc:$("o_toacc").checked};
   try{const r=await api("order-save",{order,meas:getMeas(),pay});const i=O.findIndex(x=>x.id===r.order.id);if(i>=0)O[i]=r.order;else O.unshift(r.order);fillForm(null);drawOrders();
     say("om","تم حفظ الطلب #"+r.order.id+(pay.amount&&pay.toAcc?" وانقيدت الدفعة في الحسابات":"")+". أرسل للعميل رقم طلبه من زر «واتساب العميل».");
@@ -251,6 +268,8 @@ $("oq").oninput=drawOrders;$("oDone").onchange=drawOrders;
 $("ol").onclick=async e=>{const b=e.target.closest("[data-a]");if(!b)return;const o=O.find(x=>x.id===b.dataset.id);if(!o)return;
   if(b.dataset.a==="meas"){openMeas(o.file);return}
   if(b.dataset.a==="inv"){printOrder(o,"inv");return}
+  if(b.dataset.a==="dlv"||b.dataset.a==="undlv"){const undo=b.dataset.a==="undlv";if(!undo&&ROLE!=="staff"&&billOf(o).left>0&&!confirm("باقي على العميل "+sar(billOf(o).left)+". تأكيد التسليم؟"))return;
+    try{const r=await api("order-deliver",{id:o.id,undo});o.delivered=r.delivered;drawOrders()}catch(er){alert(er.message)}return}
   if(b.dataset.a==="pm"){printOrder(o,"meas");return}
   if(b.dataset.a==="edit"){fillForm(o);scrollTo({top:0,behavior:"smooth"})}
   if(b.dataset.a==="next"||b.dataset.a==="prev"){const to=o.stage+(b.dataset.a==="next"?1:-1);b.disabled=true;
@@ -259,6 +278,7 @@ $("ol").onclick=async e=>{const b=e.target.closest("[data-a]");if(!b)return;cons
   if(b.dataset.a==="qr"){const u=SITE+"/thobe/?c="+o.cert;let svg="";if(window.qrcode){const q=qrcode(0,"M");q.addData(u);q.make();svg=q.createSvgTag({cellSize:5,margin:1,scalable:true})}
     $("lbl").innerHTML=svg+'<b>إليغانزا · شهادة ميلاد الثوب</b><span>طلب #'+esc(o.id)+' · '+esc(o.name)+'</span><div class="row" style="justify-content:center"><button class="btn" type="button" id="pr">اطبع</button><button class="sm" type="button" id="cl" style="color:#111;border-color:#ccc">إغلاق</button></div>';
     $("sheet").classList.add("on");$("pr").onclick=()=>print();$("cl").onclick=()=>$("sheet").classList.remove("on")}};
+$("rdy").onclick=e=>$("ol").onclick(e);
 $("sheet").onclick=e=>{if(e.target.id==="sheet")$("sheet").classList.remove("on")};
 
 /* أذواق العملاء */
@@ -293,7 +313,7 @@ $("scf").onsubmit=async e=>{e.preventDefault();const c=$("sc_code").value.replac
   say("scm","لحظة…");try{await api("staff-code-set",{code:c});$("sc_code").value="";say("scm","انحفظ رمز الموظفين. أعطه للموظفين، وغيّره متى ما بغيت.")}catch(er){say("scm",er.message,true)}};
 function applyRole(){const st=ROLE==="staff";document.querySelectorAll(".owner-link").forEach(a=>a.classList.toggle("hide",st));document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("hide",st&&b.dataset.v!=="orders"));
   $("of").classList.toggle("hide",st);$("scf").classList.toggle("hide",st);document.querySelector(".top h1").textContent=st?"صفحة الفريق · موظف":"صفحة الفريق · المدير";
-  if(st){document.querySelectorAll(".tab").forEach(x=>x.setAttribute("aria-pressed",String(x.dataset.v==="orders")));["prefs","seats","gifts","acc"].forEach(v=>$(v).classList.add("hide"));$("orders").classList.remove("hide")}}
+  if(st){document.querySelectorAll(".tab").forEach(x=>x.setAttribute("aria-pressed",String(x.dataset.v==="orders")));["prefs","seats","gifts","acc","inv","emp"].forEach(v=>$(v).classList.add("hide"));$("orders").classList.remove("hide")}}
 /* المقاسات: المدير يضيف ويعدّل، والموظف يشوف بس */
 const MF=[["length","طول الثوب","سم"],["shoulder","الكتف","سم"],["chest","الصدر","سم"],["waist","الخصر","سم"],["hip","الورك","سم"],["sleeve","طول الكم","سم"],["arm","وسع الذراع","سم"],["neck","الرقبة","سم"],["cuff","الكبك / المعصم","سم"],["hem","وسع الذيل","سم"]];
 let MFILE=null;
@@ -331,7 +351,7 @@ function measDoc(c,m,o){
 function printDoc(html){$("prt").innerHTML=html;document.body.classList.add("pdoc");const off=()=>{document.body.classList.remove("pdoc");removeEventListener("afterprint",off)};addEventListener("afterprint",off);setTimeout(()=>print(),60)}
 async function printOrder(o,kind){let m={};if(kind!=="inv"&&o.file){try{m=(await api("meas-get",{file:o.file})).meas||{}}catch(e){alert(e.message);return}}
   printDoc((kind!=="meas"?invDoc(o):"")+(kind!=="inv"?measDoc({file:o.file,name:o.name},m,o):""))}
-const LOAD={orders:loadOrders,prefs:loadPrefs,seats:loadSeats,gifts:loadGifts,acc:()=>window.ACC&&ACC.load()};
+const LOAD={orders:loadOrders,prefs:loadPrefs,seats:loadSeats,gifts:loadGifts,acc:()=>window.ACC&&ACC.load(),inv:()=>window.ADM&&ADM.loadInv(),emp:()=>window.ADM&&ADM.loadEmp()};
 window.STAFF={api,esc,say,role:()=>ROLE};
 async function start(){show(true);
   try{const j=await (await fetch("/content.json",{cache:"no-store"})).json();if(j&&j.journey){const s=j.journey.split("\n").map(l=>l.split("|")[0].trim()).filter(Boolean);if(s.length>=6)STAGES=s.slice(0,6)}}catch(e){}
@@ -340,6 +360,6 @@ if(tok)start();else show(false);
 }
 </script>
 <script src="xlsx.min.js" defer></script>
-<script src="acc.js?v=3" defer></script>
+<script src="acc.js?v=4" defer></script><script src="admin.js?v=1" defer></script>
 </body>
 </html>

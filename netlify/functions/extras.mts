@@ -62,7 +62,8 @@ const rid = (n: number) => { const A = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; const
 
 type Order = { id: string; cert: string; file?: string; name: string; phone: string; item: string; fabric: string; tailor: string; stage: number;
   due: string; note: string; created: number; updated: number; done?: number; history: { t: number; stage: number }[]; fails?: number; lockUntil?: number;
-  qty?: number; unit?: number; disc?: number; pays?: { t: number; amount: number; method: string; key: string }[] };
+  qty?: number; unit?: number; disc?: number; pays?: { t: number; amount: number; method: string; key: string }[];
+  delivered?: number; invName?: string; invM?: number };
 // الفاتورة: الإجمالي = العدد × سعر الثوب − الخصم، والمدفوع مجموع الدفعات (كل دفعة تنقيد في الحسابات)
 const money2 = (v: unknown) => { const n = Math.round(Number(v) * 100) / 100; return n > 0 && n < 10000000 ? n : 0; };
 const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Riyadh" });
@@ -85,6 +86,15 @@ async function ensureFile(phone: string, name: string): Promise<string> {
     }
   }
   throw new Error("file");
+}
+// مخزون الأقمشة: كل قماش برصيده بالمتر، وينقص لحاله مع الطلبات
+type Inv = { id: string; name: string; meters: number; min: number; cost: number; supplier: string; created: number };
+async function invMove(name: string | undefined, delta: number, note: string): Promise<boolean> {
+  if (!name || !delta) return false;
+  const it = (await listJSON<Inv>("inv/")).find((x) => x.name === name); if (!it) return false;
+  await update<Inv>("inv/" + it.id, (x) => { x.meters = Math.round((x.meters + delta) * 100) / 100; });
+  await db().setJSON("invlog/" + it.id + "/" + Date.now() + "-" + rid(3), { t: Date.now(), delta, note });
+  return true;
 }
 async function listJSON<T>(prefix: string): Promise<T[]> {
   const s = db(); const { blobs } = await s.list({ prefix });
@@ -255,7 +265,7 @@ export default async (req: Request, context: Context) => {
     if (action === "orders") {
       const list = await listJSON<Order>("order/");
       return json(req, { role: "staff", orders: list.sort((a, b) => b.created - a.created).map((o) => ({
-        id: o.id, file: o.file, name: o.name, item: o.item, fabric: o.fabric, tailor: o.tailor, stage: o.stage, due: o.due, note: o.note, created: o.created })) });
+        id: o.id, file: o.file, name: o.name, item: o.item, fabric: o.fabric, tailor: o.tailor, stage: o.stage, due: o.due, note: o.note, created: o.created, done: o.done, delivered: o.delivered })) });
     }
     if (action === "meas-get") {
       const f = (await s.get("file/" + str(body.file, 8), { type: "json" })) as CFile | null;
@@ -271,6 +281,7 @@ export default async (req: Request, context: Context) => {
       if (typeof r === "string") return err(req, r);
       return json(req, { order: { id: r.id, file: r.file, name: r.name, item: r.item, fabric: r.fabric, tailor: r.tailor, stage: r.stage, due: r.due, note: r.note, created: r.created } });
     }
+    if (action === "order-deliver") return deliver(req, body);
     return err(req, "هذي الصلاحية للمدير فقط", 403);
   }
 
@@ -320,7 +331,88 @@ export default async (req: Request, context: Context) => {
     const { blobs } = await s.list({ prefix });
     const keys = blobs.map((b) => b.key).filter((k) => { const d = k.slice(4, 14); return (!ok(from) || d >= from) && (!ok(to) || d <= to); });
     const rows = await Promise.all(keys.map(async (k) => ({ key: k, ...((await s.get(k, { type: "json" })) as any) })));
-    return json(req, { entries: rows.filter((r) => r.date).sort((a, b) => (a.date + a.t).localeCompare(b.date + b.t)) });
+    const cl = await listJSON<any>("close/" + (prefix.length > 4 ? prefix.slice(4) : ""));
+    const targets = ((await s.get("config/targets", { type: "json" })) as any) || {};
+    return json(req, { entries: rows.filter((r) => r.date).sort((a, b) => (a.date + a.t).localeCompare(b.date + b.t)),
+      closes: cl.filter((c) => (!ok(from) || c.date >= from) && (!ok(to) || c.date <= to)), targets });
+  }
+  if (action === "order-deliver") return deliver(req, body);
+  /* ===== تقفيل الصندوق اليومي ===== */
+  if (action === "close-set") {
+    const date = str(body.date, 10); if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return err(req, "التاريخ غير صحيح");
+    if (body.remove) { await s.delete("close/" + date); return json(req, { ok: true }); }
+    const n = (v: unknown) => Math.round((Number(v) || 0) * 100) / 100;
+    const rec = { date, opening: n(body.opening), expected: n(body.expected), counted: n(body.counted), diff: n(n(body.counted) - n(body.expected)), note: str(body.note, 200), t: Date.now() };
+    await s.setJSON("close/" + date, rec); return json(req, { close: rec });
+  }
+  if (action === "target-set") {
+    const m = str(body.month, 7); if (!/^\d{4}-\d{2}$/.test(m)) return err(req, "الشهر غير صحيح");
+    const t = ((await s.get("config/targets", { type: "json" })) as any) || {};
+    const a = money2(body.amount); if (a) t[m] = a; else delete t[m];
+    await s.setJSON("config/targets", t); return json(req, { targets: t });
+  }
+  /* ===== مخزون الأقمشة ===== */
+  if (action === "inv-list") {
+    const items = await listJSON<Inv>("inv/");
+    return json(req, { items: items.sort((a, b) => a.name.localeCompare(b.name, "ar")) });
+  }
+  if (action === "inv-save") {
+    const i = body.item || {}; const name = str(i.name, 60); if (!name) return err(req, "اكتب اسم القماش");
+    const all = await listJSON<Inv>("inv/");
+    if (all.some((x) => x.name === name && x.id !== i.id)) return err(req, "فيه قماش بنفس الاسم");
+    const base = { name, min: money2(i.min), cost: money2(i.cost), supplier: str(i.supplier, 60) };
+    if (i.id) { const r = await update<Inv>("inv/" + str(i.id, 12), (x) => { Object.assign(x, base); }); return typeof r === "string" ? err(req, r) : json(req, { item: r }); }
+    const it: Inv = { id: rid(8), ...base, meters: 0, created: Date.now() };
+    await s.setJSON("inv/" + it.id, it);
+    const m = money2(i.meters); if (m) { await invMove(name, m, "رصيد افتتاحي"); it.meters = m; }
+    return json(req, { item: it });
+  }
+  if (action === "inv-move") {
+    const it = (await s.get("inv/" + str(body.id, 12), { type: "json" })) as Inv | null; if (!it) return err(req, "غير موجود", 404);
+    const d = Math.round(Number(body.delta) * 100) / 100; if (!d || Math.abs(d) > 100000) return err(req, "اكتب الكمية");
+    await invMove(it.name, d, str(body.note, 120) || (d > 0 ? "توريد" : "صرف"));
+    // التوريد بسعر: ينقيد مصروف أقمشة في الحسابات
+    const cost = money2(body.cost);
+    if (d > 0 && cost && body.toAcc !== false) await s.setJSON("acc/" + today() + "/" + Date.now() + "-" + rid(4), { date: today(), type: "out", amount: cost, cat: "أقمشة ومواد", method: str(body.method, 20) || "تحويل بنكي", note: "توريد " + d + " م " + it.name, order: "", t: Date.now(), auto: true });
+    return json(req, { item: await s.get("inv/" + it.id, { type: "json" }) });
+  }
+  if (action === "inv-log") {
+    const l = await listJSON<any>("invlog/" + str(body.id, 12) + "/");
+    return json(req, { log: l.sort((a, b) => b.t - a.t).slice(0, 60) });
+  }
+  if (action === "inv-del") { await s.delete("inv/" + str(body.id, 12)); return json(req, { ok: true }); }
+  /* ===== الموظفين: رواتب وسلف ومكافآت وخصومات ===== */
+  if (action === "emp-list") {
+    const m = str(body.month, 7);
+    const emps = await listJSON<any>("emp/");
+    const items = /^\d{4}-\d{2}$/.test(m) ? await Promise.all((await s.list({ prefix: "empx/" + m + "/" })).blobs.map(async (b) => ({ key: b.key, ...((await s.get(b.key, { type: "json" })) as any) }))) : [];
+    return json(req, { emps: emps.sort((a, b) => a.created - b.created), items: items.sort((a, b) => a.t - b.t) });
+  }
+  if (action === "emp-save") {
+    const e = body.emp || {}; const name = str(e.name, 40); if (!name) return err(req, "اكتب اسم الموظف");
+    const base = { name, role: str(e.role, 30), phone: str(e.phone, 20), salary: money2(e.salary), active: e.active !== false };
+    if (e.id) { const r = await update<any>("emp/" + str(e.id, 12), (x) => { Object.assign(x, base); }); return typeof r === "string" ? err(req, r) : json(req, { emp: r }); }
+    const emp = { id: rid(8), ...base, created: Date.now() }; await s.setJSON("emp/" + emp.id, emp); return json(req, { emp });
+  }
+  if (action === "emp-del") { await s.delete("emp/" + str(body.id, 12)); return json(req, { ok: true }); }
+  if (action === "empx-add") {
+    const x = body.item || {}; const m = str(x.month, 7); if (!/^\d{4}-\d{2}$/.test(m)) return err(req, "الشهر غير صحيح");
+    const type = ["adv", "bonus", "ded", "paid"].includes(x.type) ? x.type : ""; if (!type) return err(req, "نوع غير معروف");
+    const amount = money2(x.amount); if (!amount) return err(req, "اكتب المبلغ");
+    const emp = (await s.get("emp/" + str(x.emp, 12), { type: "json" })) as any; if (!emp) return err(req, "الموظف غير موجود", 404);
+    let accKey = "";
+    if ((type === "adv" || type === "paid") && x.toAcc !== false) {
+      accKey = "acc/" + today() + "/" + Date.now() + "-" + rid(4);
+      await s.setJSON(accKey, { date: today(), type: "out", amount, cat: type === "adv" ? "سلف موظفين" : "رواتب وأجور", method: str(x.method, 20) || "نقد", note: (type === "adv" ? "سلفة " : "راتب " + m + " · ") + emp.name + (x.note ? " · " + str(x.note, 80) : ""), order: "", t: Date.now(), auto: true });
+    }
+    const key = "empx/" + m + "/" + Date.now() + "-" + rid(4);
+    const rec = { emp: emp.id, month: m, type, amount, note: str(x.note, 120), method: str(x.method, 20), accKey, t: Date.now() };
+    await s.setJSON(key, rec); return json(req, { item: { key, ...rec } });
+  }
+  if (action === "empx-del") {
+    const key = str(body.key, 80); if (!key.startsWith("empx/")) return err(req, "غير موجود", 404);
+    const r = (await s.get(key, { type: "json" })) as any; if (r?.accKey?.startsWith("acc/")) await s.delete(r.accKey);
+    await s.delete(key); return json(req, { ok: true });
   }
 
   if (action === "staff-code-set") {
@@ -346,6 +438,17 @@ export default async (req: Request, context: Context) => {
     const stage = Math.max(0, Math.min(STAGES - 1, parseInt(o.stage) || 0));
     const file = await ensureFile(phone, fields.name);
     const bill = { qty: Math.max(1, Math.min(99, parseInt(o.qty) || 1)), unit: money2(o.unit), disc: money2(o.disc) };
+    const invM = money2(o.invM);
+    const old = o.id ? ((await s.get("order/" + str(o.id, 10), { type: "json" })) as Order | null) : null;
+    const syncInv = async (id: string) => {
+      const note = "طلب #" + id + " · " + fields.name;
+      if (old && old.invName && (old.invName !== fields.fabric || !invM)) await invMove(old.invName, old.invM || 0, "إرجاع " + note);
+      const same = !!(old && old.invName && old.invName === fields.fabric && invM);
+      const delta = same ? invM - (old!.invM || 0) : invM;
+      const hit = same ? true : await invMove(fields.fabric, -invM, note);
+      if (same && delta) await invMove(fields.fabric, -delta, "تعديل " + note);
+      return hit && invM ? { invName: fields.fabric, invM } : { invName: "", invM: 0 };
+    };
     const m = cleanMeas(body.meas || {});
     if (Object.keys(m).length) await update<CFile>("file/" + file, (x) => { x.meas = m; x.measAt = Date.now(); });
     // دفعة جديدة مع الطلب: تنحفظ في الطلب، وتنقيد دخل في الحسابات لو طلبت
@@ -360,9 +463,11 @@ export default async (req: Request, context: Context) => {
       return { t: Date.now(), amount: payAmt, method: payMethod, key };
     };
     if (o.id) {
+      if (!old) return err(req, "الطلب غير موجود", 404);
       const pay = await addPay(str(o.id, 10));
+      const inv = await syncInv(str(o.id, 10));
       const r = await update<Order>("order/" + str(o.id, 10), (x) => {
-        Object.assign(x, fields, bill); x.file = file; if (pay) (x.pays = x.pays || []).push(pay);
+        Object.assign(x, fields, bill, inv); x.file = file; if (pay) (x.pays = x.pays || []).push(pay);
         if (x.stage !== stage) { x.stage = stage; x.history.push({ t: Date.now(), stage }); if (stage === STAGES - 1 && !x.done) x.done = Date.now(); }
         x.updated = Date.now();
       });
@@ -377,7 +482,8 @@ export default async (req: Request, context: Context) => {
     if (!order) return err(req, "حاول مرة ثانية");
     await s.set("cert/" + order.cert, order.id);
     const pay = await addPay(order.id);
-    if (pay) { const r = await update<Order>("order/" + order.id, (x) => { (x.pays = x.pays || []).push(pay); }); if (typeof r !== "string") order = r; }
+    const inv = await syncInv(order.id);
+    if (pay || inv.invM) { const r = await update<Order>("order/" + order.id, (x) => { if (pay) (x.pays = x.pays || []).push(pay); Object.assign(x, inv); }); if (typeof r !== "string") order = r; }
     return json(req, { order });
   }
   // حذف دفعة خاطئة: تنشال من الطلب ومن الحسابات
@@ -401,6 +507,7 @@ export default async (req: Request, context: Context) => {
     const id = str(body.id, 10);
     const o = (await s.get("order/" + id, { type: "json" })) as Order | null;
     if (!o) return err(req, "غير موجود", 404);
+    if (o.invName && o.invM && o.stage === 0) await invMove(o.invName, o.invM, "إرجاع طلب محذوف #" + id);
     await s.delete("cert/" + o.cert); await s.delete("order/" + id);
     return json(req, { ok: true });
   }
@@ -437,4 +544,9 @@ export default async (req: Request, context: Context) => {
   return err(req, "طلب غير معروف", 404);
 };
 
+async function deliver(req: Request, body: any) {
+  const r = await update<Order>("order/" + str(body.id, 10), (x) => { if (body.undo) delete x.delivered; else { if (x.stage < STAGES - 1) return "الثوب لسه ما صار جاهز"; x.delivered = Date.now(); } x.updated = Date.now(); });
+  if (typeof r === "string") return err(req, r);
+  return json(req, { id: r.id, delivered: r.delivered || null });
+}
 export const config: Config = { path: "/api/elg/:action", method: ["GET", "POST", "OPTIONS"] };
