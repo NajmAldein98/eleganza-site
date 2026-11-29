@@ -603,9 +603,12 @@ export default async (req: Request, context: Context) => {
     const id = str(body.id, 10);
     const o = (await s.get("order/" + id, { type: "json" })) as Order | null;
     if (!o) return err(req, "غير موجود", 404);
-    if (o.invName && o.invM && o.stage === 0) await invMove(o.invName, o.invM, "إرجاع طلب محذوف #" + id);
+    // حذف الطلب ينظّف وراه: دفعاته تنشال من الحسابات، وقماشه يرجع للمخزون
+    let pays = 0;
+    for (const p of o.pays || []) if (p.key && p.key.startsWith("acc/")) { await s.delete(p.key); pays++; }
+    if (o.invName && o.invM) await invMove(o.invName, o.invM, "إرجاع طلب محذوف #" + id);
     await s.delete("cert/" + o.cert); await s.delete("order/" + id);
-    return json(req, { ok: true });
+    return json(req, { ok: true, pays, fabric: o.invName && o.invM ? o.invM : 0 });
   }
   if (action === "prefs-list") {
     const list = await listJSON<any>("pref/");

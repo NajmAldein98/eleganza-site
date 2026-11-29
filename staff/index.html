@@ -330,7 +330,7 @@ $("ol").onclick=async e=>{const b=e.target.closest("[data-a]");if(!b)return;cons
   if(b.dataset.a==="edit"){fillForm(o);scrollTo({top:0,behavior:"smooth"})}
   if(b.dataset.a==="next"||b.dataset.a==="prev"){const to=o.stage+(b.dataset.a==="next"?1:-1);b.disabled=true;
     try{const r=ROLE==="staff"?await api("order-stage",{id:o.id,stage:to}):await api("order-save",{order:{...o,stage:to}});Object.assign(o,r.order);drawOrders()}catch(er){alert(er.message);b.disabled=false}}
-  if(b.dataset.a==="del"){if(!confirm("حذف الطلب #"+o.id+" نهائياً؟"))return;try{await api("order-delete",{id:o.id});O=O.filter(x=>x!==o);drawOrders()}catch(er){alert(er.message)}}
+  if(b.dataset.a==="del"){const np=(o.pays||[]).filter(p=>p.key).length;if(!confirm("حذف الطلب #"+o.id+" ("+o.name+") نهائياً؟"+(np?"\n• تنحذف دفعاته من الحسابات ("+np+")":"")+(o.invM?"\n• يرجع "+o.invM+" م من القماش للمخزون":"")))return;try{await api("order-delete",{id:o.id});O=O.filter(x=>x!==o);drawOrders()}catch(er){alert(er.message)}}
   if(b.dataset.a==="qr"){const u=SITE+"/thobe/?c="+o.cert;let svg="";if(window.qrcode){const q=qrcode(0,"M");q.addData(u);q.make();svg=q.createSvgTag({cellSize:5,margin:1,scalable:true})}
     $("lbl").innerHTML=svg+'<b>إليغانزا · شهادة ميلاد الثوب</b><span>طلب #'+esc(o.id)+' · '+esc(o.name)+'</span><div class="row" style="justify-content:center"><button class="btn" type="button" id="pr">اطبع</button><button class="sm" type="button" id="cl" style="color:#111;border-color:#ccc">إغلاق</button></div>';
     $("sheet").classList.add("on");$("pr").onclick=()=>print();$("cl").onclick=()=>$("sheet").classList.remove("on")}};
