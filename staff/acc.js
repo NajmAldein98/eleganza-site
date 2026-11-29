@@ -40,8 +40,25 @@ const css=`<style>
 
 function sums(list){let i=0,o=0;for(const e of list){if(e.type==="in")i+=e.amount;else o+=e.amount}return{i,o,n:i-o}}
 const prevMonth=d=>{const x=new Date(d.slice(0,7)+"-15T12:00:00Z");x.setUTCMonth(x.getUTCMonth()-1);return x.toISOString().slice(0,10)};
-async function loadMonth(){const pm=prevMonth(A.day);const[r,o,p]=await Promise.all([ST().api("acc-list",{from:monthStart(A.day),to:monthEnd(A.day)}),ST().api("orders").catch(()=>({orders:[]})),ST().api("acc-list",{from:monthStart(pm),to:monthEnd(pm)}).catch(()=>({entries:[]}))]);
-  A.month=r.entries;A.closes=r.closes||[];A.targets=r.targets||{};A.orders=o.orders||[];A.prev=p.entries||[]}
+async function loadMonth(){const pm=prevMonth(A.day);ST().api("inv-list").then(x=>{A.inv=x.items}).catch(()=>{});const[r,o,p]=await Promise.all([ST().api("acc-list",{from:monthStart(A.day),to:monthEnd(A.day)}),ST().api("orders").catch(()=>({orders:[]})),ST().api("acc-list",{from:monthStart(pm),to:monthEnd(pm)}).catch(()=>({entries:[]}))]);
+  A.month=r.entries;A.closes=r.closes||[];A.targets=r.targets||{};A.orders=o.orders||[];A.costs=o.costs||{labor:0,extras:0};A.prev=p.entries||[];if(!A.inv)try{A.inv=(await ST().api("inv-list")).items}catch(e){A.inv=[]}}
+function oProfit(o){const t=billT(o),q=o.qty||1;let c=o.cost;if(!c){const it=(A.inv||[]).find(i=>i.name===o.fabric);c={fab:(o.invM||0)*(it&&it.cost||0),lab:q*(A.costs.labor||0),ext:q*(A.costs.extras||0)}}
+  const cost=c.fab+c.lab+c.ext;return{t,cost,p:t-cost,m:t?(t-cost)/t*100:0,c}}
+function profitCard(){const mk=A.day.slice(0,7),C=A.costs||{},ords=A.orders.filter(o=>billT(o)>0&&new Date(o.created).toLocaleDateString("en-CA",{timeZone:"Asia/Riyadh"}).slice(0,7)===mk).map(o=>({o,...oProfit(o)}));
+  const T=ords.reduce((a,x)=>({t:a.t+x.t,c:a.c+x.cost,p:a.p+x.p}),{t:0,c:0,p:0}),mg=T.t?Math.round(T.p/T.t*100):0;
+  const byF={};ords.forEach(x=>{const k=x.o.fabric||"بدون قماش محدد";const f=byF[k]=byF[k]||{n:0,t:0,p:0};f.n+=x.o.qty||1;f.t+=x.t;f.p+=x.p});
+  const low=ords.filter(x=>x.m<(C.margin||40)).sort((a,b)=>a.m-b.m).slice(0,5);
+  const mpt=C.meters||4,mt=C.margin||40,calc=(A.inv||[]).filter(i=>i.cost).map(i=>{const base=i.cost*mpt+(C.labor||0)+(C.extras||0);return[i.name,base,base/(1-mt/100)]});
+  return `<div class="card"><h2>💹 ربحية الطلبات (${mk})</h2>
+  ${ords.length?`<div class="kpis"><div class="kpi"><small>مبيعات الطلبات</small><b>${money(T.t)}</b></div><div class="kpi"><small>تكلفتها</small><b class="outc">${money(T.c)}</b></div><div class="kpi"><small>الربح · الهامش</small><b class="${T.p<0?"outc":"in"}">${money(T.p)}</b><small>${mg}%</small></div></div>
+  <table style="margin-top:10px"><thead><tr><th>القماش</th><th class="n">ثياب</th><th class="n">ربح الثوب</th><th class="n">الهامش</th></tr></thead><tbody>${Object.entries(byF).sort((a,b)=>b[1].p-a[1].p).map(([k,f])=>`<tr><td>${esc(k)}</td><td class="n">${f.n}</td><td class="n ${f.p<0?"outc":"in"}">${money(f.p/f.n)}</td><td class="n">${f.t?Math.round(f.p/f.t*100):0}%</td></tr>`).join("")}</tbody></table>
+  ${low.length?`<p style="margin:10px 0 4px"><b class="outc">⚠️ طلبات هامشها أقل من ${mt}%:</b></p>${low.map(x=>`<div class="mut" style="font-size:14px">#${esc(x.o.id)} · ${esc(x.o.name)} · ${esc(x.o.fabric||"")} — ربح ${money(x.p)} (${Math.round(x.m)}%)</div>`).join("")}`:""}`:'<p class="mut">ما فيه طلبات بأسعار هذا الشهر. اكتب السعر في كل طلب عشان يحسب الربح.</p>'}
+  <details style="margin-top:12px"><summary style="cursor:pointer;font-weight:700">⚙️ التكاليف وحاسبة السعر</summary>
+   <div class="f" style="margin-top:10px"><label>أجرة خياطة الثوب (ريال)<input id="cLab" inputmode="decimal" dir="ltr" value="${C.labor||""}"></label><label>إكسسوارات الثوب (أزرار، خيوط، تغليف)<input id="cExt" inputmode="decimal" dir="ltr" value="${C.extras||""}"></label><label>أمتار الثوب الواحد (متوسط)<input id="cMt" inputmode="decimal" dir="ltr" value="${mpt}"></label><label>هامش الربح المستهدف %<input id="cMg" inputmode="decimal" dir="ltr" value="${mt}"></label></div>
+   <button class="sm g" type="button" data-ac="costs" style="margin-top:8px">حفظ التكاليف</button><span class="msg" id="cMsg"></span>
+   <p class="mut" style="font-size:13px">أجرة الخياطة: لو الخيّاط براتب، اقسم راتبه على عدد الثياب اللي يخيطها في الشهر. تكلفة المتر تنحفظ لكل قماش في «المخزون».</p>
+   ${calc.length?`<table><thead><tr><th>القماش</th><th class="n">تكلفة الثوب</th><th class="n">السعر المقترح</th></tr></thead><tbody>${calc.map(([n,b,p])=>`<tr><td>${esc(n)}</td><td class="n">${money(b)}</td><td class="n in">${money(Math.ceil(p/5)*5)}</td></tr>`).join("")}</tbody></table><p class="mut" style="font-size:13px">السعر المقترح يحقق هامش ${mt}%، ومقرّب لأقرب ٥ ريال.</p>`:'<p class="mut" style="font-size:13px">أضف تكلفة المتر للأقمشة في «المخزون» عشان تطلع لك الأسعار المقترحة.</p>'}
+  </details></div>`}
 const billT=o=>Math.max(0,(o.qty||1)*(o.unit||0)-(o.disc||0));
 const pct=(a,b)=>b?Math.round((a-b)/b*100):null;
 function closeCard(dayL){const cash=dayL.filter(e=>e.method==="نقد"),ci=cash.filter(e=>e.type==="in").reduce((a,e)=>a+e.amount,0),co=cash.filter(e=>e.type==="out").reduce((a,e)=>a+e.amount,0);
@@ -113,6 +130,7 @@ function draw(){const dayL=A.month.filter(e=>e.date===A.day),d=sums(dayL),m=sums
   ${(()=>{const R=A.orders.map(o=>{const t=Math.max(0,(o.qty||1)*(o.unit||0)-(o.disc||0)),p=(o.pays||[]).reduce((a,x)=>a+x.amount,0);return{o,left:Math.round((t-p)*100)/100}}).filter(x=>x.left>0).sort((a,b)=>b.left-a.left);
     return `<div class="card"><h2>مستحقات عند العملاء <span class="mut" style="font-size:15px">· ${money(R.reduce((a,x)=>a+x.left,0))} ريال</span></h2>${R.length?R.slice(0,30).map(x=>`<div class="ent" style="grid-template-columns:1fr auto"><span><b>${esc(x.o.name)}</b> <span class="mut">· طلب ${esc(x.o.id)}${x.o.stage>=5?" · جاهز":""}</span></span><span class="amt outc">${money(x.left)}</span></div>`).join(""):'<p class="mut">ما فيه مبالغ متبقية. كل الطلبات مسددة.</p>'}</div>`})()}
   ${reportCard(m)}
+  ${profitCard()}
   <div class="card"><h2>ملف Excel</h2><p class="mut" style="margin:0 0 10px">ملف مرتّب فيه: السجل التفصيلي، والملخص اليومي، والشهري، وحسب التصنيف، وطرق الدفع. والمجاميع فيه معادلات تحسب لحالها لو عدّلت.</p>
     <div class="xl"><button class="btn" type="button" data-xl="month">Excel هذا الشهر</button><button class="btn" type="button" data-xl="all" style="background:#2a2622;color:var(--g2)">Excel كل السجل</button></div>
     <div class="row" style="margin-top:10px;flex-wrap:wrap"><input type="date" id="xlFrom" dir="ltr" value="${monthStart(A.day)}" style="width:auto;flex:1;min-width:0"><span class="mut">إلى</span><input type="date" id="xlTo" dir="ltr" value="${A.day}" style="width:auto;flex:1;min-width:0"><button class="sm g" type="button" data-xl="range" style="flex-basis:100%">Excel لهذه الفترة</button></div>
@@ -131,6 +149,7 @@ function bind(){const R=$("accRoot");
     if(t.dataset.ac==="close"){const v=$("clCount").value;if(v===""){ST().say("clMsg","اكتب الكاش اللي عدّيته",true);return}
       const dayL=A.month.filter(e=>e.date===A.day&&e.method==="نقد"),op=Number($("clOpen").value)||0,exp=op+dayL.reduce((a,e)=>a+(e.type==="in"?e.amount:-e.amount),0);
       try{const r=await ST().api("close-set",{date:A.day,opening:op,expected:exp,counted:Number(String(v).replace(/[^\d.]/g,"")),note:$("clNote").value});A.closes=A.closes.filter(c=>c.date!==A.day).concat(r.close);draw()}catch(er){ST().say("clMsg",er.message,true)}return}
+    if(t.dataset.ac==="costs"){const n=id=>Number(String($(id).value).replace(/[^\d.]/g,""))||0;try{const r=await ST().api("costs-set",{labor:n("cLab"),extras:n("cExt"),meters:n("cMt"),margin:n("cMg")});A.costs=r.costs;draw();ST().say("cMsg"," انحفظت ✓")}catch(er){ST().say("cMsg",er.message,true)}return}
     if(t.dataset.ac==="target"){try{const r=await ST().api("target-set",{month:A.day.slice(0,7),amount:Number(String($("tgAmt").value).replace(/[^\d.]/g,""))});A.targets=r.targets;draw()}catch(er){alert(er.message)}return}
     if(t.dataset.go)return setDay(t.dataset.go);
     if(t.dataset.ed){const en=A.month.find(x=>x.key===t.dataset.ed);if(en){A.edit=en;A.type=en.type;
@@ -209,7 +228,11 @@ async function exportXL(kind){const msg=t=>ST().say("xlMsg",t);if(!window.XLSX){
   const rec=A.orders.map(o=>{const p=(o.pays||[]).reduce((a,x)=>a+x.amount,0);return[o.id,o.name,o.item,o.file||"",billT(o),p,Math.round((billT(o)-p)*100)/100,o.delivered?"مستلم":o.stage>=5?"جاهز":"قيد التفصيل"]}).filter(r=>r[6]>0);
   if(rec.length){const ws6=X.utils.aoa_to_sheet([["رقم الطلب","العميل","الطلب","رقم الملف","الإجمالي","المدفوع","المتبقي","الحالة"],...rec,["الإجمالي","","","",rec.reduce((a,r)=>a+r[4],0),rec.reduce((a,r)=>a+r[5],0),rec.reduce((a,r)=>a+r[6],0),""]]);
     for(let r=2;r<=rec.length+2;r++)["E","F","G"].forEach(c=>{if(ws6[c+r])ws6[c+r].z=NF});ws6["!cols"]=[{wch:10},{wch:20},{wch:22},{wch:10},{wch:12},{wch:12},{wch:12},{wch:12}];X.utils.book_append_sheet(wb,ws6,"مستحقات العملاء")}
-  /* ٧) تقفيل الصندوق */
+  /* ٧) ربحية الطلبات */
+  const po=A.orders.filter(o=>billT(o)>0).map(o=>{const x=oProfit(o);return[o.id,new Date(o.created).toLocaleDateString("en-CA",{timeZone:"Asia/Riyadh"}),o.name,o.fabric||"",o.qty||1,x.t,Math.round(x.c.fab*100)/100,Math.round(x.c.lab*100)/100,Math.round(x.c.ext*100)/100,Math.round(x.cost*100)/100,Math.round(x.p*100)/100,Math.round(x.m)+"%",o.cost?"":"تقديري"]}).filter(r=>(!from||r[1]>=from)&&(!to||r[1]<=to));
+  if(po.length){const ws8=X.utils.aoa_to_sheet([["رقم الطلب","التاريخ","العميل","القماش","العدد","السعر","تكلفة القماش","الخياطة","الإكسسوارات","التكلفة","الربح","الهامش","ملاحظة"],...po]);
+    for(let r=2;r<=po.length+1;r++)["F","G","H","I","J","K"].forEach(c=>{if(ws8[c+r])ws8[c+r].z=NF});ws8["!cols"]=[{wch:10},{wch:12},{wch:18},{wch:18},{wch:6},{wch:11},{wch:11},{wch:10},{wch:11},{wch:11},{wch:11},{wch:8},{wch:8}];X.utils.book_append_sheet(wb,ws8,"ربحية الطلبات")}
+  /* ٨) تقفيل الصندوق */
   try{const cl=(await ST().api("acc-list",{from,to})).closes||[];if(cl.length){const ws7=X.utils.aoa_to_sheet([["التاريخ","اليوم","رصيد أول اليوم","المفروض","المعدود","الفرق","ملاحظة"],...cl.sort((a,b)=>a.date.localeCompare(b.date)).map(c=>[c.date,dayName(c.date),c.opening,c.expected,c.counted,c.diff,c.note||""])]);
     ws7["!cols"]=[{wch:12},{wch:10},{wch:14},{wch:14},{wch:14},{wch:12},{wch:30}];X.utils.book_append_sheet(wb,ws7,"تقفيل الصندوق")}}catch(e){}
   wb.Workbook={Views:[{RTL:true}]};wb.Props={Title:"حسابات إليغانزا",Author:"إليغانزا للخياطة"};

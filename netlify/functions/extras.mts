@@ -63,7 +63,14 @@ const rid = (n: number) => { const A = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; const
 type Order = { id: string; cert: string; file?: string; name: string; phone: string; item: string; fabric: string; tailor: string; stage: number;
   due: string; note: string; created: number; updated: number; done?: number; history: { t: number; stage: number }[]; fails?: number; lockUntil?: number;
   qty?: number; unit?: number; disc?: number; pays?: { t: number; amount: number; method: string; key: string }[];
-  delivered?: number; invName?: string; invM?: number };
+  delivered?: number; invName?: string; invM?: number; cost?: { fab: number; lab: number; ext: number } };
+// تكلفة الطلب: القماش (الأمتار × تكلفة المتر من المخزون) + أجرة الخياطة والإكسسوارات لكل ثوب
+async function costOf(fabric: string, invM: number, qty: number) {
+  const c = ((await db().get("config/costs", { type: "json" })) as any) || {};
+  const it = fabric ? (await listJSON<Inv>("inv/")).find((x) => x.name === fabric) : null;
+  const r2 = (n: number) => Math.round(n * 100) / 100;
+  return { fab: r2((invM || 0) * (it?.cost || 0)), lab: r2(qty * (Number(c.labor) || 0)), ext: r2(qty * (Number(c.extras) || 0)) };
+}
 // الفاتورة: الإجمالي = العدد × سعر الثوب − الخصم، والمدفوع مجموع الدفعات (كل دفعة تنقيد في الحسابات)
 const money2 = (v: unknown) => { const n = Math.round(Number(v) * 100) / 100; return n > 0 && n < 10000000 ? n : 0; };
 const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Riyadh" });
@@ -471,7 +478,12 @@ export default async (req: Request, context: Context) => {
   if (action === "orders") {
     const list = await listJSON<Order>("order/");
     for (const o of list) if (!o.file) { o.file = await ensureFile(o.phone, o.name); await update<Order>("order/" + o.id, (x) => { x.file = o.file; }); }
-    return json(req, { orders: list.sort((a, b) => b.created - a.created).map(({ fails, lockUntil, ...o }) => o) });
+    const costs = ((await s.get("config/costs", { type: "json" })) as any) || { labor: 0, extras: 0 };
+    return json(req, { orders: list.sort((a, b) => b.created - a.created).map(({ fails, lockUntil, ...o }) => o), costs });
+  }
+  if (action === "costs-set") {
+    const c = { labor: money2(body.labor), extras: money2(body.extras), meters: money2(body.meters) || 4, margin: Math.max(0, Math.min(90, Number(body.margin) || 40)), t: Date.now() };
+    await s.setJSON("config/costs", c); return json(req, { costs: c });
   }
   if (action === "order-save") {
     const o = body.order || {};
@@ -510,8 +522,9 @@ export default async (req: Request, context: Context) => {
       if (!old) return err(req, "الطلب غير موجود", 404);
       const pay = await addPay(str(o.id, 10));
       const inv = await syncInv(str(o.id, 10));
+      const cost = await costOf(fields.fabric, invM, bill.qty);
       const r = await update<Order>("order/" + str(o.id, 10), (x) => {
-        Object.assign(x, fields, bill, inv); x.file = file; if (pay) (x.pays = x.pays || []).push(pay);
+        Object.assign(x, fields, bill, inv, { cost }); x.file = file; if (pay) (x.pays = x.pays || []).push(pay);
         if (x.stage !== stage) { x.stage = stage; x.history.push({ t: Date.now(), stage }); if (stage === STAGES - 1 && !x.done) x.done = Date.now(); }
         x.updated = Date.now();
       });
@@ -527,7 +540,8 @@ export default async (req: Request, context: Context) => {
     await s.set("cert/" + order.cert, order.id);
     const pay = await addPay(order.id);
     const inv = await syncInv(order.id);
-    if (pay || inv.invM) { const r = await update<Order>("order/" + order.id, (x) => { if (pay) (x.pays = x.pays || []).push(pay); Object.assign(x, inv); }); if (typeof r !== "string") order = r; }
+    const cost = await costOf(fields.fabric, invM, bill.qty);
+    { const r = await update<Order>("order/" + order.id, (x) => { if (pay) (x.pays = x.pays || []).push(pay); Object.assign(x, inv, { cost }); }); if (typeof r !== "string") order = r; }
     return json(req, { order });
   }
   // حذف دفعة خاطئة: تنشال من الطلب ومن الحسابات
