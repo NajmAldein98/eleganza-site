@@ -221,7 +221,6 @@ function bind(){const R=$("accRoot");
     if(t.dataset.ac==="billPreset"){const have=[...document.querySelectorAll("#billEd .bn")].map(i=>i.value);
       const P=[{name:"استضافة Netlify (Personal $9)",cat:"اشتراكات وبرامج",amount:34,day:28,every:"monthly"},
         {name:"دومين eleganza-tailor.com (Namecheap)",cat:"اشتراكات وبرامج",amount:76,day:20,every:"yearly",months:[11]},
-        {name:"مساعد MyChatBot (Standard $49)",cat:"اشتراكات وبرامج",amount:184,day:4,every:"monthly"},
         {name:"اشتراك Claude",cat:"اشتراكات وبرامج",amount:0,day:1,every:"monthly"},
         {name:"راتبي (مسحوبات المالك)",cat:"مسحوبات المالك",amount:0,day:27,every:"monthly"},
         {name:"تحويل للاحتياطي",cat:"تحويل للاحتياطي",amount:0,day:1,every:"monthly"}];
