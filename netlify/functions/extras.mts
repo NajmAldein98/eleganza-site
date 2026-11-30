@@ -63,10 +63,11 @@ const rid = (n: number) => { const A = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; const
 type Order = { id: string; cert: string; file?: string; name: string; phone: string; item: string; fabric: string; tailor: string; stage: number;
   due: string; note: string; created: number; updated: number; done?: number; history: { t: number; stage: number }[]; fails?: number; lockUntil?: number;
   qty?: number; unit?: number; disc?: number; pays?: { t: number; amount: number; method: string; key: string }[];
-  delivered?: number; invName?: string; invM?: number; ref?: string; cost?: { fab: number; lab: number; ext: number } };
+  delivered?: number; invName?: string; invM?: number; ref?: string; discWhy?: string; ship?: number; cost?: { fab: number; lab: number; ext: number } };
 // تكلفة الطلب: القماش (الأمتار × تكلفة المتر من المخزون) + أجرة الخياطة والإكسسوارات لكل ثوب
 // إعدادات المحل: رابط تقييم قوقل ونص مكافآت الدعوة
-const SET_DEF = { review: "https://maps.app.goo.gl/hA5cTmBiFtg6ndQj8", refFriend: "خصم ٥٠ ريال على أول طلب", refReward: "ختم إضافي في بطاقة الولاء عن كل صديق يفصّل عندنا" };
+const SET_DEF = { review: "https://maps.app.goo.gl/hA5cTmBiFtg6ndQj8", refFriend: "خصم ٥٠ ريال على أول طلب", refReward: "ختم إضافي في بطاقة الولاء عن كل صديق يفصّل عندنا",
+  loyal6: 0, refAmt: 50, ship: 30, shipPer: 5 };
 const settings = async () => ({ ...SET_DEF, ...(((await db().get("config/settings", { type: "json" })) as any) || {}) });
 async function costOf(fabric: string, invM: number, qty: number) {
   const c = ((await db().get("config/costs", { type: "json" })) as any) || {};
@@ -523,7 +524,8 @@ export default async (req: Request, context: Context) => {
   }
   if (action === "settings-get") return json(req, { settings: await settings() });
   if (action === "settings-set") {
-    const v = { review: str(body.review, 300), refFriend: str(body.refFriend, 120), refReward: str(body.refReward, 160) };
+    const v = { review: str(body.review, 300), refFriend: str(body.refFriend, 120), refReward: str(body.refReward, 160),
+      loyal6: money2(body.loyal6), refAmt: money2(body.refAmt), ship: money2(body.ship), shipPer: Math.max(1, Math.min(50, parseInt(body.shipPer) || 5)) };
     if (v.review && !/^https:\/\//.test(v.review)) return err(req, "رابط التقييم لازم يبدأ بـ https://");
     await s.setJSON("config/settings", v); return json(req, { settings: await settings() });
   }
@@ -559,7 +561,8 @@ export default async (req: Request, context: Context) => {
     if (!fields.name || !fields.item) return err(req, "اكتب اسم العميل ووصف الطلب");
     const stage = Math.max(0, Math.min(STAGES - 1, parseInt(o.stage) || 0));
     const file = await ensureFile(phone, fields.name);
-    const bill: any = { qty: Math.max(1, Math.min(99, parseInt(o.qty) || 1)), unit: money2(o.unit), disc: money2(o.disc) };
+    const bill: any = { qty: Math.max(1, Math.min(99, parseInt(o.qty) || 1)), unit: money2(o.unit), disc: money2(o.disc),
+      discWhy: ["loyal6", "free11", "ref", "offer", "other"].includes(o.discWhy) && money2(o.disc) ? o.discWhy : "", ship: money2(o.ship) };
     const refIn = str(o.ref, 8).replace(/\D/g, "");
     if (refIn) {
       if (refIn === file) return err(req, "كود الدعوة هو نفس رقم ملف العميل");

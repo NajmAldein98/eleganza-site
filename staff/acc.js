@@ -4,7 +4,7 @@ const $=id=>document.getElementById(id);
 const ST=()=>window.STAFF;
 const esc=t=>ST().esc(t);
 const CATS={in:["تفصيل ثياب","تعديلات","توصيل","بيع أقمشة","بطاقات هدايا","عربون","أخرى"],
-            out:["أقمشة ومواد","رواتب وأجور","إيجار","كهرباء وماء","صيانة","تسويق وإعلانات","توصيل وشحن","اشتراكات وبرامج","مستلزمات المحل","سلف موظفين","مسحوبات المالك","مصاريف متنوعة","أخرى"]};
+            out:["أقمشة ومواد","رواتب وأجور","إيجار","كهرباء وماء","صيانة","تسويق وإعلانات","توصيل وشحن","اشتراكات وبرامج","مستلزمات المحل","سلف موظفين","مسحوبات المالك","تحويل للاحتياطي","مصاريف متنوعة","أخرى"]};
 const METHODS=["نقد","مدى","فيزا / ماستر","تحويل بنكي","تابي","تمارا","STC Pay","أخرى"];
 const DAYS=["الأحد","الاثنين","الثلاثاء","الأربعاء","الخميس","الجمعة","السبت"];
 const today=()=>new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Riyadh"});
@@ -62,10 +62,10 @@ function profitCard(){const mk=A.day.slice(0,7),C=A.costs||{},ords=A.orders.filt
    <p class="mut" style="font-size:13px">أجرة الخياطة: لو الخيّاط براتب، اقسم راتبه على عدد الثياب اللي يخيطها في الشهر. تكلفة المتر تنحفظ لكل قماش في «المخزون».</p>
    ${calc.length?`<table><thead><tr><th>القماش</th><th class="n">تكلفة الثوب</th><th class="n">السعر المقترح</th></tr></thead><tbody>${calc.map(([n,b,p])=>`<tr><td>${esc(n)}</td><td class="n">${money(b)}</td><td class="n in">${money(Math.ceil(p/5)*5)}</td></tr>`).join("")}</tbody></table><p class="mut" style="font-size:13px">السعر المقترح يحقق هامش ${mt}%، ومقرّب لأقرب ٥ ريال.</p>`:'<p class="mut" style="font-size:13px">أضف تكلفة المتر للأقمشة في «المخزون» عشان تطلع لك الأسعار المقترحة.</p>'}
   </details></div>`}
-const billT=o=>Math.max(0,(o.qty||1)*(o.unit||0)-(o.disc||0));
+const billT=o=>Math.max(0,(o.qty||1)*(o.unit||0)-(o.disc||0)+(o.ship||0));
 const pct=(a,b)=>b?Math.round((a-b)/b*100):null;
 /* ===== مركز التنبيهات ===== */
-const DRAW="مسحوبات المالك";
+const DRAW="مسحوبات المالك",RESV="تحويل للاحتياطي",isOwn=e=>e.cat===DRAW||e.cat===RESV;
 const EVERY=[["monthly","شهري",12],["2m","كل شهرين",6],["3m","ربع سنوي",4],["6m","نصف سنوي",2],["yearly","سنوي",1],["custom","أشهر محددة",0]];
 const MN=["يناير","فبراير","مارس","أبريل","مايو","يونيو","يوليو","أغسطس","سبتمبر","أكتوبر","نوفمبر","ديسمبر"];
 const bMonths=b=>b.months&&b.months.length?b.months:(b.month?[b.month]:[]);
@@ -84,7 +84,7 @@ function alerts(){const L=[],T=today(),mk=T.slice(0,7),inMonth=A.day.slice(0,7)=
   if(inMonth){const sp={};A.month.filter(e=>e.type==="out").forEach(e=>sp[e.cat]=(sp[e.cat]||0)+e.amount);
     for(const[c,b]of Object.entries(A.plan&&A.plan.budgets||{})){const v=sp[c]||0;if(v>b)add(3,`«${c}» تجاوز الميزانية: ${money(v)} من ${money(b)}`,"budget");else if(v>=b*.8)add(2,`«${c}» وصل ${Math.round(v/b*100)}٪ من ميزانيته`,"budget")}
     const tg=A.targets[mk],dn=Number(T.slice(8)),dl=Number(monthEnd(T).slice(8));if(tg&&dn>=7){const inc=A.month.filter(e=>e.type==="in").reduce((a,e)=>a+e.amount,0),proj=inc/dn*dl;if(proj<tg*.95)add(2,`بهالوتيرة بتوصل تقريباً ${money(proj)} من هدف ${money(tg)}`,"target")}
-    const draw=A.month.filter(e=>e.cat===DRAW).reduce((a,e)=>a+e.amount,0),m=sums(A.month),op=m.n+draw;if(draw&&draw>op)add(3,`مسحوباتك (${money(draw)}) أكثر من ربح الشهر (${money(op)})`,"draw")}
+    const draw=A.month.filter(e=>e.cat===DRAW).reduce((a,e)=>a+e.amount,0),m=sums(A.month),op=m.n+A.month.filter(isOwn).reduce((a,e)=>a+e.amount,0);if(draw&&draw>op)add(3,`مسحوباتك (${money(draw)}) أكثر من ربح الشهر (${money(op)})`,"draw")}
   if(A.emp&&A.plan&&Number(T.slice(8))>=A.plan.payday){const it=A.emp.items||[];const left=(A.emp.emps||[]).filter(e=>e.active!==false).filter(e=>{const x=it.filter(i=>i.emp===e.id),s=t=>x.filter(i=>i.type===t).reduce((a,i)=>a+i.amount,0);return e.salary+s("bonus")-s("ded")-s("adv")-s("paid")>0});if(left.length)add(2,`رواتب ${left.length} موظف ما انصرفت للحين (يوم الرواتب ${A.plan.payday})`,"emp")}
   let lb=0;try{lb=Number(localStorage.getItem("elg_last_backup"))||0}catch(e){}if(Date.now()-lb>7*864e5)add(1,lb?"آخر نسخة احتياطية من "+Math.floor((Date.now()-lb)/864e5)+" يوم":"ما نزّلت نسخة احتياطية للحين","backup");
   if(A.yIn>=300000)add(A.yIn>=375000?3:2,`دخلك آخر ١٢ شهر ${money(A.yIn)}: حد التسجيل الإلزامي في ضريبة القيمة المضافة ٣٧٥,٠٠٠`,"vat");
@@ -99,7 +99,7 @@ function billsCard(){const mk=A.day.slice(0,7),P=A.plan||{bills:[]},T=today(),ro
     return `<div class="ent" style="grid-template-columns:1fr auto"><span><b>${esc(b.name)}</b> <span class="mut">· ${esc(b.cat)} · يوم ${b.day}${b.every!=="monthly"?" · "+esc(evLabel(b)):""}</span><br><span class="${paid?"in":d<0?"outc":"mut"}" style="font-size:13px">${paid?"مدفوع ✓ "+money(paid.amount):d<0?"متأخر "+(-d)+" يوم":d===0?"يستحق اليوم":"باقي "+d+" يوم"}</span></span>
     <span class="amt">${money(b.amount)}<br>${paid?`<button class="sm" type="button" data-bu="${b.id}" style="min-height:30px">تراجع</button>`:`<button class="sm g" type="button" data-bp="${b.id}" style="min-height:30px">دفعت</button>`}</span></div>`}).join(""):'<p class="mut">أضف الإيجار والكهرباء والاشتراكات، والنظام ينبهك قبل كل موعد بـ٣ أيام.</p>'}
   <details style="margin-top:10px"><summary style="cursor:pointer;font-weight:700">✏️ إدارة الفواتير الثابتة</summary><div id="billEd" style="display:grid;gap:8px;margin-top:8px">${(P.bills.length?P.bills:[]).map(billRow).join("")}</div>
-  <div class="row" style="margin-top:8px;flex-wrap:wrap"><button class="sm" type="button" data-ac="billAdd">+ فاتورة</button><label class="row" style="gap:6px">يوم الرواتب<input id="payday" inputmode="numeric" dir="ltr" value="${(A.plan||{}).payday||27}" style="width:70px"></label><button class="sm g" type="button" data-ac="planSave">حفظ</button><span class="msg" id="planMsg"></span></div></details></div>`}
+  <div class="row" style="margin-top:8px;flex-wrap:wrap"><button class="sm" type="button" data-ac="billAdd">+ فاتورة</button><button class="sm" type="button" data-ac="billPreset">⚡ أضف اشتراكات المشروع</button><label class="row" style="gap:6px">يوم الرواتب<input id="payday" inputmode="numeric" dir="ltr" value="${(A.plan||{}).payday||27}" style="width:70px"></label><button class="sm g" type="button" data-ac="planSave">حفظ</button><span class="msg" id="planMsg"></span></div></details></div>`}
 function billRow(b){b=b||{id:"",name:"",cat:"مصاريف متنوعة",amount:"",day:1,every:"monthly",month:1,method:"تحويل بنكي"};
   return `<div class="br" data-id="${esc(b.id)}" style="display:grid;grid-template-columns:1.1fr .8fr 1.4fr;gap:6px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:8px"><input class="bn" placeholder="اسم الفاتورة (مثال: إيجار المحل)" value="${esc(b.name)}" style="grid-row:1;grid-column:1/3"><select class="bc" style="grid-row:2;grid-column:1/4">${CATS.out.map(c=>`<option ${c===b.cat?"selected":""}>${esc(c)}</option>`).join("")}</select><input class="ba" style="grid-row:3;grid-column:1" inputmode="decimal" dir="ltr" placeholder="المبلغ" value="${b.amount||""}"><label style="grid-row:3;grid-column:2;font-size:13px;display:flex;align-items:center;gap:4px">يوم<input class="bd" inputmode="numeric" dir="ltr" value="${b.day}"></label><select class="be" style="grid-row:3;grid-column:3">${EVERY.map(([v,l])=>`<option value="${v}" ${b.every===v?"selected":""}>${l}</option>`).join("")}</select><button class="sm r" type="button" data-ac="billDel" style="grid-row:1;grid-column:3;min-height:40px">حذف</button>${b.every!=="monthly"?monthPick(b):""}</div>`}
 function monthPick(b){const ms=bMonths(b),n=evCount(b.every,b);
@@ -138,7 +138,10 @@ function reportCard(m){const mk=A.day.slice(0,7),ords=A.orders.filter(o=>new Dat
   const ch=v=>v===null?"":` <span class="${v<0?"outc":"in"}" style="font-size:13px">${v>0?"▲":"▼"}${Math.abs(v)}% عن الشهر اللي قبل</span>`;
   return `<div class="card"><h2>📊 تقرير الشهر</h2><div style="display:grid;gap:8px">
   <div>الدخل <b>${money(m.i)}</b>${ch(ci)}</div><div>الصافي <b>${money(m.n)}</b>${ch(cn)} · هامش الربح <b>${marg}%</b></div>
-  ${(()=>{const dr=A.month.filter(e=>e.cat===DRAW).reduce((a,e)=>a+e.amount,0);return dr?`<div>ربح المحل قبل مسحوباتك <b>${money(m.n+dr)}</b> · مسحوباتك <b>${money(dr)}</b> · احتياطي مقترح ١٠٪ <b>${money(Math.max(0,(m.n+dr)*.1))}</b></div>`:`<div class="mut">احتياطي مقترح هالشهر (١٠٪ من الربح): <b>${money(Math.max(0,m.n*.1))}</b></div>`})()}
+  ${(()=>{const dr=A.month.filter(e=>e.cat===DRAW).reduce((a,e)=>a+e.amount,0),rs=A.month.filter(e=>e.cat===RESV).reduce((a,e)=>a+e.amount,0),op=m.n+dr+rs,sug=Math.max(0,op*.1);
+    return `<div>ربح المحل التشغيلي <b>${money(op)}</b>${dr?` · مسحوباتك <b>${money(dr)}</b>`:""}</div><div>الاحتياطي: حوّلت <b>${money(rs)}</b> من المقترح <b>${money(sug)}</b> (١٠٪)${rs>=sug&&sug?" ✓":""}</div>`})()}
+  ${(()=>{const L={loyal6:"خصم الثوب السادس",free11:"ثياب مجانية (الثوب ١١)",ref:"خصومات الأصدقاء المدعوين",offer:"العروض",other:"خصومات خاصة"},d={};let sh=0,shn=0;ords.forEach(o=>{if(o.disc){const k=o.discWhy||"other";d[k]=(d[k]||0)+o.disc}if(o.ship){sh+=o.ship;shn++}});
+    const tot=Object.values(d).reduce((a,b)=>a+b,0);return (tot||sh)?`<div style="border-top:1px solid var(--line);padding-top:8px;margin-top:4px"><b>🎁 تكلفة برامج الولاء والدعوة والعروض: ${money(tot)}</b>${tot&&m.i?` <span class="mut">(${Math.round(tot/m.i*100)}٪ من الدخل)</span>`:""}${Object.entries(d).map(([k,v])=>`<div class="mut" style="font-size:14px">${L[k]}: ${money(v)}</div>`).join("")}${sh?`<div class="mut" style="font-size:14px">🚚 رسوم توصيل محصّلة: ${money(sh)} (${shn} طلب)</div>`:""}</div>`:""})()}
   <div>الطلبات الجديدة <b>${ords.length}</b> · الثياب <b>${pcs}</b> · متوسط قيمة الطلب <b>${money(avg)}</b></div>
   ${lead!==null?`<div>متوسط مدة التفصيل <b>${lead}</b> يوم (من الاستلام لين جاهز)</div>`:""}
   ${topF.length?`<div>أكثر الأقمشة طلباً: ${topF.map(([f,n])=>"<b>"+esc(f)+"</b> ("+n+")").join("، ")}</div>`:""}
@@ -215,6 +218,15 @@ function bind(){const R=$("accRoot");
       else if(ms.length>=n){if(n===1)ms=[m];else{alert("اخترت "+n+" أشهر. شيل شهر قبل ما تختار غيره، أو غيّر عدد الدفعات.");return}}
       else ms=ms.concat(m);
       r.querySelector(".bms").value=ms.sort((a,b)=>a-b).join(",");rerow(r);return}
+    if(t.dataset.ac==="billPreset"){const have=[...document.querySelectorAll("#billEd .bn")].map(i=>i.value);
+      const P=[{name:"استضافة Netlify (Personal $9)",cat:"اشتراكات وبرامج",amount:34,day:28,every:"monthly"},
+        {name:"دومين eleganza-tailor.com (Namecheap)",cat:"اشتراكات وبرامج",amount:76,day:20,every:"yearly",months:[11]},
+        {name:"مساعد MyChatBot (Standard $49)",cat:"اشتراكات وبرامج",amount:184,day:4,every:"monthly"},
+        {name:"اشتراك Claude",cat:"اشتراكات وبرامج",amount:0,day:1,every:"monthly"},
+        {name:"راتبي (مسحوبات المالك)",cat:"مسحوبات المالك",amount:0,day:27,every:"monthly"},
+        {name:"تحويل للاحتياطي",cat:"تحويل للاحتياطي",amount:0,day:1,every:"monthly"}];
+      let n=0;P.forEach(b=>{if(!have.includes(b.name)){$("billEd").insertAdjacentHTML("beforeend",billRow({id:"",...b}));n++}});
+      ST().say("planMsg",n?"انضافت "+n+". عدّل المبالغ الفاضية واضغط «حفظ»":"موجودة كلها");return}
     if(t.dataset.ac==="billAdd"){$("billEd").insertAdjacentHTML("beforeend",billRow());return}
     if(t.dataset.ac==="billDel"){t.closest(".br").remove();return}
     if(t.dataset.ac==="planSave"){const cur=readPlan();const bad=cur.bills.find(b=>b.name&&b.every!=="monthly"&&!b.months.length);if(bad){alert("اختر أشهر الاستحقاق لفاتورة «"+bad.name+"»");return}if(!document.querySelector("#billEd .br")&&A.plan&&A.plan.bills.length&&!$("billEd").closest("details").open)cur.bills=A.plan.bills;
@@ -304,7 +316,7 @@ async function exportXL(kind){const msg=t=>ST().say("xlMsg",t);if(!window.XLSX){
     for(let r=2;r<=rec.length+2;r++)["E","F","G"].forEach(c=>{if(ws6[c+r])ws6[c+r].z=NF});ws6["!cols"]=[{wch:10},{wch:20},{wch:22},{wch:10},{wch:12},{wch:12},{wch:12},{wch:12}];X.utils.book_append_sheet(wb,ws6,"مستحقات العملاء")}
   /* ٧) ربحية الطلبات */
   const po=A.orders.filter(o=>billT(o)>0).map(o=>{const x=oProfit(o);return[o.id,new Date(o.created).toLocaleDateString("en-CA",{timeZone:"Asia/Riyadh"}),o.name,o.fabric||"",o.qty||1,x.t,Math.round(x.c.fab*100)/100,Math.round(x.c.lab*100)/100,Math.round(x.c.ext*100)/100,Math.round(x.cost*100)/100,Math.round(x.p*100)/100,Math.round(x.m)+"%",o.cost?"":"تقديري"]}).filter(r=>(!from||r[1]>=from)&&(!to||r[1]<=to));
-  if(po.length){const ws8=X.utils.aoa_to_sheet([["رقم الطلب","التاريخ","العميل","القماش","العدد","السعر","تكلفة القماش","الخياطة","الإكسسوارات","التكلفة","الربح","الهامش","ملاحظة"],...po]);
+  if(po.length){const ws8=X.utils.aoa_to_sheet([["رقم الطلب","التاريخ","العميل","القماش","العدد","الإجمالي (بعد الخصم والتوصيل)","تكلفة القماش","الخياطة","الإكسسوارات","التكلفة","الربح","الهامش","ملاحظة"],...po]);
     for(let r=2;r<=po.length+1;r++)["F","G","H","I","J","K"].forEach(c=>{if(ws8[c+r])ws8[c+r].z=NF});ws8["!cols"]=[{wch:10},{wch:12},{wch:18},{wch:18},{wch:6},{wch:11},{wch:11},{wch:10},{wch:11},{wch:11},{wch:11},{wch:8},{wch:8}];X.utils.book_append_sheet(wb,ws8,"ربحية الطلبات")}
   /* ٨) تقفيل الصندوق */
   try{const cl=(await ST().api("acc-list",{from,to})).closes||[];if(cl.length){const ws7=X.utils.aoa_to_sheet([["التاريخ","اليوم","رصيد أول اليوم","المفروض","المعدود","الفرق","ملاحظة"],...cl.sort((a,b)=>a.date.localeCompare(b.date)).map(c=>[c.date,dayName(c.date),c.opening,c.expected,c.counted,c.diff,c.note||""])]);
