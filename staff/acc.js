@@ -43,9 +43,10 @@ const css=`<style>
 function sums(list){let i=0,o=0;for(const e of list){if(e.type==="in")i+=e.amount;else o+=e.amount}return{i,o,n:i-o}}
 const prevMonth=d=>{const x=new Date(d.slice(0,7)+"-15T12:00:00Z");x.setUTCMonth(x.getUTCMonth()-1);return x.toISOString().slice(0,10)};
 async function loadMonth(){const pm=prevMonth(A.day);ST().api("inv-list").then(x=>{A.inv=x.items}).catch(()=>{});const[r,o,p]=await Promise.all([ST().api("acc-list",{from:monthStart(A.day),to:monthEnd(A.day)}),ST().api("orders").catch(()=>({orders:[]})),ST().api("acc-list",{from:monthStart(pm),to:monthEnd(pm)}).catch(()=>({entries:[]}))]);
-  try{const pg=await ST().api("plan-get",{month:A.day.slice(0,7)});A.plan=pg.plan;A.paid=pg.paid}catch(e){A.plan={bills:[],budgets:{},payday:27};A.paid=[]}
+  try{const pg=await ST().api("plan-get",{month:A.day.slice(0,7)});A.plan=pg.plan;A.paid=pg.paid;A.prior=pg.prior||{}}catch(e){A.plan={bills:[],budgets:{},payday:27};A.paid=[];A.prior={}}
   try{A.emp=await ST().api("emp-list",{month:today().slice(0,7)})}catch(e){A.emp=null}
-  try{const ck="elg_y_in",c=JSON.parse(localStorage.getItem(ck)||"{}");if(c.d===today())A.yIn=c.v;else{const f=addDays(today(),-364),y=(await ST().api("acc-list",{from:f,to:today()})).entries;A.yIn=y.filter(e=>e.type==="in").reduce((a,e)=>a+e.amount,0);localStorage.setItem(ck,JSON.stringify({d:today(),v:A.yIn}))}}catch(e){A.yIn=0}
+  try{const ck="elg_y_in",c=JSON.parse(localStorage.getItem(ck)||"{}");if(c.d===today())A.yApp=c.v;else{const f=addDays(today(),-364),y=(await ST().api("acc-list",{from:f,to:today()})).entries;A.yApp=y.filter(e=>e.type==="in").reduce((a,e)=>a+e.amount,0);localStorage.setItem(ck,JSON.stringify({d:today(),v:A.yApp}))}}catch(e){A.yApp=0}
+  A.yIn=(A.yApp||0)+priorSum()
   A.month=r.entries;A.closes=r.closes||[];A.targets=r.targets||{};A.orders=o.orders||[];A.costs=o.costs||{labor:0,extras:0};A.prev=p.entries||[];if(!A.inv)try{A.inv=(await ST().api("inv-list")).items}catch(e){A.inv=[]}}
 function oProfit(o){const t=billT(o),q=o.qty||1;let c=o.cost;if(!c){const it=(A.inv||[]).find(i=>i.name===o.fabric);c={fab:(o.invM||0)*(it&&it.cost||0),lab:q*(A.costs.labor||0),ext:q*(A.costs.extras||0)}}
   const cost=c.fab+c.lab+c.ext;return{t,cost,p:t-cost,m:t?(t-cost)/t*100:0,c}}
@@ -66,6 +67,17 @@ function profitCard(){const mk=A.day.slice(0,7),C=A.costs||{},ords=A.orders.filt
   </details></div>`}
 const billT=o=>Math.max(0,(o.sub!=null?o.sub:(o.qty||1)*(o.unit||0))-(o.disc||0)+(o.ship||0));
 const pct=(a,b)=>b?Math.round((a-b)/b*100):null;
+/* ===== ضريبة القيمة المضافة: دخل آخر ١٢ شهر (التطبيق + مبيعات ما قبل التطبيق) ===== */
+const VAT=375000;
+const last12=()=>{const L=[],mk=today().slice(0,7);let y=+mk.slice(0,4),m=+mk.slice(5);for(let i=0;i<12;i++){L.unshift(y+"-"+String(m).padStart(2,"0"));if(--m<1){m=12;y--}}return L};
+const priorSum=()=>{const w=last12();return Object.entries(A.prior||{}).filter(([k])=>w.includes(k)).reduce((a,[,v])=>a+v,0)};
+function vatCard(){const y=A.yIn||0,p=Math.min(100,y/VAT*100),w=(()=>{const L=[],mk=today().slice(0,7);let y=+mk.slice(0,4),m=+mk.slice(5);for(let i=0;i<12;i++){if(--m<1){m=12;y--}L.unshift(y+"-"+String(m).padStart(2,"0"))}return L})(),P=A.prior||{};
+  return `<div class="card" id="accVat"><h2>🧾 ضريبة القيمة المضافة</h2><p style="margin:0 0 6px">دخل آخر ١٢ شهر <b>${money(y)}</b> من حد التسجيل الإلزامي <b>${money(VAT)}</b></p>
+  <span style="display:block;height:10px;border-radius:9px;background:#2e2b26;overflow:hidden"><i style="display:block;height:100%;width:${p}%;background:${y>=VAT?"#8e2f25":y>=300000?"#b8862f":"#2f6b4f"}"></i></span>
+  <p class="mut" style="font-size:13px;margin:6px 0 0">${y>=VAT?"تجاوزت الحد: لازم تسجّل خلال ٣٠ يوم. راجع محاسب.":"لو تجاوزت الحد لازم تسجّل خلال ٣٠ يوم."} الرقم يشمل التطبيق + «مبيعات قبل التطبيق» (${money(priorSum())}).</p>
+  <details style="margin-top:8px"><summary>مبيعات قبل التطبيق (من ملفات Excel)</summary><p class="mut" style="font-size:13px">اكتب مجموع مبيعات كل شهر قبل ما تبدأ تسجّل في التطبيق. الأشهر اللي سجّلتها في التطبيق اتركها فاضية عشان ما تنحسب مرتين.</p>
+  <div class="f">${w.map(k=>`<label>${MN[+k.slice(5)-1]} ${k.slice(0,4)}<input class="prM" data-m="${k}" inputmode="decimal" dir="ltr" value="${P[k]||""}"></label>`).join("")}</div>
+  <button class="sm g" type="button" data-ac="priorSave" style="margin-top:8px">حفظ</button><span class="msg" id="prMsg"></span></details></div>`}
 /* ===== مركز التنبيهات ===== */
 /* صندوق الإيجار: القسط الشهري يُحسب مصروف إيجار، ودفع الإيجار السنوي من الصندوق ما يُحسب مرة ثانية */
 const DRAW="مسحوبات المالك",RESV="تحويل للاحتياطي",RENTF="صندوق الإيجار",RENTP="إيجار من الصندوق",isOwn=e=>e.cat===DRAW||e.cat===RESV||e.cat===RENTP;
@@ -152,6 +164,8 @@ function reportCard(m){const mk=A.day.slice(0,7),ords=A.orders.filter(o=>new Dat
   <div>الطلبات الجديدة <b>${ords.length}</b> · الثياب <b>${pcs}</b> · متوسط قيمة الطلب <b>${money(avg)}</b></div>
   ${lead!==null?`<div>متوسط مدة التفصيل <b>${lead}</b> يوم (من الاستلام لين جاهز)</div>`:""}
   ${topF.length?`<div>أكثر الأقمشة طلباً: ${topF.map(([f,n])=>"<b>"+esc(f)+"</b> ("+n+")").join("، ")}</div>`:""}
+  ${(()=>{const S={};ords.forEach(o=>{const k=o.src||"غير محدد";S[k]=S[k]||{n:0,v:0};S[k].n++;S[k].v+=billT(o)});const R=Object.entries(S).sort((a,b)=>b[1].v-a[1].v);
+    return R.length?`<div style="border-top:1px solid var(--line);padding-top:8px;margin-top:4px"><b>📣 من أين جانا العملاء</b>${R.map(([k,x])=>`<div class="mut" style="font-size:14px">${esc(k)}: ${x.n} طلب · ${money(x.v)}</div>`).join("")}</div>`:""})()}
   ${bestD?`<div>أقوى يوم في الأسبوع: <b>${bestD[0]}</b> (${money(bestD[1])})</div>`:""}</div></div>`}
 async function load(){if(ST().role()!=="owner"){$("accRoot").innerHTML='<p class="mut">الحسابات للمدير فقط.</p>';return}
   $("accRoot").innerHTML=css+'<p class="mut">لحظة…</p>';try{await loadMonth();draw()}catch(e){$("accRoot").innerHTML=css+'<p class="msg bad">'+esc(e.message)+'</p>'}}
@@ -198,6 +212,7 @@ function draw(){const dayL=A.month.filter(e=>e.date===A.day),d=sums(dayL),m=sums
   ${(()=>{const R=A.orders.map(o=>{const t=Math.max(0,(o.qty||1)*(o.unit||0)-(o.disc||0)),p=(o.pays||[]).reduce((a,x)=>a+x.amount,0);return{o,left:Math.round((t-p)*100)/100}}).filter(x=>x.left>0).sort((a,b)=>b.left-a.left);
     return `<div class="card" id="accRecv"><h2>مستحقات عند العملاء <span class="mut" style="font-size:15px">· ${money(R.reduce((a,x)=>a+x.left,0))} ريال</span></h2>${R.length?R.slice(0,30).map(x=>`<div class="ent" style="grid-template-columns:1fr auto"><span><b>${esc(x.o.name)}</b> <span class="mut">· طلب ${esc(x.o.id)}${x.o.stage>=5?" · جاهز":""}</span></span><span class="amt outc">${money(x.left)}</span></div>`).join(""):'<p class="mut">ما فيه مبالغ متبقية. كل الطلبات مسددة.</p>'}</div>`})()}
   ${reportCard(m)}
+  ${vatCard()}
   ${profitCard()}
   <div class="card"><h2>ملف Excel</h2><p class="mut" style="margin:0 0 10px">ملف مرتّب فيه: السجل التفصيلي، والملخص اليومي، والشهري، وحسب التصنيف، وطرق الدفع. والمجاميع فيه معادلات تحسب لحالها لو عدّلت.</p>
     <div class="xl"><button class="btn" type="button" data-xl="month">Excel هذا الشهر</button><button class="btn" type="button" data-xl="all" style="background:#2a2622;color:var(--g2)">Excel كل السجل</button></div>
@@ -236,6 +251,8 @@ function bind(){const R=$("accRoot");
         {name:"تحويل للاحتياطي",cat:"تحويل للاحتياطي",amount:0,day:1,every:"monthly"}];
       let n=0;P.forEach(b=>{if(!have.includes(b.name)){$("billEd").insertAdjacentHTML("beforeend",billRow({id:"",...b}));n++}});
       ST().say("planMsg",n?"انضافت "+n+". عدّل المبالغ الفاضية واضغط «حفظ»":"موجودة كلها");return}
+    if(t.dataset.ac==="priorSave"){const P={};document.querySelectorAll(".prM").forEach(i=>{const v=Number(String(i.value).replace(/[^\d.]/g,""));if(v)P[i.dataset.m]=v});
+      try{const r=await ST().api("prior-set",{prior:P});A.prior=r.prior;A.yIn=(A.yApp||0)+priorSum();draw();setTimeout(()=>{const d=document.querySelector("#accVat details");if(d)d.open=true;ST().say("prMsg"," انحفظت ✓")},0)}catch(er){ST().say("prMsg",er.message,true)}return}
     if(t.dataset.ac==="billAdd"){$("billEd").insertAdjacentHTML("beforeend",billRow());return}
     if(t.dataset.ac==="billDel"){t.closest(".br").remove();return}
     if(t.dataset.ac==="planSave"){const cur=readPlan();const bad=cur.bills.find(b=>b.name&&b.every!=="monthly"&&!b.months.length);if(bad){alert("اختر أشهر الاستحقاق لفاتورة «"+bad.name+"»");return}if(!document.querySelector("#billEd .br")&&A.plan&&A.plan.bills.length&&!$("billEd").closest("details").open)cur.bills=A.plan.bills;

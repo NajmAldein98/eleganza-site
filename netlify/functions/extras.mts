@@ -505,7 +505,14 @@ export default async (req: Request, context: Context) => {
     const plan = ((await s.get("config/plan", { type: "json" })) as any) || { bills: [], budgets: {}, payday: 27 };
     const m = /^\d{4}-\d{2}$/.test(String(body.month)) ? body.month : today().slice(0, 7);
     const paid = await listJSON<any>("billpaid/" + m + "/");
-    return json(req, { plan, paid });
+    const prior = ((await s.get("config/prior", { type: "json" })) as any) || {};
+    return json(req, { plan, paid, prior });
+  }
+  /* مبيعات الأشهر اللي قبل التطبيق (من ملفات Excel) عشان تنبيه ضريبة القيمة المضافة يحسب آخر ١٢ شهر صح */
+  if (action === "prior-set") {
+    const p: Record<string, number> = {};
+    for (const [k, v] of Object.entries(body.prior || {})) { const n = money2(v); if (/^\d{4}-\d{2}$/.test(k) && n) p[k] = n; }
+    await s.setJSON("config/prior", p); return json(req, { prior: p });
   }
   if (action === "plan-save") {
     const p = body.plan || {};
@@ -603,6 +610,8 @@ export default async (req: Request, context: Context) => {
       if (!(await s.get("file/" + refIn))) return err(req, "كود الدعوة (رقم الملف) غير موجود");
       bill.ref = refIn;
     } else bill.ref = "";
+    // من أين عرفنا العميل (لقياس التسويق)
+    bill.src = ["انستقرام","تيك توك","سناب شات","قوقل ماب","الموقع","صديق أو قريب","مرّ من المحل","عميل قديم","أخرى"].includes(o.src) ? o.src : "";
     const items = cleanItems(o.items);
     if (items.length) {
       bill.qty = items.reduce((a, x) => a + x.qty, 0);
