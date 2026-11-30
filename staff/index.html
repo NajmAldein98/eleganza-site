@@ -177,6 +177,15 @@ body.pdoc{background:#fff!important}body.pdoc>*:not(#prt){display:none!important
       <details style="margin-top:14px"><summary style="cursor:pointer;font-weight:700">🤝 أكثر العملاء دعوة</summary><div id="refL" style="margin-top:8px"><p class="mut">لحظة…</p></div></details>
       <div style="margin-top:14px;border-top:1px solid var(--line);padding-top:12px"><b>💾 النسخة الاحتياطية</b><p class="mut" style="font-size:13px;margin:4px 0 8px">نزّلها كل أسبوع واحفظها في جوجل درايف أو الإيميل. فيها كل الطلبات والمقاسات والحسابات والمخزون والموظفين.</p>
         <div class="row" style="flex-wrap:wrap"><button class="sm g" type="button" id="bk_json">⬇️ نسخة كاملة (ملف بيانات)</button><button class="sm" type="button" id="bk_xl">⬇️ Excel العملاء والمقاسات</button></div><div class="msg" id="bk_msg"></div></div>
+      <details style="margin-top:16px;border:1px solid #8e2f25;border-radius:14px;padding:10px 12px"><summary style="cursor:pointer;font-weight:700;color:#e88b7d">🧨 مسح بيانات التجربة</summary>
+        <p style="margin:8px 0;color:#e88b7d">⚠️ هذا يمسح البيانات نهائياً، وما تقدر ترجعها إلا من النسخة الاحتياطية. قبل المسح ينزل لك ملف نسخة احتياطية تلقائياً.</p>
+        <label class="chk"><input type="checkbox" class="wg" value="shop" checked> الطلبات، ملفات العملاء والمقاسات، الحسابات، المخزون، الموظفين، تقفيل الصندوق، طلبات التطبيق</label>
+        <label class="chk"><input type="checkbox" class="wg" value="loyalty" checked> بطاقات الولاء وأختامها</label>
+        <label class="chk"><input type="checkbox" class="wg" value="site" checked> بيانات زوار الموقع: الأذواق، الهدايا، حجوزات المقاعد</label>
+        <p class="mut" style="font-size:13px;margin:6px 0">ما ينمسح: الإعدادات، التكاليف، الفواتير الثابتة والميزانيات، الهدف، رمز الموظفين.</p>
+        <div class="f"><label>رمز المالك<input id="wp_code" type="password" inputmode="numeric" maxlength="7" dir="ltr" autocomplete="off"></label><label>اكتب كلمة «امسح» للتأكيد<input id="wp_word" autocomplete="off"></label></div>
+        <button class="btn" type="button" id="wp_go" style="width:100%;margin-top:10px;background:#8e2f25;color:#fff">مسح البيانات نهائياً</button><div class="msg" id="wp_msg"></div>
+      </details>
     </div>
     <form class="card owner-only" id="scf" style="margin-top:16px">
       <h2>رمز الموظفين</h2>
@@ -436,6 +445,16 @@ $("bk_xl").onclick=async()=>{if(!window.XLSX){say("bk_msg","لحظة وجرب م
   ws["!cols"]=[{wch:9},{wch:20},{wch:14},{wch:8},...MF.map(()=>({wch:10})),{wch:30},{wch:12}];X.utils.book_append_sheet(wb,ws,"العملاء والمقاسات");
   const ws2=X.utils.aoa_to_sheet([["رقم الطلب","التاريخ","العميل","الجوال","الملف","الطلب","القماش","العدد","السعر","الخصم","المدفوع","المرحلة","استلمه","كود الدعوة"],...ords.sort((a,b)=>a.created-b.created).map(o=>[o.id,new Date(o.created).toLocaleDateString("en-CA"),o.name,o.phone,o.file||"",o.item,o.fabric||"",o.qty||1,o.unit||0,o.disc||0,(o.pays||[]).reduce((a,p)=>a+p.amount,0),STAGES[o.stage]||"",o.delivered?new Date(o.delivered).toLocaleDateString("en-CA"):"",o.ref||""])]);
   X.utils.book_append_sheet(wb,ws2,"كل الطلبات");wb.Workbook={Views:[{RTL:true}]};X.writeFile(wb,"Eleganza-العملاء-والمقاسات-"+stamp()+".xlsx");say("bk_msg","نزل الملف ✓")}catch(er){say("bk_msg",er.message,true)}};
+$("wp_go").onclick=async()=>{const groups=[...document.querySelectorAll(".wg:checked")].map(x=>x.value);
+  if(!groups.length){say("wp_msg","اختر وش تبي تمسح",true);return}if(!$("wp_code").value){say("wp_msg","اكتب رمز المالك",true);return}if($("wp_word").value.trim()!=="امسح"){say("wp_msg","اكتب كلمة «امسح» بالضبط",true);return}
+  say("wp_msg","لحظة، أنزّل نسخة احتياطية أول…");
+  try{const bk=await api("backup");dl("Eleganza-قبل-المسح-"+stamp()+".json",new Blob([JSON.stringify(bk,null,1)],{type:"application/json"}));try{localStorage.setItem("elg_last_backup",Date.now())}catch(e){}}
+  catch(e){say("wp_msg","ما قدرت أنزّل النسخة الاحتياطية، ما مسحت شي: "+e.message,true);return}
+  say("wp_msg","لحظة، أمسح…");
+  try{const r=await api("wipe",{code:$("wp_code").value,confirm:$("wp_word").value.trim(),groups});$("wp_code").value="";$("wp_word").value="";
+    try{["elg_camp_sent","elg_rv_asked","elg_y_in"].forEach(k=>localStorage.removeItem(k))}catch(e){}
+    say("wp_msg","انمسح ✓ ("+r.deleted+" سجل). الأرقام بتبدأ من جديد.");setTimeout(()=>location.reload(),2500)}
+  catch(e){say("wp_msg",e.message,true)}};
 function applyRole(){const st=ROLE==="staff";document.querySelectorAll(".owner-link").forEach(a=>a.classList.toggle("hide",st));document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("hide",st&&b.dataset.v!=="orders"));
   $("of").classList.toggle("hide",st);$("scf").classList.toggle("hide",st);$("setC").classList.toggle("hide",st);document.querySelector(".top h1").textContent=st?"صفحة الفريق · موظف":"صفحة الفريق · المدير";
   if(st){document.querySelectorAll(".tab").forEach(x=>x.setAttribute("aria-pressed",String(x.dataset.v==="orders")));["prefs","seats","gifts","acc","inv","emp"].forEach(v=>$(v).classList.add("hide"));$("orders").classList.remove("hide")}}
@@ -507,6 +526,6 @@ if(tok)start();else show(false);
 }
 </script>
 <script src="xlsx.min.js" defer></script>
-<script src="../confirm.js?v=1"></script><script src="rules.js?v=3" defer></script><script src="acc.js?v=10" defer></script><script src="admin.js?v=1" defer></script>
+<script src="../confirm.js?v=1"></script><script src="rules.js?v=4" defer></script><script src="acc.js?v=10" defer></script><script src="admin.js?v=1" defer></script>
 </body>
 </html>

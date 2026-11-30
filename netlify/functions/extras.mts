@@ -534,6 +534,28 @@ export default async (req: Request, context: Context) => {
     const rec = { id: b.id, month: m, amount, accKey, t: Date.now() }; await s.setJSON(pk, rec);
     return json(req, { paid: rec });
   }
+  /* ===== مسح بيانات التجربة: رمز المالك + كلمة التأكيد ===== */
+  if (action === "wipe") {
+    const want = Netlify.env.get("OWNER_CODE") as string;
+    const lock: any = (await s.get("owner-lock", { type: "json" })) || { fails: 0, until: 0 };
+    if (lock.until > Date.now()) return err(req, "محاولات كثيرة، جرّب بعد ربع ساعة", 429);
+    const code = String(body.code || "");
+    if (!(want && code.length === want.length && timingSafeEqual(Buffer.from(code), Buffer.from(want)))) {
+      lock.fails += 1; if (lock.fails >= MAX_FAILS) { lock.fails = 0; lock.until = Date.now() + LOCK_MS; }
+      await s.setJSON("owner-lock", lock); return err(req, "رمز المالك غير صحيح", 401);
+    }
+    await s.setJSON("owner-lock", { fails: 0, until: 0 });
+    if (String(body.confirm || "").trim() !== "امسح") return err(req, "اكتب كلمة «امسح» للتأكيد");
+    const groups: Record<string, string[]> = {
+      shop: ["order/", "cert/", "file/", "filephone/", "acc/", "inv/", "invlog/", "emp/", "empx/", "close/", "req/", "billpaid/"],
+      site: ["pref/", "gift/", "booking/", "bookphone/", "slot/"] };
+    const pick = Array.isArray(body.groups) ? body.groups : ["shop"];
+    let n = 0;
+    const wipeStore = async (st: any, prefixes: string[]) => { for (const p of prefixes) { const { blobs } = await st.list({ prefix: p }); for (const b of blobs) { await st.delete(b.key); n++; } } };
+    for (const g of ["shop", "site"]) if (pick.includes(g)) await wipeStore(s, groups[g]);
+    if (pick.includes("loyalty")) await wipeStore(loyaltyStore(), ["card/", "phone/", "anon/"]);
+    return json(req, { ok: true, deleted: n });
+  }
   if (action === "settings-get") return json(req, { settings: await settings() });
   if (action === "settings-set") {
     const v = { review: str(body.review, 300), refFriend: str(body.refFriend, 120), refReward: str(body.refReward, 160),
