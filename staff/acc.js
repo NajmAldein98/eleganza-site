@@ -4,7 +4,9 @@ const $=id=>document.getElementById(id);
 const ST=()=>window.STAFF;
 const esc=t=>ST().esc(t);
 const CATS={in:["تفصيل ثياب","تعديلات","توصيل","بيع أقمشة","بطاقات هدايا","عربون","أخرى"],
-            out:["أقمشة ومواد","رواتب وأجور","إيجار","كهرباء وماء","صيانة","تسويق وإعلانات","توصيل وشحن","اشتراكات وبرامج","مستلزمات المحل","سلف موظفين","مسحوبات المالك","تحويل للاحتياطي","مصاريف متنوعة","أخرى"]};
+            out:["أقمشة ومواد","عمولات قماش","رواتب وأجور","قص","مكبس","تطريز","مغسلة","مشغل وخياطين خارجيون","سلف موظفين","صندوق الإيجار","إيجار من الصندوق","إيجار","الكفيل","كهرباء وماء","صيانة","حكومية وتراخيص وإقامات","مواصلات","تسويق وإعلانات","توصيل وشحن","اشتراكات وبرامج","مستلزمات المحل","خصومات وإرجاع للعملاء","فرع الرياض","سداد ديون سابقة","مسحوبات المالك","تحويل للاحتياطي","مصاريف متنوعة","أخرى"]};
+/* بنود لازم يكون لها وصف (لمن أو لأي شيء) عشان ما تتكرر الدفعات المجهولة */
+const NEEDNOTE=["رواتب وأجور","سلف موظفين","مصاريف متنوعة","سداد ديون سابقة","أخرى"];
 const METHODS=["نقد","مدى","فيزا / ماستر","تحويل بنكي","تابي","تمارا","STC Pay","أخرى"];
 const DAYS=["الأحد","الاثنين","الثلاثاء","الأربعاء","الخميس","الجمعة","السبت"];
 const today=()=>new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Riyadh"});
@@ -65,7 +67,8 @@ function profitCard(){const mk=A.day.slice(0,7),C=A.costs||{},ords=A.orders.filt
 const billT=o=>Math.max(0,(o.sub!=null?o.sub:(o.qty||1)*(o.unit||0))-(o.disc||0)+(o.ship||0));
 const pct=(a,b)=>b?Math.round((a-b)/b*100):null;
 /* ===== مركز التنبيهات ===== */
-const DRAW="مسحوبات المالك",RESV="تحويل للاحتياطي",isOwn=e=>e.cat===DRAW||e.cat===RESV;
+/* صندوق الإيجار: القسط الشهري يُحسب مصروف إيجار، ودفع الإيجار السنوي من الصندوق ما يُحسب مرة ثانية */
+const DRAW="مسحوبات المالك",RESV="تحويل للاحتياطي",RENTF="صندوق الإيجار",RENTP="إيجار من الصندوق",isOwn=e=>e.cat===DRAW||e.cat===RESV||e.cat===RENTP;
 const EVERY=[["monthly","شهري",12],["2m","كل شهرين",6],["3m","ربع سنوي",4],["6m","نصف سنوي",2],["yearly","سنوي",1],["custom","أشهر محددة",0]];
 const MN=["يناير","فبراير","مارس","أبريل","مايو","يونيو","يوليو","أغسطس","سبتمبر","أكتوبر","نوفمبر","ديسمبر"];
 const bMonths=b=>b.months&&b.months.length?b.months:(b.month?[b.month]:[]);
@@ -84,7 +87,11 @@ function alerts(){const L=[],T=today(),mk=T.slice(0,7),inMonth=A.day.slice(0,7)=
   if(inMonth){const sp={};A.month.filter(e=>e.type==="out").forEach(e=>sp[e.cat]=(sp[e.cat]||0)+e.amount);
     for(const[c,b]of Object.entries(A.plan&&A.plan.budgets||{})){const v=sp[c]||0;if(v>b)add(3,`«${c}» تجاوز الميزانية: ${money(v)} من ${money(b)}`,"budget");else if(v>=b*.8)add(2,`«${c}» وصل ${Math.round(v/b*100)}٪ من ميزانيته`,"budget")}
     const tg=A.targets[mk],dn=Number(T.slice(8)),dl=Number(monthEnd(T).slice(8));if(tg&&dn>=7){const inc=A.month.filter(e=>e.type==="in").reduce((a,e)=>a+e.amount,0),proj=inc/dn*dl;if(proj<tg*.95)add(2,`بهالوتيرة بتوصل تقريباً ${money(proj)} من هدف ${money(tg)}`,"target")}
-    const draw=A.month.filter(e=>e.cat===DRAW).reduce((a,e)=>a+e.amount,0),m=sums(A.month),op=m.n+A.month.filter(isOwn).reduce((a,e)=>a+e.amount,0);if(draw&&draw>op)add(3,`مسحوباتك (${money(draw)}) أكثر من ربح الشهر (${money(op)})`,"draw")}
+    const draw=A.month.filter(e=>e.cat===DRAW).reduce((a,e)=>a+e.amount,0),m=sums(A.month),op=m.n+A.month.filter(isOwn).reduce((a,e)=>a+e.amount,0);if(draw&&draw>op)add(3,`مسحوباتك (${money(draw)}) أكثر من ربح الشهر (${money(op)})`,"draw");
+    const sal=((A.plan&&A.plan.bills)||[]).filter(b=>b.cat===DRAW).reduce((a,b)=>a+b.amount,0);if(sal&&draw>sal)add(3,`سحبت ${money(draw)} هالشهر، وراتبك الثابت ${money(sal)}`,"draw");
+    const gap=[];for(let d=monthStart(T);d<T;d=addDays(d,1))if(!A.month.some(e=>e.date===d&&e.type==="in"))gap.push(d);
+    if(gap.length>=2)add(3,`${gap.length} يوم هالشهر ما فيها دخل مسجّل (أولها ${gap[0].slice(5)}). أكملها من كشف مدى والبنك`,"gap:"+gap[0]);
+    const un=A.month.filter(e=>NEEDNOTE.includes(e.cat)&&!(e.note||"").trim()).length;if(un)add(2,`${un} قيد بدون وصف (رواتب أو سلف أو متنوعة). اكتب لمن أو لأي شيء`,"")}
   if(A.emp&&A.plan&&Number(T.slice(8))>=A.plan.payday){const it=A.emp.items||[];const left=(A.emp.emps||[]).filter(e=>e.active!==false).filter(e=>{const x=it.filter(i=>i.emp===e.id),s=t=>x.filter(i=>i.type===t).reduce((a,i)=>a+i.amount,0);return e.salary+s("bonus")-s("ded")-s("adv")-s("paid")>0});if(left.length)add(2,`رواتب ${left.length} موظف ما انصرفت للحين (يوم الرواتب ${A.plan.payday})`,"emp")}
   let lb=0;try{lb=Number(localStorage.getItem("elg_last_backup"))||0}catch(e){}if(Date.now()-lb>7*864e5)add(1,lb?"آخر نسخة احتياطية من "+Math.floor((Date.now()-lb)/864e5)+" يوم":"ما نزّلت نسخة احتياطية للحين","backup");
   if(A.yIn>=300000)add(A.yIn>=375000?3:2,`دخلك آخر ١٢ شهر ${money(A.yIn)}: حد التسجيل الإلزامي في ضريبة القيمة المضافة ٣٧٥,٠٠٠`,"vat");
@@ -92,7 +99,7 @@ function alerts(){const L=[],T=today(),mk=T.slice(0,7),inMonth=A.day.slice(0,7)=
   return L.sort((a,b)=>b.lvl-a.lvl)}
 const GO={bills:"accBills",close:"accClose",budget:"accBud",target:"accTarget",recv:"accRecv",profit:"accProfit"};
 function alertCard(L){const tab=document.querySelector('.tab[data-v="acc"]');if(tab){const n=L.filter(x=>x.lvl>=2).length;tab.textContent="الحسابات"+(n?" ("+n+"⚠️)":"")}
-  return `<div class="card" id="accAlerts" style="border-color:${L.some(x=>x.lvl===3)?"#8e2f25":"var(--line)"}"><h2>🔔 التنبيهات</h2>${L.length?L.map(x=>`<div class="ent" style="grid-template-columns:auto 1fr auto"><span>${x.lvl===3?"🔴":x.lvl===2?"🟠":"🔵"}</span><span>${esc(x.txt)}</span>${GO[x.act]||["orders","inv","emp","backup"].includes(x.act)?`<button class="sm" type="button" data-go2="${x.act}" style="min-height:32px">افتح</button>`:"<span></span>"}</div>`).join(""):'<p class="mut" style="margin:0">✅ كل شي تمام. ما فيه شي يحتاج انتباهك.</p>'}</div>`}
+  return `<div class="card" id="accAlerts" style="border-color:${L.some(x=>x.lvl===3)?"#8e2f25":"var(--line)"}"><h2>🔔 التنبيهات</h2>${L.length?L.map(x=>`<div class="ent" style="grid-template-columns:auto 1fr auto"><span>${x.lvl===3?"🔴":x.lvl===2?"🟠":"🔵"}</span><span>${esc(x.txt)}</span>${GO[x.act]||["orders","inv","emp","backup"].includes(x.act)||String(x.act).startsWith("gap:")?`<button class="sm" type="button" data-go2="${x.act}" style="min-height:32px">افتح</button>`:"<span></span>"}</div>`).join(""):'<p class="mut" style="margin:0">✅ كل شي تمام. ما فيه شي يحتاج انتباهك.</p>'}</div>`}
 function billsCard(){const mk=A.day.slice(0,7),P=A.plan||{bills:[]},T=today(),rows=P.bills.map(b=>({b,due:billDue(b,mk),paid:A.paid.find(p=>p.id===b.id)})).filter(x=>x.due).sort((a,b)=>a.due.localeCompare(b.due));
   const tot=rows.reduce((a,x)=>a+x.b.amount,0),pd=rows.filter(x=>x.paid).reduce((a,x)=>a+x.paid.amount,0);
   return `<div class="card" id="accBills"><h2>📅 الفواتير الثابتة · ${mk}</h2>${rows.length?`<p class="mut" style="margin:0 0 6px">انصرف ${money(pd)} من ${money(tot)}</p>`+rows.map(({b,due,paid})=>{const d=Math.round((new Date(due+"T12:00:00Z")-new Date(T+"T12:00:00Z"))/864e5);
@@ -138,8 +145,8 @@ function reportCard(m){const mk=A.day.slice(0,7),ords=A.orders.filter(o=>new Dat
   const ch=v=>v===null?"":` <span class="${v<0?"outc":"in"}" style="font-size:13px">${v>0?"▲":"▼"}${Math.abs(v)}% عن الشهر اللي قبل</span>`;
   return `<div class="card"><h2>📊 تقرير الشهر</h2><div style="display:grid;gap:8px">
   <div>الدخل <b>${money(m.i)}</b>${ch(ci)}</div><div>الصافي <b>${money(m.n)}</b>${ch(cn)} · هامش الربح <b>${marg}%</b></div>
-  ${(()=>{const dr=A.month.filter(e=>e.cat===DRAW).reduce((a,e)=>a+e.amount,0),rs=A.month.filter(e=>e.cat===RESV).reduce((a,e)=>a+e.amount,0),op=m.n+dr+rs,sug=Math.max(0,op*.1);
-    return `<div>ربح المحل التشغيلي <b>${money(op)}</b>${dr?` · مسحوباتك <b>${money(dr)}</b>`:""}</div><div>الاحتياطي: حوّلت <b>${money(rs)}</b> من المقترح <b>${money(sug)}</b> (١٠٪)${rs>=sug&&sug?" ✓":""}</div>`})()}
+  ${(()=>{const dr=A.month.filter(e=>e.cat===DRAW).reduce((a,e)=>a+e.amount,0),rs=A.month.filter(e=>e.cat===RESV).reduce((a,e)=>a+e.amount,0),rf=A.month.filter(e=>e.cat===RENTF).reduce((a,e)=>a+e.amount,0),op=m.n+A.month.filter(isOwn).reduce((a,e)=>a+e.amount,0),sug=Math.max(0,op*.1);
+    return `<div>ربح المحل التشغيلي <b>${money(op)}</b>${dr?` · مسحوباتك <b>${money(dr)}</b>`:""}</div><div>الاحتياطي: حوّلت <b>${money(rs)}</b> من المقترح <b>${money(sug)}</b> (١٠٪)${rs>=sug&&sug?" ✓":""}</div><div>صندوق الإيجار: حوّلت <b>${money(rf)}</b> هالشهر${rf?" ✓":" · المقترح ٣,٩٥٨"}</div>`})()}
   ${(()=>{const L={loyal6:"خصم الثوب السادس",free11:"ثياب مجانية (الثوب ١١)",ref:"خصومات الأصدقاء المدعوين",offer:"العروض",other:"خصومات خاصة"},d={};let sh=0,shn=0;ords.forEach(o=>{if(o.disc){const k=o.discWhy||"other";d[k]=(d[k]||0)+o.disc}if(o.ship){sh+=o.ship;shn++}});
     const tot=Object.values(d).reduce((a,b)=>a+b,0);return (tot||sh)?`<div style="border-top:1px solid var(--line);padding-top:8px;margin-top:4px"><b>🎁 تكلفة برامج الولاء والدعوة والعروض: ${money(tot)}</b>${tot&&m.i?` <span class="mut">(${Math.round(tot/m.i*100)}٪ من الدخل)</span>`:""}${Object.entries(d).map(([k,v])=>`<div class="mut" style="font-size:14px">${L[k]}: ${money(v)}</div>`).join("")}${sh?`<div class="mut" style="font-size:14px">🚚 رسوم توصيل محصّلة: ${money(sh)} (${shn} طلب)</div>`:""}</div>`:""})()}
   <div>الطلبات الجديدة <b>${ords.length}</b> · الثياب <b>${pcs}</b> · متوسط قيمة الطلب <b>${money(avg)}</b></div>
@@ -175,7 +182,8 @@ function draw(){const dayL=A.month.filter(e=>e.date===A.day),d=sums(dayL),m=sums
     <label>المبلغ (ريال)<input class="amtin" id="accAmt" inputmode="decimal" dir="ltr" placeholder="0.00" value="${ed?ed.amount:""}" required></label>
     <div><div class="mut" style="margin-bottom:6px">التصنيف</div><div class="chs">${CATS[A.type].map(c=>`<button type="button" class="ch ${A.cat===c?"on":""}" data-cat="${esc(c)}">${esc(c)}</button>`).join("")}</div>${A.cat==="أخرى"?`<input id="accCatX" maxlength="40" placeholder="اكتب التصنيف" value="${esc(A.catX)}" style="margin-top:8px">`:""}</div>
     <div><div class="mut" style="margin-bottom:6px">طريقة الدفع</div><div class="chs">${METHODS.map(c=>`<button type="button" class="ch ${A.method===c?"on":""}" data-me="${esc(c)}">${esc(c)}</button>`).join("")}</div>${A.method==="أخرى"?`<input id="accMethX" maxlength="20" placeholder="اكتب طريقة الدفع" value="${esc(A.methX)}" style="margin-top:8px">`:""}</div>
-    <div class="f"><label>رقم الطلب (اختياري)<input id="accOrd" inputmode="numeric" dir="ltr" value="${ed?esc(ed.order||""):""}"></label><label>الوصف<input id="accNote" maxlength="200" value="${ed?esc(ed.note||""):""}" placeholder="مثال: فاتورة كهرباء نوفمبر"></label></div>
+    <div class="f"><label>رقم الطلب (اختياري)<input id="accOrd" inputmode="numeric" dir="ltr" value="${ed?esc(ed.order||""):""}"></label><label>الوصف<input id="accNote" maxlength="200" value="${ed?esc(ed.note||""):""}" placeholder="${NEEDNOTE.includes(A.cat)?"لازم: لمن أو لأي شيء (مثال: راتب أكرم نوفمبر)":"مثال: فاتورة كهرباء نوفمبر"}"></label></div>
+    ${A.type==="out"?`<p class="mut" style="margin:0;font-size:13px">${A.cat==="إيجار"?"💡 لو دفعت الإيجار من صندوق الإيجار اختر «إيجار من الصندوق» عشان ما ينحسب مرتين. ":A.cat===RENTF?"💡 القسط الشهري للإيجار (٣,٩٥٨). حوّله لحساب منفصل وما تلمسه. ":""}🏠 مصاريف البيت والعائلة ما تنسجل هنا. اللي تاخذه لنفسك سجّله مرة وحدة «مسحوبات المالك».</p>`:""}
     <div class="row"><button class="btn" type="submit" style="flex:1">${ed?"حفظ التعديل":"سجّل القيد"}</button>${ed?'<button class="sm" type="button" data-ac="cancel">إلغاء</button>':""}</div>
     <div class="msg" id="accMsg" role="status"></div>
   </form>
@@ -209,7 +217,7 @@ function bind(){const R=$("accRoot");
     if(t.dataset.ac==="close"){const v=$("clCount").value;if(v===""){ST().say("clMsg","اكتب الكاش اللي عدّيته",true);return}
       const dayL=A.month.filter(e=>e.date===A.day&&e.method==="نقد"),op=Number($("clOpen").value)||0,exp=op+dayL.reduce((a,e)=>a+(e.type==="in"?e.amount:-e.amount),0);
       try{const r=await ST().api("close-set",{date:A.day,opening:op,expected:exp,counted:Number(String(v).replace(/[^\d.]/g,"")),note:$("clNote").value});A.closes=A.closes.filter(c=>c.date!==A.day).concat(r.close);draw()}catch(er){ST().say("clMsg",er.message,true)}return}
-    if(t.dataset.go2){const g=t.dataset.go2;if(GO[g]){$(GO[g]).scrollIntoView({behavior:"smooth"});return}
+    if(t.dataset.go2){const g=t.dataset.go2;if(g.startsWith("gap:"))return setDay(g.slice(4));if(GO[g]){$(GO[g]).scrollIntoView({behavior:"smooth"});return}
       if(g==="backup"){document.querySelector('.tab[data-v="orders"]').click();setTimeout(()=>$("setC").scrollIntoView({behavior:"smooth"}),300);return}
       if(g==="draw")return;document.querySelector('.tab[data-v="'+g+'"]').click();return}
     if(t.dataset.mo){const r=t.closest(".br"),d=rowData(r),n=evCount(d.every,d),m=Number(t.dataset.mo);let ms=d.months;
@@ -222,7 +230,9 @@ function bind(){const R=$("accRoot");
       const P=[{name:"استضافة Netlify (Personal $9)",cat:"اشتراكات وبرامج",amount:34,day:28,every:"monthly"},
         {name:"دومين eleganza-tailor.com (Namecheap)",cat:"اشتراكات وبرامج",amount:76,day:20,every:"yearly",months:[11]},
         {name:"اشتراك Claude",cat:"اشتراكات وبرامج",amount:0,day:1,every:"monthly"},
-        {name:"راتبي (مسحوبات المالك)",cat:"مسحوبات المالك",amount:0,day:27,every:"monthly"},
+        {name:"راتبي (مسحوبات المالك)",cat:"مسحوبات المالك",amount:9000,day:1,every:"monthly"},
+        {name:"صندوق الإيجار",cat:"صندوق الإيجار",amount:3958,day:1,every:"monthly"},
+        {name:"الكفيل",cat:"الكفيل",amount:2000,day:1,every:"monthly"},
         {name:"تحويل للاحتياطي",cat:"تحويل للاحتياطي",amount:0,day:1,every:"monthly"}];
       let n=0;P.forEach(b=>{if(!have.includes(b.name)){$("billEd").insertAdjacentHTML("beforeend",billRow({id:"",...b}));n++}});
       ST().say("planMsg",n?"انضافت "+n+". عدّل المبالغ الفاضية واضغط «حفظ»":"موجودة كلها");return}
@@ -245,6 +255,7 @@ function bind(){const R=$("accRoot");
   R.onchange=e=>{const r=e.target.closest&&e.target.closest(".br");if(r&&(e.target.classList.contains("be")||e.target.classList.contains("bcnt")))setTimeout(()=>rerow(r),0)};
   $("accF").onsubmit=async e=>{e.preventDefault();if(A.busy)return;const amt=Number(String($("accAmt").value).replace(/[^\d.]/g,""));
     if(!(amt>0)){ST().say("accMsg","اكتب المبلغ",true);return}
+    if(NEEDNOTE.includes(A.cat)&&!$("accNote").value.trim()){ST().say("accMsg","اكتب في الوصف لمن أو لأي شيء",true);$("accNote").focus();return}
     A.busy=true;ST().say("accMsg","لحظة…");
     const cat=A.cat==="أخرى"?(($("accCatX")||{}).value||"").trim()||"أخرى":A.cat,method=A.method==="أخرى"?(($("accMethX")||{}).value||"").trim()||"أخرى":A.method;
     const entry={date:A.day,type:A.type,amount:amt,cat,method,order:$("accOrd").value.replace(/\D/g,""),note:$("accNote").value.trim()};
