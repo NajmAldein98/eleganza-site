@@ -63,17 +63,29 @@ const rid = (n: number) => { const A = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; const
 type Order = { id: string; cert: string; file?: string; name: string; phone: string; item: string; fabric: string; tailor: string; stage: number;
   due: string; note: string; created: number; updated: number; done?: number; history: { t: number; stage: number }[]; fails?: number; lockUntil?: number;
   qty?: number; unit?: number; disc?: number; pays?: { t: number; amount: number; method: string; key: string }[];
-  delivered?: number; invName?: string; invM?: number; ref?: string; discWhy?: string; ship?: number; cost?: { fab: number; lab: number; ext: number } };
+  delivered?: number; invName?: string; invM?: number; ref?: string; discWhy?: string; ship?: number; pnote?: string;
+  items?: { fabric: string; color: string; qty: number; price: number; meters: number; opts: Record<string, string> }[]; sub?: number;
+  invLines?: { name: string; m: number }[]; cost?: { fab: number; lab: number; ext: number } };
 // تكلفة الطلب: القماش (الأمتار × تكلفة المتر من المخزون) + أجرة الخياطة والإكسسوارات لكل ثوب
 // إعدادات المحل: رابط تقييم قوقل ونص مكافآت الدعوة
 const SET_DEF = { review: "https://maps.app.goo.gl/hA5cTmBiFtg6ndQj8", refFriend: "خصم ٥٠ ريال على أول طلب", refReward: "ختم إضافي في بطاقة الولاء عن كل صديق يفصّل عندنا",
-  loyal6: 0, refAmt: 50, ship: 30, shipPer: 5 };
+  loyal6: 50, refAmt: 50, ship: 30, shipPer: 5 };
 const settings = async () => ({ ...SET_DEF, ...(((await db().get("config/settings", { type: "json" })) as any) || {}) });
-async function costOf(fabric: string, invM: number, qty: number) {
+async function costOf(lines: { name: string; m: number }[], qty: number) {
   const c = ((await db().get("config/costs", { type: "json" })) as any) || {};
-  const it = fabric ? (await listJSON<Inv>("inv/")).find((x) => x.name === fabric) : null;
+  const inv = lines.length ? await listJSON<Inv>("inv/") : [];
   const r2 = (n: number) => Math.round(n * 100) / 100;
-  return { fab: r2((invM || 0) * (it?.cost || 0)), lab: r2(qty * (Number(c.labor) || 0)), ext: r2(qty * (Number(c.extras) || 0)) };
+  const fab = lines.reduce((a, l) => a + l.m * (inv.find((x) => x.name === l.name)?.cost || 0), 0);
+  return { fab: r2(fab), lab: r2(qty * (Number(c.labor) || 0)), ext: r2(qty * (Number(c.extras) || 0)) };
+}
+// بنود الطلب: كل ثوب بقماشه ولونه وعدده وسعره ومواصفاته
+function cleanItems(v: unknown) {
+  if (!Array.isArray(v)) return [];
+  return v.slice(0, 20).map((x: any) => {
+    const opts: Record<string, string> = {};
+    for (const [k, val] of Object.entries(x?.opts || {}).slice(0, 12)) { const kk = str(k, 30), vv = str(val, 30); if (kk && vv) opts[kk] = vv; }
+    return { fabric: str(x?.fabric, 60), color: str(x?.color, 30), qty: Math.max(1, Math.min(99, parseInt(x?.qty) || 1)), price: money2(x?.price), meters: Math.round(Math.max(0, Math.min(9999, Number(x?.meters) || 0)) * 100) / 100, opts };
+  }).filter((x) => x.fabric || x.price || Object.keys(x.opts).length || x.color);
 }
 // الفاتورة: الإجمالي = العدد × سعر الثوب − الخصم، والمدفوع مجموع الدفعات (كل دفعة تنقيد في الحسابات)
 const money2 = (v: unknown) => { const n = Math.round(Number(v) * 100) / 100; return n > 0 && n < 10000000 ? n : 0; };
@@ -302,7 +314,7 @@ export default async (req: Request, context: Context) => {
     if (action === "orders") {
       const list = await listJSON<Order>("order/");
       return json(req, { role: "staff", orders: list.sort((a, b) => b.created - a.created).map((o) => ({
-        id: o.id, file: o.file, name: o.name, item: o.item, fabric: o.fabric, tailor: o.tailor, stage: o.stage, due: o.due, note: o.note, created: o.created, done: o.done, delivered: o.delivered })) });
+        id: o.id, file: o.file, name: o.name, item: o.item, fabric: o.fabric, tailor: o.tailor, stage: o.stage, due: o.due, note: o.note, created: o.created, done: o.done, delivered: o.delivered, qty: o.qty, items: (o.items || []).map(({ price, ...x }) => x) })) });
     }
     if (action === "meas-get") {
       const f = (await s.get("file/" + str(body.file, 8), { type: "json" })) as CFile | null;
@@ -525,7 +537,7 @@ export default async (req: Request, context: Context) => {
   if (action === "settings-get") return json(req, { settings: await settings() });
   if (action === "settings-set") {
     const v = { review: str(body.review, 300), refFriend: str(body.refFriend, 120), refReward: str(body.refReward, 160),
-      loyal6: money2(body.loyal6), refAmt: money2(body.refAmt), ship: money2(body.ship), shipPer: Math.max(1, Math.min(50, parseInt(body.shipPer) || 5)) };
+      loyal6: Math.max(0, Math.min(100, Number(body.loyal6) || 0)), refAmt: money2(body.refAmt), ship: money2(body.ship), shipPer: Math.max(1, Math.min(50, parseInt(body.shipPer) || 5)) };
     if (v.review && !/^https:\/\//.test(v.review)) return err(req, "رابط التقييم لازم يبدأ بـ https://");
     await s.setJSON("config/settings", v); return json(req, { settings: await settings() });
   }
@@ -558,7 +570,7 @@ export default async (req: Request, context: Context) => {
     const phone = normPhone(o.phone);
     if (!phone) return err(req, "رقم جوال العميل غير صحيح");
     const fields = { name: str(o.name, 40), phone, item: str(o.item, 80), fabric: str(o.fabric, 60), tailor: str(o.tailor, 30), due: str(o.due, 10), note: str(o.note, 200) };
-    if (!fields.name || !fields.item) return err(req, "اكتب اسم العميل ووصف الطلب");
+    if (!fields.name || (!fields.item && !(Array.isArray(o.items) && o.items.length))) return err(req, "اكتب اسم العميل وأضف ثوب واحد على الأقل");
     const stage = Math.max(0, Math.min(STAGES - 1, parseInt(o.stage) || 0));
     const file = await ensureFile(phone, fields.name);
     const bill: any = { qty: Math.max(1, Math.min(99, parseInt(o.qty) || 1)), unit: money2(o.unit), disc: money2(o.disc),
@@ -569,16 +581,30 @@ export default async (req: Request, context: Context) => {
       if (!(await s.get("file/" + refIn))) return err(req, "كود الدعوة (رقم الملف) غير موجود");
       bill.ref = refIn;
     } else bill.ref = "";
-    const invM = money2(o.invM);
+    const items = cleanItems(o.items);
+    if (items.length) {
+      bill.qty = items.reduce((a, x) => a + x.qty, 0);
+      bill.sub = Math.round(items.reduce((a, x) => a + x.qty * x.price, 0) * 100) / 100;
+      bill.unit = Math.round(bill.sub / bill.qty * 100) / 100;
+      fields.fabric = [...new Set(items.map((x) => x.fabric).filter(Boolean))].join("، ").slice(0, 120);
+      if (!fields.item) fields.item = bill.qty + (bill.qty === 1 ? " ثوب" : bill.qty === 2 ? " ثوبين" : " ثياب");
+    } else bill.sub = Math.round(bill.qty * bill.unit * 100) / 100;
+    bill.items = items; bill.pnote = str(o.pnote, 400);
+    // الأمتار لكل قماش (مجموع البنود)
+    const want: Record<string, number> = {};
+    if (items.length) for (const x of items) { if (x.fabric && x.meters) want[x.fabric] = (want[x.fabric] || 0) + x.meters; }
+    else if (fields.fabric && money2(o.invM)) want[fields.fabric] = money2(o.invM);
     const old = o.id ? ((await s.get("order/" + str(o.id, 10), { type: "json" })) as Order | null) : null;
+    const oldLines = old ? (old.invLines || (old.invName && old.invM ? [{ name: old.invName, m: old.invM }] : [])) : [];
     const syncInv = async (id: string) => {
       const note = "طلب #" + id + " · " + fields.name;
-      if (old && old.invName && (old.invName !== fields.fabric || !invM)) await invMove(old.invName, old.invM || 0, "إرجاع " + note);
-      const same = !!(old && old.invName && old.invName === fields.fabric && invM);
-      const delta = same ? invM - (old!.invM || 0) : invM;
-      const hit = same ? true : await invMove(fields.fabric, -invM, note);
-      if (same && delta) await invMove(fields.fabric, -delta, "تعديل " + note);
-      return hit && invM ? { invName: fields.fabric, invM } : { invName: "", invM: 0 };
+      const newLines = Object.entries(want).map(([name, m]) => ({ name, m: Math.round(m * 100) / 100 }));
+      const same = JSON.stringify([...oldLines].sort((a, b) => a.name.localeCompare(b.name))) === JSON.stringify([...newLines].sort((a, b) => a.name.localeCompare(b.name)));
+      if (same) return { invLines: oldLines, invName: "", invM: 0 };
+      for (const l of oldLines) await invMove(l.name, l.m, "إرجاع " + note);
+      const kept: { name: string; m: number }[] = [];
+      for (const l of newLines) if (await invMove(l.name, -l.m, note)) kept.push(l);
+      return { invLines: kept, invName: "", invM: 0 };
     };
     const m = cleanMeas(body.meas || {});
     if (Object.keys(m).length) await update<CFile>("file/" + file, (x) => { x.meas = m; x.measAt = Date.now(); });
@@ -597,7 +623,7 @@ export default async (req: Request, context: Context) => {
       if (!old) return err(req, "الطلب غير موجود", 404);
       const pay = await addPay(str(o.id, 10));
       const inv = await syncInv(str(o.id, 10));
-      const cost = await costOf(fields.fabric, invM, bill.qty);
+      const cost = await costOf(inv.invLines, bill.qty);
       const r = await update<Order>("order/" + str(o.id, 10), (x) => {
         Object.assign(x, fields, bill, inv, { cost }); x.file = file; if (pay) (x.pays = x.pays || []).push(pay);
         if (x.stage !== stage) { x.stage = stage; x.history.push({ t: Date.now(), stage }); if (stage === STAGES - 1 && !x.done) x.done = Date.now(); }
@@ -615,7 +641,7 @@ export default async (req: Request, context: Context) => {
     await s.set("cert/" + order.cert, order.id);
     const pay = await addPay(order.id);
     const inv = await syncInv(order.id);
-    const cost = await costOf(fields.fabric, invM, bill.qty);
+    const cost = await costOf(inv.invLines, bill.qty);
     { const r = await update<Order>("order/" + order.id, (x) => { if (pay) (x.pays = x.pays || []).push(pay); Object.assign(x, inv, { cost }); }); if (typeof r !== "string") order = r; }
     return json(req, { order });
   }
@@ -643,9 +669,9 @@ export default async (req: Request, context: Context) => {
     // حذف الطلب ينظّف وراه: دفعاته تنشال من الحسابات، وقماشه يرجع للمخزون
     let pays = 0;
     for (const p of o.pays || []) if (p.key && p.key.startsWith("acc/")) { await s.delete(p.key); pays++; }
-    if (o.invName && o.invM) await invMove(o.invName, o.invM, "إرجاع طلب محذوف #" + id);
+    for (const l of o.invLines || (o.invName && o.invM ? [{ name: o.invName, m: o.invM }] : [])) await invMove(l.name, l.m, "إرجاع طلب محذوف #" + id);
     await s.delete("cert/" + o.cert); await s.delete("order/" + id);
-    return json(req, { ok: true, pays, fabric: o.invName && o.invM ? o.invM : 0 });
+    return json(req, { ok: true, pays });
   }
   if (action === "prefs-list") {
     const list = await listJSON<any>("pref/");

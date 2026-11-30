@@ -744,6 +744,9 @@ nav{display:none}.cfg,.story-grid{grid-template-columns:minmax(0,1fr)}.stage{pos
         <label>سياسة التعديل والاستبدال<textarea id="i_policy" style="min-height:150px"></textarea><span class="hint">كل بند في سطر: العنوان | النص</span></label>
         <label>الأسئلة الشائعة<textarea id="i_faq" style="min-height:130px"></textarea><span class="hint">كل سؤال في سطر: السؤال | الجواب</span></label>
       </fieldset>
+      <fieldset><legend>خيارات الثوب في الطلبات</legend>
+        <label>المواصفات اللي تختار منها عند إضافة ثوب<textarea id="i_orderOpts" style="min-height:170px"></textarea><span class="hint">كل خيار في سطر: الاسم | الاختيارات مفصولة بفاصلة (،). مثال: الكم | سادة، كبك. تقدر تضيف سطر جديد أو تحذف سطر أو تعدّل الاختيارات، وتظهر في صفحة الفريق بعد الحفظ.</span></label>
+      </fieldset>
       <fieldset><legend>قصص إليغانزا</legend>
         <label>الحلقات<textarea id="i_stories" style="min-height:130px"></textarea><span class="hint">كل حلقة في سطر: العنوان | وصف قصير | رابط الحلقة (إنستقرام أو تيك توك). بدون رابط = تظهر «قريبًا».</span></label>
         <p class="hint">مقاعد العيد، الطلبات، الهدايا وتفضيلات العملاء تديرها من صفحة الفريق: eleganza-tailor.com/staff</p>
@@ -788,6 +791,7 @@ const DEF={
   instagram:"https://www.instagram.com/eleganza_tailor",
   snapchat:"",
   tiktok:"https://www.tiktok.com/@eleganza.ksa",
+  orderOpts:"اللون | أبيض، أوف وايت، سكري، بيج، رمادي فاتح، رمادي، كحلي، أسود، بني\nالكم | سادة، كبك\nالإغلاق | أزرار، أزرار مخفية، سحاب\nالياقة | خفيفة، وسط، واقفة\nجيب الصدر | بدون، مع جيب\nجيب الجنب | بدون، جيب واحد، جيبين\nالتطريز | بدون، تطريز",
   stories:"سبع دقايق | سباق مع الوقت… ونهاية ما توقعها أحد. | \nلا تسحب الخيط | صندوق قديم، وخيط واحد لو انسحب تغيّر كل شي. | \nالدفتر | العم صالح يفتح دفتره القديم ويحكي. | \nالورقة في الجيب | ورقة صغيرة في جيب ثوب… ومفاجأة ما كانت على البال. | "
 };
 /* المحتوى بالإنجليزي */
