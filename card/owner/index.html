@@ -181,5 +181,6 @@ $('logout').onclick = logout;
 initLang('ownerTitle', () => { renderList(); if (current && current.label) showResult(current, lastMsg); });
 if (otoken) home();
 </script>
+<script src="../../confirm.js?v=1"></script><script>ELGCONFIRM.add(["#aStamp","إضافة ختم لهالبطاقة؟"],["#aUndo","التراجع عن آخر ختم؟",{danger:true}],["#aDisc","استخدام خصم الثوب السادس لهالبطاقة؟"],["#aFree","تسجيل الثوب المجاني لهالبطاقة؟"],["#aReset","تغيير رمز هالبطاقة؟\nالعميل يحتاج الرمز الجديد."],["#aDel","حذف هالبطاقة نهائياً؟\nتضيع كل أختامها.",{danger:true}]);</script>
 </body>
 </html>
