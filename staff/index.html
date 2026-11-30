@@ -265,7 +265,7 @@ function drawOrders(){drawReady();const q=$("oq").value.trim(),done=$("oDone").c
   $("ol").innerHTML=L.length?L.map(o=>'<div class="card o"><div class="h"><span class="id">#'+esc(o.id)+'</span><b>'+esc(o.name)+'</b>'+(o.file?'<span class="pill">ملف '+esc(o.file)+'</span>':'')+'<span class="mut">'+esc(o.item)+(o.items&&o.items.length?'':(o.fabric?' · '+esc(o.fabric):''))+'</span>'+(o.items&&o.items.length?'<span class="mut" style="font-size:13px;display:block;line-height:1.7">'+o.items.map(x=>'• '+esc(itemText(x))).join('<br>')+'</span>':'')+'</div>'+
     '<div class="prog">'+STAGES.map((_,i)=>'<i class="'+(i<=o.stage?"on":"")+'"></i>').join("")+'</div>'+
     '<div class="row"><span class="pill '+(o.stage>=5?"ok":"")+'">'+esc(STAGES[o.stage])+'</span>'+(o.delivered?'<span class="pill ok">استلمه العميل '+fmt(o.delivered)+'</span>'+(ROLE!=="staff"?'<a class="sm" target="_blank" rel="noopener" data-rv="'+o.id+'" href="'+esc(waTo(o.phone,reviewMsg(o)))+'">'+(asked(o.id)?"⭐ طُلب التقييم ✓":"⭐ اطلب تقييم قوقل")+'</a>':''):'')+(o.due&&!o.delivered?'<span class="pill '+(late(o)?"late":"")+'">التسليم '+esc(o.due)+'</span>':'')+(o.tailor?'<span class="pill">'+esc(o.tailor)+'</span>':'')+(o.note?'<span class="mut" style="font-size:14px">'+esc(o.note)+'</span>':'')+(ROLE!=="staff"&&billOf(o).total?'<span class="pill '+(billOf(o).left>0?"late":"ok")+'">'+(billOf(o).left>0?"المتبقي "+sar(billOf(o).left):"مدفوع ✓")+'</span><span class="pill" style="'+(profitOf(o).profit<0?"color:#e88b7d":"color:#8fd1ae")+'">ربح '+sar(profitOf(o).profit)+' · '+profitOf(o).margin+'%</span>':'')+'</div>'+
-    '<div class="row">'+(o.file?'<button class="sm" data-a="meas" data-id="'+o.id+'">📏 المقاسات</button><button class="sm" data-a="pm" data-id="'+o.id+'">🖨 المقاسات</button>':'')+(ROLE!=="staff"?'<button class="sm" data-a="inv" data-id="'+o.id+'">🖨 الفاتورة</button>':'')+(o.stage<5?'<button class="sm g" data-a="next" data-id="'+o.id+'">انقل إلى: '+esc(STAGES[o.stage+1])+'</button>':'')+(ROLE==="staff"?(o.stage>0?'<button class="sm" data-a="prev" data-id="'+o.id+'">رجّع إلى: '+esc(STAGES[o.stage-1])+'</button>':''):'<a class="sm g" target="_blank" rel="noopener" href="'+esc(waTo(o.phone,custMsg(o)))+'">واتساب العميل</a><button class="sm" data-a="qr" data-id="'+o.id+'">ملصق الياقة</button><button class="sm" data-a="edit" data-id="'+o.id+'">تعديل</button><button class="sm r" data-a="del" data-id="'+o.id+'">حذف</button>')+'</div></div>').join(""):'<div class="card mut">ما فيه طلبات.</div>'}
+    '<div class="row">'+(o.file?'<button class="sm" data-a="meas" data-id="'+o.id+'">📏 المقاسات</button><button class="sm" data-a="pm" data-id="'+o.id+'">📄 كرت الخيّاط PDF</button>':'')+(ROLE!=="staff"?'<button class="sm" data-a="inv" data-id="'+o.id+'">📄 الفاتورة PDF</button>':'')+(o.stage<5?'<button class="sm g" data-a="next" data-id="'+o.id+'">انقل إلى: '+esc(STAGES[o.stage+1])+'</button>':'')+(ROLE==="staff"?(o.stage>0?'<button class="sm" data-a="prev" data-id="'+o.id+'">رجّع إلى: '+esc(STAGES[o.stage-1])+'</button>':''):'<a class="sm g" target="_blank" rel="noopener" href="'+esc(waTo(o.phone,custMsg(o)))+'">واتساب العميل</a><button class="sm" data-a="qr" data-id="'+o.id+'">ملصق الياقة</button><button class="sm" data-a="edit" data-id="'+o.id+'">تعديل</button><button class="sm r" data-a="del" data-id="'+o.id+'">حذف</button>')+'</div></div>').join(""):'<div class="card mut">ما فيه طلبات.</div>'}
 let COSTS={labor:0,extras:0};
 function costOf(o){if(o.cost)return{...o.cost,est:false};const it=INVL.find(i=>i.name===o.fabric),q=o.qty||1;return{fab:(o.invM||0)*(it&&it.cost||0),lab:q*(COSTS.labor||0),ext:q*(COSTS.extras||0),est:true}}
 function profitOf(o){const b=billOf(o),c=costOf(o),cost=c.fab+c.lab+c.ext;return{total:b.total,cost,profit:Math.round((b.total-cost)*100)/100,margin:b.total?Math.round((b.total-cost)/b.total*100):0,c}}
@@ -382,7 +382,7 @@ $("of").onsubmit=async e=>{e.preventDefault();say("om","لحظة…");const orde
   const pay={amount:nv("o_pay"),method:$("o_paym").value,toAcc:$("o_toacc").checked};
   try{const r=await api("order-save",{order,meas:getMeas(),pay});const i=O.findIndex(x=>x.id===r.order.id);if(i>=0)O[i]=r.order;else O.unshift(r.order);fillForm(null);drawOrders();
     say("om","تم حفظ الطلب #"+r.order.id+(pay.amount&&pay.toAcc?" وانقيدت الدفعة في الحسابات":"")+". أرسل للعميل رقم طلبه من زر «واتساب العميل».");
-    $("o_after").innerHTML='<button class="sm g" type="button" id="pa1">🖨 الفاتورة</button><button class="sm" type="button" id="pa2">🖨 المقاسات</button><button class="sm" type="button" id="pa3">🖨 الاثنين</button>';
+    $("o_after").innerHTML='<button class="sm g" type="button" id="pa1">📄 الفاتورة PDF</button><button class="sm" type="button" id="pa2">📄 كرت الخيّاط PDF</button><button class="sm" type="button" id="pa3">📄 الاثنين PDF</button>';
     if(CONV&&!order.id){api("req-status",{key:CONV.key,status:"done",order:r.order.id}).then(()=>{CONV.status="done";drawReqs()}).catch(()=>{})}CONV=null;
     const o=r.order;$("pa1").onclick=()=>printOrder(o,"inv");$("pa2").onclick=()=>printOrder(o,"meas");$("pa3").onclick=()=>printOrder(o,"both")}catch(er){say("om",er.message,true)}};
 $("oq").oninput=drawOrders;$("oDone").onchange=drawOrders;
@@ -466,8 +466,8 @@ async function openMeas(file){$("mform").innerHTML='<p class="mut">لحظة…</
     $("mform").innerHTML='<div class="row"><h2 style="flex:1;margin:0">مقاسات ملف '+esc(r.file)+'</h2><button class="sm" type="button" id="mclose">إغلاق</button></div><div class="mut">'+esc(r.name)+(r.measAt?' · آخر تعديل '+fmt(r.measAt):' · ما فيه مقاسات للحين')+(ro?' · للعرض فقط':'')+'</div>'+
     '<div class="mgrid">'+MF.map(([k,l,u])=>'<label>'+l+'<input name="'+k+'" inputmode="decimal" dir="ltr" value="'+esc(m[k]||"")+'"'+(ro?' readonly':'')+'><span class="u">'+u+'</span></label>').join("")+'</div>'+
     '<label>ملاحظات (شكل الكتف، الياقة المفضلة، أي تفاصيل)<textarea name="notes"'+(ro?' readonly':'')+'>'+esc(m.notes||"")+'</textarea></label>'+
-    '<div class="row">'+(ro?'':'<button class="btn" type="submit" style="flex:1">حفظ المقاسات</button>')+'<button class="sm" type="button" id="mprint">🖨 اطبع</button></div><div class="msg" id="mmsg" role="status"></div>';
-    $("mprint").onclick=()=>{const fd=new FormData($("mform")),mm={};for(const[k,v]of fd.entries())if(String(v).trim())mm[k]=String(v).trim();printDoc(measDoc({file:r.file,name:r.name},mm,null))};
+    '<div class="row">'+(ro?'':'<button class="btn" type="submit" style="flex:1">حفظ المقاسات</button>')+'<button class="sm" type="button" id="mprint">📄 PDF</button></div><div class="msg" id="mmsg" role="status"></div>';
+    $("mprint").onclick=()=>{const fd=new FormData($("mform")),mm={};for(const[k,v]of fd.entries())if(String(v).trim())mm[k]=String(v).trim();printDoc(measDoc({file:r.file,name:r.name},mm,null),"مقاسات-ملف-"+r.file)};
     $("mclose").onclick=()=>$("msheet").classList.remove("on")}
   catch(er){$("mform").innerHTML='<div class="row"><p class="msg bad" style="flex:1">'+esc(er.message)+'</p><button class="sm" type="button" onclick="this.closest(\'.msheet\').classList.remove(\'on\')">إغلاق</button></div>'}}
 $("mform").onsubmit=async e=>{e.preventDefault();if(ROLE==="staff"||!MFILE)return;const fd=new FormData($("mform")),meas={};for(const[k,v]of fd.entries())meas[k]=String(v).trim();
@@ -502,21 +502,33 @@ function measDoc(c,m,o){
   return '<div class="doc">'+docHead("كرت الخيّاط",o?"طلب "+esc(o.id):"ملف "+esc(c.file))+
   (o?infoGrid(o,o.tailor?'<div><span>الخيّاط</span><b>'+esc(o.tailor)+'</b></div>':''):'<div class="ig4"><div><span>اسم العميل</span><b>'+esc(c.name)+'</b></div><div><span>رقم الملف</span><b dir="ltr">'+esc(c.file)+'</b></div><div><span>التاريخ</span><b>'+dstr()+'</b></div></div>')+
   (o?'<h3 class="sh">الثياب</h3>'+thobeRows(o,false):'')+measBlock(m)+notesBlock(o&&o.pnote,m.notes,o&&o.note)+'</div>'}
-/* الطباعة في صفحة مستقلة: تشتغل على الآيباد والجوال والكمبيوتر */
-function prtCss(){let c="";for(const sh of document.styleSheets){let rs;try{rs=sh.cssRules}catch(e){continue}for(const r of rs){if((r.type===1&&r.selectorText&&r.selectorText.includes("#prt"))||r.type===6)c+=r.cssText+"\n"}}return c}
-function prtOpen(){const w=window.open("","_blank");if(w){w.document.write('<!doctype html><meta charset="utf-8"><body style="font-family:sans-serif;text-align:center;padding:40px;direction:rtl">لحظة، أجهّز الصفحة للطباعة…</body>');w.document.close()}return w}
-function printDoc(html,w){const page='<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>إليغانزا · طباعة</title><base href="'+location.origin+'/">'+
-  '<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Reem+Kufi:wght@600;700&display=swap" rel="stylesheet">'+
-  '<style>body{margin:0;background:#ece6da}#prt{display:block!important;background:#fff;color:#111;font:13px/1.6 "IBM Plex Sans Arabic",Tahoma,sans-serif}'+prtCss()+
-  '.pbar{position:sticky;top:0;z-index:5;display:flex;gap:10px;justify-content:center;padding:12px;background:#1b1a17;box-shadow:0 2px 12px rgba(0,0,0,.25)}.pbar button{font:700 17px "IBM Plex Sans Arabic",sans-serif;border-radius:14px;min-height:50px;padding:0 26px;border:0;cursor:pointer}.pbar .p{background:#b69a66;color:#111}.pbar .x{background:transparent;color:#eee;border:1px solid #555}'+
-  '.sheet{background:#fff;max-width:210mm;margin:16px auto;padding:9mm;box-shadow:0 6px 30px rgba(0,0,0,.15)}#prt .doc+.doc{margin-top:30px;padding-top:30px;border-top:2px dashed #ccc}'+
-  '@media print{body{background:#fff}.pbar{display:none!important}.sheet{margin:0;padding:0;box-shadow:none;max-width:none}#prt .doc+.doc{margin-top:0;padding-top:0;border-top:0}}</style></head>'+
-  '<body><div class="pbar"><button class="p" onclick="window.print()">🖨 اطبع</button><button class="x" onclick="window.close()">إغلاق</button></div><div class="sheet"><div id="prt">'+html+'</div></div></body></html>';
-  w=w||window.open("","_blank");
-  if(!w){$("prt").innerHTML=html;document.body.classList.add("pdoc");const off=()=>{document.body.classList.remove("pdoc");removeEventListener("afterprint",off)};addEventListener("afterprint",off);setTimeout(()=>print(),60);return}
-  w.document.open();w.document.write(page);w.document.close();w.focus()}
-async function printOrder(o,kind){const w=prtOpen();let m={};if(o.file){try{m=(await api("meas-get",{file:o.file})).meas||{}}catch(e){}}
-  printDoc((kind!=="meas"?invDoc(o,m):"")+(kind!=="inv"?measDoc({file:o.file,name:o.name},m,o):""),w)}
+/* PDF: الفاتورة وكرت الخيّاط تطلع ملف PDF جاهز للطباعة أو الحفظ أو الإرسال */
+const loadJs=src=>new Promise((ok,no)=>{if(document.querySelector('script[data-src="'+src+'"]'))return ok();const e=document.createElement("script");e.src=src;e.dataset.src=src;e.onload=ok;e.onerror=()=>no(new Error("تعذّر تحميل أداة PDF"));document.head.appendChild(e)});
+async function pdfLibs(){if(!window.html2canvas)await loadJs("html2canvas.min.js");if(!window.jspdf)await loadJs("jspdf.umd.min.js")}
+function pdfSheet(html){let w=$("pdfW");if(!w){w=document.createElement("div");w.id="pdfW";w.style.cssText="position:fixed;inset:0;z-index:9998;background:rgba(0,0,0,.6);display:grid;place-items:center;padding:20px";document.body.appendChild(w)}
+  w.innerHTML='<div style="background:#1b1a17;border:1px solid #b69a66;border-radius:20px;padding:22px;max-width:380px;width:100%;text-align:center;color:#f3ede2">'+html+'</div>';w.onclick=e=>{if(e.target===w)w.remove()};return w}
+async function makePdf(html,name){pdfSheet('<div style="font-size:40px">📄</div><b>لحظة، أجهّز ملف PDF…</b>');
+  try{await pdfLibs()}catch(e){pdfSheet('<p>'+esc(e.message)+'</p><button class="btn" onclick="this.closest(\'#pdfW\').remove()">إغلاق</button>');return}
+  const P=$("prt");P.innerHTML=html;const keep=P.getAttribute("style")||"";P.setAttribute("style","display:block;position:fixed;top:0;left:-10000px;width:794px;background:#fff;padding:34px 34px 20px;box-sizing:border-box");
+  try{if(document.fonts&&document.fonts.ready)await document.fonts.ready;await new Promise(r=>setTimeout(r,80));
+    const {jsPDF}=window.jspdf,pdf=new jsPDF({unit:"mm",format:"a4",orientation:"portrait"}),docs=[...P.querySelectorAll(".doc")];
+    for(let k=0;k<docs.length;k++){const c=await html2canvas(docs[k],{scale:2,backgroundColor:"#ffffff",useCORS:true,logging:false});
+      const W=190,H=c.height*W/c.width,fitH=Math.min(H,277),fitW=W*fitH/H;if(k)pdf.addPage();pdf.addImage(c.toDataURL("image/jpeg",.92),"JPEG",10+(W-fitW)/2,10,fitW,fitH)}
+    const blob=pdf.output("blob"),file=new File([blob],name+".pdf",{type:"application/pdf"}),url=URL.createObjectURL(blob);
+    const canShare=navigator.canShare&&navigator.canShare({files:[file]});
+    const w=pdfSheet('<div style="font-size:40px">✅</div><b style="font-size:18px">ملف PDF جاهز</b><p class="mut" style="margin:6px 0 16px">'+esc(name)+'.pdf</p>'+
+      (canShare?'<button class="btn" id="pdfShare" style="width:100%;margin-bottom:8px">🖨 اطبع / احفظ / أرسل</button>':'')+
+      '<a class="btn" id="pdfOpen" href="'+url+'" target="_blank" rel="noopener" style="display:flex;align-items:center;justify-content:center;box-sizing:border-box;min-height:50px;text-decoration:none;width:100%;margin-bottom:8px;'+(canShare?'background:transparent;border:1px solid #b69a66;color:#e6c98a':'')+'">📄 افتح الملف</a>'+
+      '<a class="sm" href="'+url+'" download="'+esc(name)+'.pdf" style="display:inline-block;margin:4px 0 10px">⬇️ تنزيل</a><br><button class="sm" type="button" id="pdfX">إغلاق</button>'+
+      '<p class="mut" style="font-size:12px;margin:12px 0 0">للطباعة: من «اطبع / احفظ / أرسل» اختر «طباعة». أو افتح الملف واضغط زر المشاركة ثم «طباعة».</p>');
+    if(canShare)$("pdfShare").onclick=async()=>{try{await navigator.share({files:[file],title:name})}catch(e){}};
+    $("pdfX").onclick=()=>w.remove()}
+  catch(e){pdfSheet('<p>ما قدرت أجهّز الملف: '+esc(e.message)+'</p><button class="btn" onclick="this.closest(\'#pdfW\').remove()">إغلاق</button>')}
+  finally{P.setAttribute("style",keep);P.innerHTML=""}}
+function printDoc(html,name){return makePdf(html,name||"إليغانزا")}
+async function printOrder(o,kind){let m={};if(o.file){try{m=(await api("meas-get",{file:o.file})).meas||{}}catch(e){}}
+  const nm=(kind==="meas"?"كرت-الخياط-":kind==="both"?"فاتورة-وكرت-":"فاتورة-")+o.id+"-"+String(o.name||"").trim().split(/\s+/)[0];
+  printDoc((kind!=="meas"?invDoc(o,m):"")+(kind!=="inv"?measDoc({file:o.file,name:o.name},m,o):""),nm)}
 const LOAD={orders:loadOrders,prefs:loadPrefs,seats:loadSeats,gifts:loadGifts,acc:()=>window.ACC&&ACC.load(),inv:()=>window.ADM&&ADM.loadInv(),emp:()=>window.ADM&&ADM.loadEmp()};
 window.STAFF={api,esc,say,role:()=>ROLE,orders:()=>O,bill:o=>billOf(o),stages:()=>STAGES};
 async function start(){show(true);
