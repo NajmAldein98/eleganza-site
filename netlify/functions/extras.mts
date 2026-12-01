@@ -125,7 +125,7 @@ async function ensureFile(phone: string, name: string): Promise<string> {
   throw new Error("file");
 }
 // مخزون الأقمشة: كل قماش برصيده بالمتر، وينقص لحاله مع الطلبات
-type Inv = { id: string; name: string; meters: number; min: number; cost: number; supplier: string; created: number };
+type Inv = { id: string; name: string; meters: number; min: number; cost: number; supplier: string; created: number; faces?: number };
 async function invMove(name: string | undefined, delta: number, note: string): Promise<boolean> {
   if (!name || !delta) return false;
   const it = (await listJSON<Inv>("inv/")).find((x) => x.name === name); if (!it) return false;
@@ -346,6 +346,7 @@ export default async (req: Request, context: Context) => {
       return json(req, { order: { id: r.id, file: r.file, name: r.name, item: r.item, fabric: r.fabric, tailor: r.tailor, stage: r.stage, due: r.due, note: r.note, created: r.created } });
     }
     if (action === "order-deliver") return deliver(req, body);
+    if (action === "order-tailor") return setTailor(req, body);
     return err(req, "هذي الصلاحية للمدير فقط", 403);
   }
 
@@ -426,6 +427,7 @@ export default async (req: Request, context: Context) => {
       closes: cl.filter((c) => (!ok(from) || c.date >= from) && (!ok(to) || c.date <= to)), targets });
   }
   if (action === "order-deliver") return deliver(req, body);
+  if (action === "order-tailor") return setTailor(req, body);
   if (action === "reqs") {
     const { blobs } = await s.list({ prefix: "req/" });
     const rows = await Promise.all(blobs.map(async (b) => ({ key: b.key, ...((await s.get(b.key, { type: "json" })) as any) })));
@@ -470,7 +472,7 @@ export default async (req: Request, context: Context) => {
     const i = body.item || {}; const name = str(i.name, 60); if (!name) return err(req, "اكتب اسم القماش");
     const all = await listJSON<Inv>("inv/");
     if (all.some((x) => x.name === name && x.id !== i.id)) return err(req, "فيه قماش بنفس الاسم");
-    const base = { name, min: money2(i.min), cost: money2(i.cost), supplier: str(i.supplier, 60) };
+    const base = { name, min: money2(i.min), cost: money2(i.cost), supplier: str(i.supplier, 60), faces: Number(i.faces) === 1 ? 1 : 2 };
     if (i.id) { const r = await update<Inv>("inv/" + str(i.id, 12), (x) => { Object.assign(x, base); }); return typeof r === "string" ? err(req, r) : json(req, { item: r }); }
     const it: Inv = { id: rid(8), ...base, meters: 0, created: Date.now() };
     await s.setJSON("inv/" + it.id, it);
@@ -810,6 +812,11 @@ export default async (req: Request, context: Context) => {
   return err(req, "طلب غير معروف", 404);
 };
 
+async function setTailor(req: Request, body: any) {
+  const t = str(body.tailor, 30);
+  const r = await update<Order>("order/" + str(body.id, 10), (x) => { x.tailor = t; x.updated = Date.now(); });
+  return typeof r === "string" ? err(req, r) : json(req, { ok: true, id: r.id, tailor: r.tailor });
+}
 async function deliver(req: Request, body: any) {
   const r = await update<Order>("order/" + str(body.id, 10), (x) => { if (body.undo) delete x.delivered; else { if (x.stage < STAGES - 1) return "الثوب لسه ما صار جاهز"; x.delivered = Date.now(); } x.updated = Date.now(); });
   if (typeof r === "string") return err(req, r);
