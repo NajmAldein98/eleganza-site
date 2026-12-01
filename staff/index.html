@@ -489,8 +489,8 @@ $("wa_test").onclick=async()=>{say("wa_msg","لحظة…");try{await api("wa-tes
 $("bk_json").onclick=async()=>{say("bk_msg","لحظة، أجمع البيانات…");try{const r=await api("backup");dl("Eleganza-نسخة-احتياطية-"+stamp()+".json",new Blob([JSON.stringify(r,null,1)],{type:"application/json"}));try{localStorage.setItem("elg_last_backup",Date.now())}catch(e){}say("bk_msg","نزلت النسخة ✓")}catch(er){say("bk_msg",er.message,true)}};
 $("bk_xl").onclick=async()=>{if(!window.XLSX){say("bk_msg","لحظة وجرب مرة ثانية",true);return}say("bk_msg","لحظة…");try{const d=(await api("backup")).data,X=window.XLSX,wb=X.utils.book_new();
   const ords=d.order||[],cnt={};ords.forEach(o=>{if(o.file)cnt[o.file]=(cnt[o.file]||0)+1});
-  const ws=X.utils.aoa_to_sheet([["رقم الملف","الاسم","الجوال","عدد الطلبات",...MF.flatMap(([k,l,n])=>Array.from({length:n},(_,i)=>l+(n>1?" "+(i+1):""))),"الأزرار","الحشوة","نوع الخياطة","ملاحظات المقاس","تاريخ المقاسات"],...(d.file||[]).sort((a,b)=>String(a.file).localeCompare(String(b.file))).map(f=>{const m=f.meas||{};return[f.file,f.name,f.phone,cnt[f.file]||0,...MKEYS.map(k=>m[k]||""),m.btn||"",m.pad||"",parseSty(m.sty).map(x=>x.s+(x.n?" ("+x.n+")":"")).join("، "),m.notes||"",f.measAt?new Date(f.measAt).toLocaleDateString("en-CA"):""]})]);
-  ws["!cols"]=[{wch:9},{wch:20},{wch:14},{wch:8},...MKEYS.map(()=>({wch:8})),{wch:10},{wch:8},{wch:20},{wch:30},{wch:12}];X.utils.book_append_sheet(wb,ws,"العملاء والمقاسات");
+  const ws=X.utils.aoa_to_sheet([["رقم الملف","الاسم","الجوال","عدد الطلبات",...MF.flatMap(([k,l,n])=>Array.from({length:n},(_,i)=>l+(n>1?" "+(i+1):""))),"الحشوة","نوع الخياطة","ملاحظات المقاس","تاريخ المقاسات"],...(d.file||[]).sort((a,b)=>String(a.file).localeCompare(String(b.file))).map(f=>{const m=f.meas||{};return[f.file,f.name,f.phone,cnt[f.file]||0,...MKEYS.map(k=>m[k]||""),m.pad||"",parseSty(m.sty).map(x=>x.s+(x.n?" ("+x.n+")":"")).join("، "),m.notes||"",f.measAt?new Date(f.measAt).toLocaleDateString("en-CA"):""]})]);
+  ws["!cols"]=[{wch:9},{wch:20},{wch:14},{wch:8},...MKEYS.map(()=>({wch:8})),{wch:8},{wch:20},{wch:30},{wch:12}];X.utils.book_append_sheet(wb,ws,"العملاء والمقاسات");
   const ws2=X.utils.aoa_to_sheet([["رقم الطلب","التاريخ","العميل","الجوال","الملف","الطلب","القماش","العدد","السعر","الخصم","المدفوع","المرحلة","استلمه","كود الدعوة"],...ords.sort((a,b)=>a.created-b.created).map(o=>[o.id,new Date(o.created).toLocaleDateString("en-CA"),o.name,o.phone,o.file||"",o.item,o.fabric||"",o.qty||1,o.unit||0,o.disc||0,(o.pays||[]).reduce((a,p)=>a+p.amount,0),STAGES[o.stage]||"",o.delivered?new Date(o.delivered).toLocaleDateString("en-CA"):"",o.ref||""])]);
   X.utils.book_append_sheet(wb,ws2,"كل الطلبات");wb.Workbook={Views:[{RTL:true}]};X.writeFile(wb,"Eleganza-العملاء-والمقاسات-"+stamp()+".xlsx");say("bk_msg","نزل الملف ✓")}catch(er){say("bk_msg",er.message,true)}};
 function applyRole(){const st=ROLE==="staff";document.querySelectorAll(".owner-link").forEach(a=>a.classList.toggle("hide",st));document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("hide",st&&b.dataset.v!=="orders"));
@@ -504,7 +504,7 @@ const MT=[[["len","الطول",2],["sh","الكتف",2],["slc","كم الكبك"
 const MF=MT.flat();
 function mTable(T,cell){const rows=Math.max(...T.map(x=>x[2]));
   return '<table class="mtf"><tr>'+T.map(([,l])=>'<th>'+l+'</th>').join("")+'</tr>'+Array.from({length:rows},(_,i)=>'<tr>'+T.map(([k,,n])=>i<n?cell(k+(i+1)):'<td class="x"></td>').join("")+'</tr>').join("")+'</table>'}
-const MCH=[["btn","الأزرار",["ظاهر","مخفي","مخفي بون","مخفي زرزور"]],["pad","الحشوة",["خفيف","وسط","عادي","دبل"]]];
+const MCH=[["pad","الحشوة",["خفيف","وسط","عادي","دبل"]]];
 const STY=["سعودي","قطري","مبروم","سوداني","كويتي","بحريني","عماني","إماراتي"];
 const MKEYS=MF.flatMap(([k,,n])=>Array.from({length:n},(_,i)=>k+(i+1)));
 const parseSty=v=>String(v||"").split("|").filter(Boolean).map(x=>{const[a,...b]=x.split("~");return{s:a,n:b.join("~")}});
