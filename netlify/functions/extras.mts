@@ -4,6 +4,7 @@
 import type { Config, Context } from "@netlify/functions";
 import { getStore } from "@netlify/blobs";
 import { createHmac, randomBytes, timingSafeEqual, scryptSync } from "node:crypto";
+import { notify, waReady, listTemplates, createTemplates, sendTemplate, LABELS } from "../lib/wa.ts";
 
 const ALLOWED_ORIGINS = ["https://eleganza-tailor.com", "https://www.eleganza-tailor.com", "https://eleganza-tailor.netlify.app"];
 const STAGES = 6; // تم الاستلام، تجهيز القماش، الخياطة، الفحص، الكي والتغليف، جاهز
@@ -65,7 +66,7 @@ type Order = { id: string; cert: string; file?: string; name: string; phone: str
   qty?: number; unit?: number; disc?: number; pays?: { t: number; amount: number; method: string; key: string }[];
   delivered?: number; invName?: string; invM?: number; ref?: string; discWhy?: string; ship?: number; pnote?: string; member?: string;
   items?: { fabric: string; color: string; qty: number; price: number; meters: number; opts: Record<string, string> }[]; sub?: number;
-  invLines?: { name: string; m: number }[]; cost?: { fab: number; lab: number; ext: number } };
+  invLines?: { name: string; m: number }[]; cost?: { fab: number; lab: number; ext: number }; wa?: Record<string, any> };
 // تكلفة الطلب: القماش (الأمتار × تكلفة المتر من المخزون) + أجرة الخياطة والإكسسوارات لكل ثوب
 // إعدادات المحل: رابط تقييم قوقل ونص مكافآت الدعوة
 const SET_DEF = { review: "https://maps.app.goo.gl/hA5cTmBiFtg6ndQj8", refFriend: "خصم ٥٠ ريال على أول طلب", refReward: "ختم إضافي في بطاقة الولاء عن كل صديق يفصّل عندنا",
@@ -340,6 +341,7 @@ export default async (req: Request, context: Context) => {
         if (x.stage !== stage) { x.stage = stage; x.history.push({ t: Date.now(), stage }); if (stage === STAGES - 1 && !x.done) x.done = Date.now(); x.updated = Date.now(); }
       });
       if (typeof r === "string") return err(req, r);
+      if (r.stage === STAGES - 1) await notify(r, "ready");
       return json(req, { order: { id: r.id, file: r.file, name: r.name, item: r.item, fabric: r.fabric, tailor: r.tailor, stage: r.stage, due: r.due, note: r.note, created: r.created } });
     }
     if (action === "order-deliver") return deliver(req, body);
@@ -704,7 +706,9 @@ export default async (req: Request, context: Context) => {
         if (x.stage !== stage) { x.stage = stage; x.history.push({ t: Date.now(), stage }); if (stage === STAGES - 1 && !x.done) x.done = Date.now(); }
         x.updated = Date.now();
       });
-      return typeof r === "string" ? err(req, r) : json(req, { order: r });
+      if (typeof r === "string") return err(req, r);
+      if (r.stage === STAGES - 1) await notify(r, "ready");
+      return json(req, { order: r });
     }
     let n = 1741 + (await s.list({ prefix: "order/" })).blobs.length;
     let order: Order | null = null;
@@ -718,6 +722,7 @@ export default async (req: Request, context: Context) => {
     const inv = await syncInv(order.id);
     const cost = await costOf(inv.invLines, bill.qty);
     { const r = await update<Order>("order/" + order.id, (x) => { if (pay) (x.pays = x.pays || []).push(pay); Object.assign(x, inv, { cost }); }); if (typeof r !== "string") order = r; }
+    if (body.wa !== false) await notify(order, order.stage === STAGES - 1 ? "ready" : "received");
     return json(req, { order });
   }
   // حذف دفعة خاطئة: تنشال من الطلب ومن الحسابات
@@ -768,6 +773,32 @@ export default async (req: Request, context: Context) => {
     const list = await listJSON<any>("booking/" + cfg.season + "/");
     return json(req, { cfg, left, booked, bookings: list.sort((a, b) => a.n - b.n) });
   }
+  /* ===== رسائل الواتساب التلقائية (Kapso) ===== */
+  if (action === "wa-status") {
+    if (!waReady()) return json(req, { ready: false });
+    try { return json(req, { ready: true, templates: (await listTemplates()).map((t: any) => ({ ...t, label: LABELS[t.name] || t.name })) }); }
+    catch (e: any) { return json(req, { ready: true, templates: [], error: String(e?.message || e) }); }
+  }
+  if (action === "wa-setup") {
+    if (!waReady()) return err(req, "أضف KAPSO_API_KEY و KAPSO_PHONE_ID في Netlify أول");
+    try { return json(req, { results: (await createTemplates()).map((x) => ({ ...x, label: LABELS[x.name] || x.name })) }); }
+    catch (e: any) { return err(req, String(e?.message || e)); }
+  }
+  if (action === "wa-test") {
+    if (!waReady()) return err(req, "أضف KAPSO_API_KEY و KAPSO_PHONE_ID في Netlify أول");
+    const p = normPhone(body.phone); if (!p) return err(req, "رقم الجوال غير صحيح");
+    try { await sendTemplate(p, "ready", ["تجربة", "0000"]); return json(req, { ok: true }); }
+    catch (e: any) { return err(req, String(e?.message || e)); }
+  }
+  if (action === "wa-resend") {
+    const kind = ["received", "ready", "remind", "thanks"].includes(body.kind) ? body.kind : null;
+    if (!kind) return err(req, "نوع غير معروف");
+    const o = (await s.get("order/" + str(body.id, 10), { type: "json" })) as Order | null;
+    if (!o) return err(req, "الطلب غير موجود", 404);
+    if (o.wa) delete o.wa[kind];
+    await notify(o, kind, { review: (await settings()).review });
+    return o.wa && o.wa[kind] ? json(req, { ok: true, wa: o.wa }) : err(req, (o.wa && o.wa.err && o.wa.err.msg) || "ما انرسلت");
+  }
   if (action === "gifts") {
     const list = await listJSON<any>("gift/");
     return json(req, { gifts: list.sort((a, b) => b.t - a.t) });
@@ -784,6 +815,7 @@ export default async (req: Request, context: Context) => {
 async function deliver(req: Request, body: any) {
   const r = await update<Order>("order/" + str(body.id, 10), (x) => { if (body.undo) delete x.delivered; else { if (x.stage < STAGES - 1) return "الثوب لسه ما صار جاهز"; x.delivered = Date.now(); } x.updated = Date.now(); });
   if (typeof r === "string") return err(req, r);
+  if (r.delivered) await notify(r, "thanks", { review: (await settings()).review });
   return json(req, { id: r.id, delivered: r.delivered || null });
 }
 export const config: Config = { path: "/api/elg/:action", method: ["GET", "POST", "OPTIONS"] };
