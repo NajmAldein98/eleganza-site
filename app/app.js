@@ -42,7 +42,6 @@ const COLORS=[["#f8f7f3","أبيض","White"],["#efe6d2","عاجي","Ivory"],["#d
 /* نفس مواصفات الثوب في صفحة الفريق (الاسم بالعربي يروح للمحل كما هو) */
 const GROUPS=[
  {k:"jz",t:["الجيزور","Front closure"],o:[["زرار ظاهر","Visible buttons"],["زرار مخفي","Hidden buttons"],["سحاب ظاهر","Visible zipper"],["سحاب مخفي","Hidden zipper"]]},
- {k:"btn",t:["الأزرار","Buttons"],o:[["ظاهر","Visible"],["مخفي","Hidden"],["مخفي بون","Hidden (bone)"],["مخفي زرزور","Hidden (placket)"]]},
  {k:"col",t:["الياقة","Collar"],o:[["س 2.5","2.5 cm"],["س 3","3 cm"],["س 3.5","3.5 cm"],["س 4","4 cm"],["س 4.5","4.5 cm"],["قلاب","Turn-down"],["صيني","Mandarin"],["صيني مدور","Rounded mandarin"]]},
  {k:"slv",t:["الكم","Sleeve"],o:[["سادة","Plain"],["كبك مربع","Square cuff"],["كبك مشطوف","Cut-corner cuff"],["كبك مدور","Rounded cuff"],["كبك فرنسي","French cuff"],["كبك فرنسي حشوة","Padded French cuff"]]},
  {k:"zar",t:["الزرزور","Placket shape"],o:[["مثلث","Triangle"],["مربع","Square"],["دائري","Round"]]},
@@ -50,8 +49,10 @@ const GROUPS=[
  {k:"chest",t:["جيب الصدر","Chest pocket"],o:[["ظاهر","Visible"],["مخفي","Hidden"]]},
  {k:"pen",t:["جيب القلم","Pen pocket"],o:[["قطعة","Piece"],["كامل","Full"],["بدون","None"]]},
  {k:"emb",t:["التطريز","Embroidery"],o:[["تطريز","Embroidered"],["بدون","None"]]},
- {k:"sew",t:["الخياطة","Stitching"],o:[["مخفي","Hidden"],["رسمي","Formal"],["مبروم","Twisted"],["دبل","Double"]]}];
-const SDEF={color:"#f8f7f3",jz:"زرار ظاهر",btn:"",col:"",slv:"سادة",zar:"",side:"ظاهر",chest:"ظاهر",pen:"",emb:"بدون",sew:""};
+ {k:"sew",t:["الخياطة","Stitching"],o:[["مخفي","Hidden"],["رسمي","Formal"],["مبروم","Twisted"],["دبل","Double"]]},
+ {k:"pad",t:["الحشوة","Interlining"],o:[["خفيف","Light"],["وسط","Medium"],["عادي","Regular"],["دبل","Double"]]},
+ {k:"sty",t:["نوع الخياطة","Tailoring style"],o:[["سعودي","Saudi"],["قطري","Qatari"],["مبروم","Mabroom"],["سوداني","Sudanese"],["كويتي","Kuwaiti"],["بحريني","Bahraini"],["عماني","Omani"],["إماراتي","Emirati"]]}];
+const SDEF={color:"#f8f7f3",jz:"زرار ظاهر",col:"",slv:"سادة",zar:"",side:"ظاهر",chest:"ظاهر",pen:"",emb:"بدون",sew:"",pad:"",sty:"سعودي"};
 /* الرسمة تترجم الاختيارات الجديدة لشكل الثوب */
 function vis(D){const z=D.jz||"";return{color:D.color,closure:z.includes("سحاب")?"zipper":"buttons",placket:z.includes("مخفي")?"hidden":"shown",
   collar:/صيني/.test(D.col||"")?"stand":D.col==="قلاب"?"medium":/2\.5|3$/.test(D.col||"")?"light":"medium",sleeve:/كبك/.test(D.slv||"")?"cuff":"plain",
