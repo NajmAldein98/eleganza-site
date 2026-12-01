@@ -113,11 +113,12 @@ const pinHash = (pin: string, salt: string) => scryptSync(pin, salt, 32).toStrin
 async function ensureFile(phone: string, name: string): Promise<string> {
   const s = db(); const ik = "filephone/" + hkey(phone);
   const have = await s.get(ik); if (have) return have as string;
-  let n = 10001 + (await s.list({ prefix: "file/" })).blobs.length;
+  const last = Number(await s.get("config/file-last")) || 0;
+  let n = Math.max(10001 + (await s.list({ prefix: "file/" })).blobs.length, last + 1);
   for (let i = 0; i < 30; i++, n++) {
     const rec: CFile = { file: String(n), name, phone, created: Date.now() };
     if ((await s.setJSON("file/" + n, rec, { onlyIfNew: true })).modified) {
-      if ((await s.set(ik, String(n), { onlyIfNew: true })).modified) return String(n);
+      if ((await s.set(ik, String(n), { onlyIfNew: true })).modified) { await s.set("config/file-last", String(Math.max(n, last))); return String(n); }
       await s.delete("file/" + n); return (await s.get(ik)) as string;
     }
   }
@@ -580,8 +581,8 @@ export default async (req: Request, context: Context) => {
     const rec = { id: b.id, month: m, amount, accKey, t: Date.now() }; await s.setJSON(pk, rec);
     return json(req, { paid: rec });
   }
-  /* ===== مسح بيانات التجربة: رمز المالك + كلمة التأكيد ===== */
-  if (action === "wipe") {
+  /* ===== حذف ملف عميل (للتجارب): رمز المالك، وما ينحذف لو له طلبات ===== */
+  if (action === "file-delete") {
     const want = Netlify.env.get("OWNER_CODE") as string;
     const lock: any = (await s.get("owner-lock", { type: "json" })) || { fails: 0, until: 0 };
     if (lock.until > Date.now()) return err(req, "محاولات كثيرة، جرّب بعد ربع ساعة", 429);
@@ -591,16 +592,12 @@ export default async (req: Request, context: Context) => {
       await s.setJSON("owner-lock", lock); return err(req, "رمز المالك غير صحيح", 401);
     }
     await s.setJSON("owner-lock", { fails: 0, until: 0 });
-    if (String(body.confirm || "").trim() !== "امسح") return err(req, "اكتب كلمة «امسح» للتأكيد");
-    const groups: Record<string, string[]> = {
-      shop: ["order/", "cert/", "file/", "filephone/", "acc/", "inv/", "invlog/", "emp/", "empx/", "close/", "req/", "billpaid/"],
-      site: ["pref/", "gift/", "booking/", "bookphone/", "slot/"] };
-    const pick = Array.isArray(body.groups) ? body.groups : ["shop"];
-    let n = 0;
-    const wipeStore = async (st: any, prefixes: string[]) => { for (const p of prefixes) { const { blobs } = await st.list({ prefix: p }); for (const b of blobs) { await st.delete(b.key); n++; } } };
-    for (const g of ["shop", "site"]) if (pick.includes(g)) await wipeStore(s, groups[g]);
-    if (pick.includes("loyalty")) await wipeStore(loyaltyStore(), ["card/", "phone/", "anon/"]);
-    return json(req, { ok: true, deleted: n });
+    const fn = str(body.file, 8);
+    const f = (await s.get("file/" + fn, { type: "json" })) as CFile | null; if (!f) return err(req, "الملف غير موجود", 404);
+    const n = (await listJSON<Order>("order/")).filter((o) => o.file === fn).length;
+    if (n) return err(req, "للملف " + n + " طلب. احذف طلباته أول، بعدها احذف الملف");
+    await s.delete("file/" + fn); if ((await s.get("filephone/" + hkey(f.phone))) === fn) await s.delete("filephone/" + hkey(f.phone));
+    return json(req, { ok: true });
   }
   if (action === "settings-get") return json(req, { settings: await settings() });
   if (action === "settings-set") {
@@ -710,11 +707,12 @@ export default async (req: Request, context: Context) => {
       if (r.stage === STAGES - 1) await notify(r, "ready");
       return json(req, { order: r });
     }
-    let n = 1741 + (await s.list({ prefix: "order/" })).blobs.length;
+    const oLast = Number(await s.get("config/order-last")) || 0;
+      let n = Math.max(1741 + (await s.list({ prefix: "order/" })).blobs.length, oLast + 1);
     let order: Order | null = null;
     for (let i = 0; i < 20 && !order; i++, n++) {
       const cand: Order = { id: String(n), cert: rid(10), file, ...fields, ...bill, pays: [], stage, created: Date.now(), updated: Date.now(), history: [{ t: Date.now(), stage }], ...(stage === STAGES - 1 ? { done: Date.now() } : {}) };
-      if ((await s.setJSON("order/" + cand.id, cand, { onlyIfNew: true })).modified) order = cand;
+      if ((await s.setJSON("order/" + cand.id, cand, { onlyIfNew: true })).modified) { order = cand; await s.set("config/order-last", String(Math.max(n, oLast))); }
     }
     if (!order) return err(req, "حاول مرة ثانية");
     await s.set("cert/" + order.cert, order.id);

@@ -19,10 +19,10 @@ C.add(
 ['[data-xd]',"حذف هذي الحركة؟\nلو لها قيد في الحسابات ينحذف معها.",D],
 ['[data-rq="rejected"]',"رفض طلب التطبيق هذا؟",D],
 ['#o_items [data-irm]',b=>"حذف «ثوب "+(Number(b.dataset.irm)+1)+"» من الطلب؟",D],
-['#wp_go',()=>{const L={shop:"• الطلبات وملفات العملاء والمقاسات والحسابات والمخزون والموظفين",loyalty:"• بطاقات الولاء وأختامها",site:"• بيانات زوار الموقع"},g=[...document.querySelectorAll('.wg:checked')].map(x=>L[x.value]);if(!g.length||!val('wp_code')||val('wp_word')!=='امسح')return null;return "⚠️ متأكد؟ بينمسح نهائياً:\n"+g.join("\n")+"\n\nينزل لك ملف نسخة احتياطية قبل المسح."},D],
 ['#cItems [data-cdel]',b=>"حذف تكلفة «"+(b.closest('.cr').querySelector('.cn').value||'بدون اسم')+"»؟\nتنحذف نهائياً لما تضغط «حفظ التكاليف».",D],
 ['[data-cmdel]',b=>"حذف «"+b.dataset.cn+"» من ملف "+b.dataset.cmdel+"؟\nتنحذف مقاساته، وطلباته السابقة تبقى.",D],
-['#cs_r .csx form',f=>"إضافة «"+f.n.value.trim()+"» لملف العميل؟",S],
+['#cs_r .csx form:has([name=n])',f=>"إضافة «"+f.n.value.trim()+"» لملف العميل؟",S],
+['#cs_r .csx form:has([name=code])',f=>"⚠️ حذف ملف العميل نهائياً؟\nتنحذف مقاساته وأفراده، وما تقدر ترجعه.",{on:"submit",danger:true}],
 ['#campR',"تصفير علامات «أُرسل ✓» في حملة الموسم؟",D],
 ['[data-a="undlv"]',"التراجع عن تسليم الطلب؟"],
 /* ===== التغيير ===== */
