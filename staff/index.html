@@ -89,6 +89,7 @@ body.pdoc{background:#fff!important}body.pdoc>*:not(#prt){display:none!important
 .sub{border:1px solid var(--line);border-radius:14px;padding:12px;margin-top:12px;background:#141311}.sub summary{cursor:pointer;font-weight:700;min-height:32px}.sub h3{margin:0 0 8px;font-size:16px}
 .billsum{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.billsum span{background:#211f1b;border-radius:99px;padding:4px 12px}.billsum b{font-variant-numeric:tabular-nums}
 .chk{display:flex!important;align-items:center;gap:8px;flex-direction:row!important}.chk input{width:auto;min-height:auto}
+.csr{border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-top:10px;background:#191815}.csp{padding:6px 0;border-bottom:1px dashed var(--line);gap:6px}
 .itm{border:1px solid var(--line);border-radius:16px;padding:12px;background:#191815}.itm .ih{display:flex;align-items:center;gap:8px;margin-bottom:8px}.itm .ih b{flex:1}
 .itm .ig{margin-top:8px}.itm .ig small{display:block;color:var(--mut);margin-bottom:4px}.itm .chs{display:flex;flex-wrap:wrap;gap:6px}
 .itm .ch{border:1px solid #3a362f;background:none;color:var(--iv);border-radius:99px;min-height:36px;padding:0 12px;font:500 14px "IBM Plex Sans Arabic"}.itm .ch.on{background:var(--g);border-color:var(--g);color:#111}
@@ -133,6 +134,7 @@ body.pdoc{background:#fff!important}body.pdoc>*:not(#prt){display:none!important
 </div>
 <main>
   <section id="orders">
+    <div class="card" id="csC" style="margin-bottom:12px"><input id="cs_q" type="search" placeholder="🔍 ابحث عن عميل: الاسم أو الجوال أو رقم الملف" autocomplete="off" style="width:100%;font-size:17px"><div id="cs_r"></div></div>
     <div id="appReq" style="margin-bottom:12px"></div>
     <form class="card" id="of">
       <h2 id="ofT">طلب جديد</h2>
@@ -329,7 +331,29 @@ function fillForm(o){$("o_id").value=o?o.id:"";["name","phone","item","fabric","
   ITEMS=o?(o.items&&o.items.length?JSON.parse(JSON.stringify(o.items)):[{fabric:o.fabric||"",color:"",qty:o.qty||1,price:o.unit||"",meters:o.invM||"",opts:{}}]):[newItem()];$("o_pnote").value=o&&o.pnote||"";
   $("o_invM").value=o&&o.invM||"";setDW(o&&o.discWhy);$("o_ship").value=o&&o.ship||"";$("o_dlv").checked=!!(o&&o.ship);$("o_ref").value=o&&o.ref||"";$("o_src").value=o&&o.src||"";stockHint();$("o_qty").value=o&&o.qty||1;$("o_unit").value=o&&o.unit||"";$("o_disc").value=o&&o.disc||"";$("o_pay").value="";$("o_toacc").checked=true;$("o_after").innerHTML="";
   setMeas({});$("o_mhint").textContent="";$("o_mbox").open=false;EDIT=o||null;drawItems();
-  if(o&&o.file)api("meas-get",{file:o.file}).then(r=>{if(EDIT===o){setMeas(r.meas||{});$("o_mhint").textContent=r.measAt?"· محفوظة":"· ما فيه مقاسات"}}).catch(()=>{})}
+  CUR=o&&o.file?{file:o.file,member:o.member||""}:null;MDIRTY=false;
+  if(o&&o.file)api("meas-get",{file:o.file,member:o.member||""}).then(r=>{if(EDIT===o){setMeas(r.meas||{});MDIRTY=false;$("o_mhint").textContent=r.measAt?"· المسجّلة (اضغط للتعديل)":"· ما فيه مقاسات"}}).catch(()=>{})}
+let CUR=null,MDIRTY=false,CS=[];
+$("o_meas").addEventListener("input",()=>{MDIRTY=true});$("o_meas").addEventListener("click",e=>{if(e.target.closest("button"))MDIRTY=true});
+/* ===== البحث عن عميل ===== */
+let csT=0;$("cs_q").addEventListener("input",()=>{clearTimeout(csT);const q=$("cs_q").value.trim();if(!q){$("cs_r").innerHTML="";return}csT=setTimeout(()=>csSearch(q),300)});
+async function csSearch(q){try{const r=await api("clients-search",{q});if($("cs_q").value.trim()!==q)return;CS=r.clients;csDraw()}catch(e){$("cs_r").innerHTML='<p class="msg bad">'+esc(e.message)+'</p>'}}
+function csDraw(open){$("cs_r").innerHTML=CS.length?CS.map(c=>{const ppl=[{id:"",name:c.name,hasMeas:c.hasMeas,main:1}].concat(c.members);
+  return '<div class="csr" data-f="'+esc(c.file)+'"><div class="row" style="flex-wrap:wrap;gap:6px"><b style="font-size:17px">'+esc(c.name)+'</b><span class="pill">ملف '+esc(c.file)+'</span><span class="mut" dir="ltr">'+esc(c.phone)+'</span><span class="mut" style="font-size:13px">'+(c.orders?num(c.orders)+" طلب · آخر طلب "+fmt(c.last):"ما له طلبات")+'</span></div>'+
+  ppl.map(p=>'<div class="row csp"><span style="flex:1">'+(p.main?"👤 ":"👶 ")+esc(p.name)+(p.main?' <span class="mut" style="font-size:12px">(صاحب الملف)</span>':'')+(p.hasMeas?' <span class="pill ok" style="font-size:12px">مقاسات ✓</span>':'')+'</span><button class="sm g" type="button" data-cnew="'+esc(c.file)+'" data-cm="'+esc(p.id)+'">＋ طلب جديد</button>'+(p.main?'':'<button class="sm r" type="button" data-cmdel="'+esc(c.file)+'" data-cm="'+esc(p.id)+'" data-cn="'+esc(p.name)+'" style="min-height:34px">×</button>')+'</div>').join("")+
+  '<div class="row" style="margin-top:8px;gap:6px;flex-wrap:wrap"><button class="sm" type="button" data-chist="'+esc(c.file)+'">📜 السجل السابق</button><button class="sm" type="button" data-cadd="'+esc(c.file)+'">👤＋ إضافة شخص للملف</button></div><div class="csx"></div></div>'}).join(""):'<p class="mut" style="margin:8px 0 0">ما فيه عميل بهالبحث. لو جديد، عبّي نموذج «طلب جديد» تحت.</p>'}
+$("cs_r").onclick=async e=>{const b=e.target.closest("button");if(!b)return;const box=b.closest(".csr"),c=CS.find(x=>x.file===box.dataset.f),x=box.querySelector(".csx");
+  if(b.dataset.cnew!=null){const mem=b.dataset.cm,p=mem?c.members.find(m=>m.id===mem):{name:c.name};fillForm(null);CUR={file:c.file,member:mem};
+    $("o_name").value=p.name;$("o_phone").value=c.phone;$("ofT").textContent="طلب جديد · "+p.name+" · ملف "+c.file;$("o_mbox").open=false;$("o_mhint").textContent="· لحظة…";
+    try{const r=await api("meas-get",{file:c.file,member:mem});setMeas(r.meas||{});MDIRTY=false;const has=Object.keys(r.meas||{}).length;$("o_mhint").textContent=has?"· نفس المقاسات المسجّلة (اضغط لو تبي تعدّل)":"· ما فيه مقاسات، اضغط وسجّلها";if(!has)$("o_mbox").open=true}catch(er){$("o_mhint").textContent=""}
+    $("of").scrollIntoView({behavior:"smooth"});return}
+  if(b.dataset.chist!=null){const L=O.filter(o=>o.file===c.file).sort((a,b)=>b.created-a.created);
+    x.innerHTML='<div style="margin-top:8px;border-top:1px solid var(--line);padding-top:8px">'+(L.length?L.map(o=>{const bl=billOf(o);return '<div class="row" style="flex-wrap:wrap;gap:6px;padding:6px 0;border-bottom:1px solid var(--line)"><b>#'+esc(o.id)+'</b><span>'+esc(o.name)+'</span><span class="mut" style="font-size:13px">'+fmt(o.created)+' · '+esc(STAGES[o.stage]||"")+(o.delivered?" · مستلم":"")+'</span><span class="mut" style="font-size:13px;flex-basis:100%">'+(o.items&&o.items.length?o.items.map(itemText).map(esc).join(" | "):esc(o.item))+' · '+sar(bl.total)+(bl.left>0?' · باقي '+sar(bl.left):'')+'</span><button class="sm" type="button" data-hopen="'+o.id+'">فتح</button><button class="sm" type="button" data-hpdf="'+o.id+'">📄 PDF</button></div>'}).join(""):'<p class="mut">ما له طلبات مسجّلة.</p>')+'</div>';return}
+  if(b.dataset.hopen){const o=O.find(z=>z.id===b.dataset.hopen);if(o){fillForm(o);$("of").scrollIntoView({behavior:"smooth"})}return}
+  if(b.dataset.hpdf){const o=O.find(z=>z.id===b.dataset.hpdf);if(o)printOrder(o,"inv");return}
+  if(b.dataset.cadd!=null){x.innerHTML='<form class="row" style="margin-top:8px;gap:6px"><input name="n" placeholder="اسم الشخص (مثال: سعود ولده)" style="flex:1" required><button class="sm g">إضافة</button></form>';x.querySelector("input").focus();
+    x.querySelector("form").onsubmit=async ev=>{ev.preventDefault();try{const r=await api("member-add",{file:c.file,name:ev.target.n.value});c.members.push({id:r.member.id,name:r.member.name,hasMeas:false});csDraw()}catch(er){alert(er.message)}};return}
+  if(b.dataset.cmdel!=null){try{await api("member-del",{file:c.file,member:b.dataset.cm});c.members=c.members.filter(m=>m.id!==b.dataset.cm);csDraw()}catch(er){alert(er.message)}return}};
 let EDIT=null;
 const sar=n=>(Math.round(n*100)/100).toLocaleString("en-US",{maximumFractionDigits:2})+" ر.س";
 const DW={loyal6:"خصم الثوب السادس (بطاقة الولاء)",free11:"الثوب ١١ مجاني (بطاقة الولاء)",ref:"خصم صديق مدعو",offer:"عرض",other:"خصم خاص"};let DWHY="";
@@ -380,20 +404,21 @@ $("o_pays").onclick=async e=>{const b=e.target.closest("[data-pt]");if(!b||!EDIT
   try{const r=await api("pay-del",{id:EDIT.id,t:Number(b.dataset.pt)});const i=O.findIndex(x=>x.id===r.order.id);if(i>=0)O[i]=r.order;EDIT=r.order;drawBill();drawOrders()}catch(er){alert(er.message)}};
 function getMeas(){return readMeas($("o_meas"))}function _oldGetMeas(){const m={};return m}
 function setMeas(m){$("o_meas").innerHTML=measHtml(m||{},false)}
-$("o_phone").addEventListener("change",async()=>{if(EDIT||ROLE==="staff")return;try{const r=await api("client-find",{phone:$("o_phone").value});if(!r.found){$("o_mhint").textContent="· عميل جديد";return}
+$("o_phone").addEventListener("change",async()=>{if(EDIT||CUR||ROLE==="staff")return;try{const r=await api("client-find",{phone:$("o_phone").value});if(!r.found){$("o_mhint").textContent="· عميل جديد";return}
   if(!$("o_name").value)$("o_name").value=r.name;const has=Object.keys(r.meas).length;if(has&&!Object.keys(getMeas()).length){setMeas(r.meas);$("o_mbox").open=true}
   $("o_mhint").textContent="· عميل قديم، ملف "+r.file+(has?" — عبّينا مقاساته المحفوظة":"")}catch(e){}});
 $("ofX").onclick=()=>{CONV=null;fillForm(null)};
 $("of").onsubmit=async e=>{e.preventDefault();if(!$("o_id").value&&!$("o_src").value){say("om","اختر «من أين عرفنا؟»",true);$("o_src").focus();return}say("om","لحظة…");const order={id:$("o_id").value||undefined,stage:$("o_stage").value,items:ITEMS.map(x=>({...x,qty:x.qty||1,price:Number(x.price)||0,meters:Number(x.meters)||0})),pnote:$("o_pnote").value,discWhy:DWHY,ship:nv("o_ship"),ref:$("o_ref").value.replace(/\D/g,""),src:$("o_src").value,qty:$("o_qty").value,unit:nv("o_unit"),disc:nv("o_disc")};["name","phone","item","fabric","tailor","due","note"].forEach(k=>order[k]=$("o_"+k).value);
   const pay={amount:nv("o_pay"),method:$("o_paym").value,toAcc:$("o_toacc").checked};
-  try{const r=await api("order-save",{order,meas:getMeas(),pay});const i=O.findIndex(x=>x.id===r.order.id);if(i>=0)O[i]=r.order;else O.unshift(r.order);fillForm(null);drawOrders();
+  order.member=CUR&&CUR.member||"";const sendMeas=(!CUR||MDIRTY)?getMeas():{};
+  try{const r=await api("order-save",{order,meas:sendMeas,pay});const i=O.findIndex(x=>x.id===r.order.id);if(i>=0)O[i]=r.order;else O.unshift(r.order);fillForm(null);drawOrders();
     say("om","تم حفظ الطلب #"+r.order.id+(pay.amount&&pay.toAcc?" وانقيدت الدفعة في الحسابات":"")+". أرسل للعميل رقم طلبه من زر «واتساب العميل».");
     $("o_after").innerHTML='<button class="sm g" type="button" id="pa1">📄 الفاتورة PDF</button><button class="sm" type="button" id="pa2">📄 كرت الخيّاط PDF</button><button class="sm" type="button" id="pa3">📄 الاثنين PDF</button>';
     if(CONV&&!order.id){api("req-status",{key:CONV.key,status:"done",order:r.order.id}).then(()=>{CONV.status="done";drawReqs()}).catch(()=>{})}CONV=null;
     const o=r.order;$("pa1").onclick=()=>printOrder(o,"inv");$("pa2").onclick=()=>printOrder(o,"meas");$("pa3").onclick=()=>printOrder(o,"both")}catch(er){say("om",er.message,true)}};
 $("oq").oninput=drawOrders;$("oDone").onchange=drawOrders;
 $("ol").onclick=async e=>{const b=e.target.closest("[data-a]");if(!b)return;const o=O.find(x=>x.id===b.dataset.id);if(!o)return;
-  if(b.dataset.a==="meas"){openMeas(o.file);return}
+  if(b.dataset.a==="meas"){openMeas(o.file,o.member);return}
   if(b.dataset.a==="inv"){printOrder(o,"inv");return}
   if(b.dataset.a==="dlv"||b.dataset.a==="undlv"){const undo=b.dataset.a==="undlv";if(!undo&&ROLE!=="staff"&&billOf(o).left>0&&!confirm("باقي على العميل "+sar(billOf(o).left)+". تأكيد التسليم؟"))return;
     try{const r=await api("order-deliver",{id:o.id,undo});o.delivered=r.delivered;drawOrders();
@@ -462,7 +487,7 @@ $("wp_go").onclick=async()=>{const groups=[...document.querySelectorAll(".wg:che
     say("wp_msg","انمسح ✓ ("+r.deleted+" سجل). الأرقام بتبدأ من جديد.");setTimeout(()=>location.reload(),2500)}
   catch(e){say("wp_msg",e.message,true)}};
 function applyRole(){const st=ROLE==="staff";document.querySelectorAll(".owner-link").forEach(a=>a.classList.toggle("hide",st));document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("hide",st&&b.dataset.v!=="orders"));
-  $("of").classList.toggle("hide",st);$("scf").classList.toggle("hide",st);$("setC").classList.toggle("hide",st);document.querySelector(".top h1").textContent=st?"صفحة الفريق · موظف":"صفحة الفريق · المدير";
+  $("of").classList.toggle("hide",st);$("scf").classList.toggle("hide",st);$("setC").classList.toggle("hide",st);$("csC").classList.toggle("hide",st);document.querySelector(".top h1").textContent=st?"صفحة الفريق · موظف":"صفحة الفريق · المدير";
   if(st){document.querySelectorAll(".tab").forEach(x=>x.setAttribute("aria-pressed",String(x.dataset.v==="orders")));["prefs","seats","gifts","acc","inv","emp"].forEach(v=>$(v).classList.add("hide"));$("orders").classList.remove("hide")}}
 /* المقاسات: المدير يضيف ويعدّل، والموظف يشوف بس */
 /* ===== المقاسات: كل مقاس له خانة أو أكثر ===== */
@@ -486,8 +511,8 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-mv],[data-
   if(b.dataset.sadd!=null){b.parentNode.querySelector(".stys").insertAdjacentHTML("beforeend",styRow({s:"سعودي",n:""}));return}
   if(b.dataset.sdel!=null){const L=b.closest(".stys");if(L.children.length>1)b.closest(".sty").remove();else{b.closest(".sty").querySelector(".stn").value="";b.closest(".sty").querySelector("select").value="سعودي"}}});
 let MFILE=null;
-async function openMeas(file){$("mform").innerHTML='<p class="mut">لحظة…</p>';$("msheet").classList.add("on");
-  try{const r=await api("meas-get",{file});MFILE=r.file;const ro=!r.canEdit,m=r.meas||{};
+let MMEM="";async function openMeas(file,member){MMEM=member||"";$("mform").innerHTML='<p class="mut">لحظة…</p>';$("msheet").classList.add("on");
+  try{const r=await api("meas-get",{file,member:MMEM});MFILE=r.file;const ro=!r.canEdit,m=r.meas||{};
     $("mform").innerHTML='<div class="row"><h2 style="flex:1;margin:0">مقاسات ملف '+esc(r.file)+'</h2><button class="sm" type="button" id="mclose">إغلاق</button></div><div class="mut">'+esc(r.name)+(r.measAt?' · آخر تعديل '+fmt(r.measAt):' · ما فيه مقاسات للحين')+(ro?' · للعرض فقط':'')+'</div>'+
     '<div class="mbox" id="mBox">'+measHtml(m,ro)+'</div>'+
     '<div class="row">'+(ro?'':'<button class="btn" type="submit" style="flex:1">حفظ المقاسات</button>')+'<button class="sm" type="button" id="mprint">📄 PDF</button></div><div class="msg" id="mmsg" role="status"></div>';
@@ -495,7 +520,7 @@ async function openMeas(file){$("mform").innerHTML='<p class="mut">لحظة…</
     $("mclose").onclick=()=>$("msheet").classList.remove("on")}
   catch(er){$("mform").innerHTML='<div class="row"><p class="msg bad" style="flex:1">'+esc(er.message)+'</p><button class="sm" type="button" onclick="this.closest(\'.msheet\').classList.remove(\'on\')">إغلاق</button></div>'}}
 $("mform").onsubmit=async e=>{e.preventDefault();if(ROLE==="staff"||!MFILE)return;const meas=readMeas($("mBox"));
-  say("mmsg","لحظة…");try{await api("meas-set",{file:MFILE,meas});say("mmsg","انحفظت المقاسات ✓")}catch(er){say("mmsg",er.message,true)}};
+  say("mmsg","لحظة…");try{await api("meas-set",{file:MFILE,member:MMEM,meas});say("mmsg","انحفظت المقاسات ✓")}catch(er){say("mmsg",er.message,true)}};
 $("msheet").onclick=e=>{if(e.target.id==="msheet")$("msheet").classList.remove("on")};
 $("mlf").onsubmit=e=>{e.preventDefault();const f=$("mlfn").value.replace(/\D/g,"");if(f)openMeas(f)};
 $("o_meas").innerHTML=measHtml({},false);
@@ -551,7 +576,7 @@ async function makePdf(html,name){pdfSheet('<div style="font-size:40px">📄</di
   catch(e){pdfSheet('<p>ما قدرت أجهّز الملف: '+esc(e.message)+'</p><button class="btn" onclick="this.closest(\'#pdfW\').remove()">إغلاق</button>')}
   finally{P.setAttribute("style",keep);P.innerHTML=""}}
 function printDoc(html,name){return makePdf(html,name||"إليغانزا")}
-async function printOrder(o,kind){let m={};if(o.file){try{m=(await api("meas-get",{file:o.file})).meas||{}}catch(e){}}
+async function printOrder(o,kind){let m={};if(o.file&&kind!=="inv"){try{m=(await api("meas-get",{file:o.file,member:o.member||""})).meas||{}}catch(e){}}
   const nm=(kind==="meas"?"كرت-الخياط-":kind==="both"?"فاتورة-وكرت-":"فاتورة-")+o.id+"-"+String(o.name||"").trim().split(/\s+/)[0];
   printDoc((kind!=="meas"?invDoc(o,m):"")+(kind!=="inv"?measDoc({file:o.file,name:o.name},m,o):""),nm)}
 const LOAD={orders:loadOrders,prefs:loadPrefs,seats:loadSeats,gifts:loadGifts,acc:()=>window.ACC&&ACC.load(),inv:()=>window.ADM&&ADM.loadInv(),emp:()=>window.ADM&&ADM.loadEmp()};
@@ -563,6 +588,6 @@ if(tok)start();else show(false);
 }
 </script>
 <script src="xlsx.min.js" defer></script>
-<script src="../confirm.js?v=1"></script><script src="rules.js?v=5" defer></script><script src="acc.js?v=112" defer></script><script src="admin.js?v=1" defer></script>
+<script src="../confirm.js?v=1"></script><script src="rules.js?v=6" defer></script><script src="acc.js?v=112" defer></script><script src="admin.js?v=1" defer></script>
 </body>
 </html>

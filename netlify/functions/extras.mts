@@ -63,7 +63,7 @@ const rid = (n: number) => { const A = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; const
 type Order = { id: string; cert: string; file?: string; name: string; phone: string; item: string; fabric: string; tailor: string; stage: number;
   due: string; note: string; created: number; updated: number; done?: number; history: { t: number; stage: number }[]; fails?: number; lockUntil?: number;
   qty?: number; unit?: number; disc?: number; pays?: { t: number; amount: number; method: string; key: string }[];
-  delivered?: number; invName?: string; invM?: number; ref?: string; discWhy?: string; ship?: number; pnote?: string;
+  delivered?: number; invName?: string; invM?: number; ref?: string; discWhy?: string; ship?: number; pnote?: string; member?: string;
   items?: { fabric: string; color: string; qty: number; price: number; meters: number; opts: Record<string, string> }[]; sub?: number;
   invLines?: { name: string; m: number }[]; cost?: { fab: number; lab: number; ext: number } };
 // تكلفة الطلب: القماش (الأمتار × تكلفة المتر من المخزون) + أجرة الخياطة والإكسسوارات لكل ثوب
@@ -91,7 +91,8 @@ function cleanItems(v: unknown) {
 const money2 = (v: unknown) => { const n = Math.round(Number(v) * 100) / 100; return n > 0 && n < 10000000 ? n : 0; };
 const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Riyadh" });
 
-type CFile = { file: string; name: string; phone: string; meas?: Record<string, string>; measAt?: number; salt?: string; pin?: string; fails?: number; lockUntil?: number; created: number };
+type Member = { id: string; name: string; meas?: Record<string, string>; measAt?: number; created: number };
+type CFile = { file: string; name: string; phone: string; meas?: Record<string, string>; measAt?: number; members?: Member[]; salt?: string; pin?: string; fails?: number; lockUntil?: number; created: number };
 // المقاسات: يضيفها ويعدّلها المدير، ويشوفها الموظفون، وما توصل للعميل أبداً
 const MEAS_KEYS = ["length", "shoulder", "chest", "waist", "hip", "sleeve", "arm", "neck", "cuff", "hem", "notes"];
 // المقاسات: خانات مرقّمة (مثل len1، len2) + نوع الأزرار والحشوة + أنواع الخياطة + ملاحظات
@@ -103,6 +104,9 @@ const cleanMeas = (m: any) => {
   }
   return o;
 };
+// صاحب الملف أو أحد أفراده (مثل ابنه): نفس رقم الملف والجوال، ولكل واحد اسمه ومقاساته
+const person = (f: CFile, member?: string) => { const m = member ? (f.members || []).find((x) => x.id === member) : null;
+  return m ? { member: m.id, name: m.name, meas: m.meas || {}, measAt: m.measAt || null } : { member: "", name: f.name, meas: f.meas || {}, measAt: f.measAt || null }; };
 const pinHash = (pin: string, salt: string) => scryptSync(pin, salt, 32).toString("hex");
 // ملف العميل: رقم ثابت لكل جوال، يتولّد أول مرة يتسجّل له طلب
 async function ensureFile(phone: string, name: string): Promise<string> {
@@ -322,12 +326,12 @@ export default async (req: Request, context: Context) => {
     if (action === "orders") {
       const list = await listJSON<Order>("order/");
       return json(req, { role: "staff", orders: list.sort((a, b) => b.created - a.created).map((o) => ({
-        id: o.id, file: o.file, name: o.name, item: o.item, fabric: o.fabric, tailor: o.tailor, stage: o.stage, due: o.due, note: o.note, created: o.created, done: o.done, delivered: o.delivered, qty: o.qty, items: (o.items || []).map(({ price, ...x }) => x) })) });
+        id: o.id, file: o.file, name: o.name, item: o.item, fabric: o.fabric, tailor: o.tailor, stage: o.stage, due: o.due, note: o.note, created: o.created, done: o.done, delivered: o.delivered, member: o.member, qty: o.qty, items: (o.items || []).map(({ price, ...x }) => x) })) });
     }
     if (action === "meas-get") {
       const f = (await s.get("file/" + str(body.file, 8), { type: "json" })) as CFile | null;
       if (!f) return err(req, "الملف غير موجود", 404);
-      return json(req, { file: f.file, name: f.name, meas: f.meas || {}, measAt: f.measAt || null, canEdit: false });
+      return json(req, { file: f.file, ...person(f, str(body.member, 8)), canEdit: false });
     }
     if (action === "order-stage") {
       const stage = Math.max(0, Math.min(STAGES - 1, parseInt(body.stage)));
@@ -348,11 +352,36 @@ export default async (req: Request, context: Context) => {
   if (action === "meas-get") {
     const f = (await s.get("file/" + str(body.file, 8), { type: "json" })) as CFile | null;
     if (!f) return err(req, "الملف غير موجود", 404);
-    return json(req, { file: f.file, name: f.name, meas: f.meas || {}, measAt: f.measAt || null, canEdit: true });
+    return json(req, { file: f.file, ...person(f, str(body.member, 8)), canEdit: true });
   }
   if (action === "meas-set") {
-    const r = await update<CFile>("file/" + str(body.file, 8), (x) => { x.meas = cleanMeas(body.meas); x.measAt = Date.now(); });
-    return typeof r === "string" ? err(req, r) : json(req, { ok: true, meas: r.meas, measAt: r.measAt });
+    const mid = str(body.member, 8);
+    const r = await update<CFile>("file/" + str(body.file, 8), (x) => {
+      if (mid) { const m = (x.members || []).find((y) => y.id === mid); if (!m) return "الشخص غير موجود في الملف"; m.meas = cleanMeas(body.meas); m.measAt = Date.now(); }
+      else { x.meas = cleanMeas(body.meas); x.measAt = Date.now(); } });
+    return typeof r === "string" ? err(req, r) : json(req, { ok: true, ...person(r, mid) });
+  }
+  /* ===== البحث عن عميل: بالاسم أو الجوال أو رقم الملف (يشمل أفراد الملف) ===== */
+  if (action === "clients-search") {
+    const q = str(body.q, 40).trim(); if (!q) return json(req, { clients: [] });
+    const digits = q.replace(/\D/g, ""), ql = q.toLowerCase();
+    const files = await listJSON<CFile>("file/");
+    const orders = await listJSON<Order>("order/");
+    const hit = files.filter((f) => f.file === digits || (digits.length >= 3 && (f.file.includes(digits) || f.phone.replace(/\D/g, "").includes(digits))) ||
+      f.name.toLowerCase().includes(ql) || (f.members || []).some((m) => m.name.toLowerCase().includes(ql)));
+    return json(req, { clients: hit.slice(0, 20).map((f) => { const os = orders.filter((o) => o.file === f.file);
+      return { file: f.file, name: f.name, phone: f.phone, hasMeas: !!(f.meas && Object.keys(f.meas).length), members: (f.members || []).map((m) => ({ id: m.id, name: m.name, hasMeas: !!(m.meas && Object.keys(m.meas).length) })),
+        orders: os.length, last: os.reduce((a, o) => Math.max(a, o.created), 0) || null }; }) });
+  }
+  if (action === "member-add") {
+    const name = str(body.name, 40).trim(); if (name.length < 2) return err(req, "اكتب اسم الشخص");
+    const m: Member = { id: rid(5), name, meas: {}, created: Date.now() };
+    const r = await update<CFile>("file/" + str(body.file, 8), (x) => { if ((x.members || []).length >= 15) return "وصل الملف للحد الأعلى"; (x.members = x.members || []).push(m); });
+    return typeof r === "string" ? err(req, r) : json(req, { member: { id: m.id, name: m.name }, members: (r.members || []).map((y) => ({ id: y.id, name: y.name })) });
+  }
+  if (action === "member-del") {
+    const r = await update<CFile>("file/" + str(body.file, 8), (x) => { x.members = (x.members || []).filter((y) => y.id !== str(body.member, 8)); });
+    return typeof r === "string" ? err(req, r) : json(req, { ok: true });
   }
   /* ===== الحسابات اليومية (للمدير فقط) ===== */
   if (action === "acc-add" || action === "acc-update") {
@@ -632,7 +661,7 @@ export default async (req: Request, context: Context) => {
       fields.fabric = [...new Set(items.map((x) => x.fabric).filter(Boolean))].join("، ").slice(0, 120);
       if (!fields.item) fields.item = bill.qty + (bill.qty === 1 ? " ثوب" : bill.qty === 2 ? " ثوبين" : " ثياب");
     } else bill.sub = Math.round(bill.qty * bill.unit * 100) / 100;
-    bill.items = items; bill.pnote = str(o.pnote, 400);
+    bill.items = items; bill.pnote = str(o.pnote, 400); bill.member = str(o.member, 8);
     // الأمتار لكل قماش (مجموع البنود)
     const want: Record<string, number> = {};
     if (items.length) for (const x of items) { if (x.fabric && x.meters) want[x.fabric] = (want[x.fabric] || 0) + x.meters; }
@@ -650,7 +679,10 @@ export default async (req: Request, context: Context) => {
       return { invLines: kept, invName: "", invM: 0 };
     };
     const m = cleanMeas(body.meas || {});
-    if (Object.keys(m).length) await update<CFile>("file/" + file, (x) => { x.meas = m; x.measAt = Date.now(); });
+    const memberId = str(o.member, 8);
+    if (Object.keys(m).length) await update<CFile>("file/" + file, (x) => {
+      const mm = memberId ? (x.members || []).find((y) => y.id === memberId) : null;
+      if (mm) { mm.meas = m; mm.measAt = Date.now(); } else if (!memberId) { x.meas = m; x.measAt = Date.now(); } });
     // دفعة جديدة مع الطلب: تنحفظ في الطلب، وتنقيد دخل في الحسابات لو طلبت
     const payAmt = money2(body.pay?.amount), payMethod = str(body.pay?.method, 20) || "نقد";
     const addPay = async (id: string) => {
