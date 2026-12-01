@@ -39,24 +39,32 @@ const vid=(n,extra="")=>`<video src="../media/${n}.mp4" poster="../media/${n}.jp
 
 /* ===== خيارات التصميم (نفس الموقع) ===== */
 const COLORS=[["#f8f7f3","أبيض","White"],["#efe6d2","عاجي","Ivory"],["#d6c5a3","بيج","Beige"],["#c9cacb","رمادي فاتح","Light grey"],["#6c6d70","رمادي غامق","Dark grey"],["#27324a","كحلي","Navy"],["#5b4636","بني","Brown"],["#1e1e1e","أسود","Black"]];
+/* نفس مواصفات الثوب في صفحة الفريق (الاسم بالعربي يروح للمحل كما هو) */
 const GROUPS=[
- {k:"closure",t:["الصدر","Front"],o:[["buttons","أزرار","Buttons"],["zipper","سحاب","Zipper"]]},
- {k:"placket",t:[S=>S.closure==="zipper"?"إخفاء السحاب":"إخفاء الأزرار",S=>S.closure==="zipper"?"Hide the zipper":"Hide the buttons"],o:[["shown","ظاهر","Visible"],["hidden","مخفي بنفس القماش","Hidden under the fabric"]]},
- {k:"collar",t:["حشوة الرقبة","Collar interlining"],o:[["light","خفيفة","Light"],["medium","وسط","Medium"],["stand","واقفة","Standing"]]},
- {k:"sleeve",t:["الكم","Sleeve"],o:[["plain","سادة","Plain"],["cuff","كبك","Cufflinks"]]},
- {k:"chest",t:["جيب الصدر","Chest pocket"],o:[["yes","مع جيب","With pocket"],["no","بدون","None"]]},
- {k:"acc",t:["إكسسوارات الجيب","Pocket accessories"],o:[["yes","مع إكسسوارات","With accessories"],["no","بدون","None"]],show:S=>S.chest==="yes"},
- {k:"side",t:["جيب الثوب","Side pockets"],o:[["shown","ظاهر","Visible"],["hidden","مخفي","Hidden"]]},
- {k:"emb",t:["التطريز","Embroidery"],o:[["no","بدون","None"],["yes","تطريز خفيف","Light embroidery"]]}];
-const SDEF={color:"#f8f7f3",closure:"buttons",placket:"shown",collar:"medium",sleeve:"plain",chest:"yes",acc:"no",side:"shown",emb:"no"};
+ {k:"jz",t:["الجيزور","Front closure"],o:[["زرار ظاهر","Visible buttons"],["زرار مخفي","Hidden buttons"],["سحاب ظاهر","Visible zipper"],["سحاب مخفي","Hidden zipper"]]},
+ {k:"btn",t:["الأزرار","Buttons"],o:[["ظاهر","Visible"],["مخفي","Hidden"],["مخفي بون","Hidden (bone)"],["مخفي زرزور","Hidden (placket)"]]},
+ {k:"col",t:["الياقة","Collar"],o:[["س 2.5","2.5 cm"],["س 3","3 cm"],["س 3.5","3.5 cm"],["س 4","4 cm"],["س 4.5","4.5 cm"],["قلاب","Turn-down"],["صيني","Mandarin"],["صيني مدور","Rounded mandarin"]]},
+ {k:"slv",t:["الكم","Sleeve"],o:[["سادة","Plain"],["كبك مربع","Square cuff"],["كبك مشطوف","Cut-corner cuff"],["كبك مدور","Rounded cuff"],["كبك فرنسي","French cuff"],["كبك فرنسي حشوة","Padded French cuff"]]},
+ {k:"zar",t:["الزرزور","Placket shape"],o:[["مثلث","Triangle"],["مربع","Square"],["دائري","Round"]]},
+ {k:"side",t:["جيب الجنب","Side pocket"],o:[["بدون","None"],["ظاهر","Visible"],["مخفي","Hidden"],["مخفي بون","Hidden (bone)"],["مخفي زرزور","Hidden (placket)"]]},
+ {k:"chest",t:["جيب الصدر","Chest pocket"],o:[["ظاهر","Visible"],["مخفي","Hidden"]]},
+ {k:"pen",t:["جيب القلم","Pen pocket"],o:[["قطعة","Piece"],["كامل","Full"],["بدون","None"]]},
+ {k:"emb",t:["التطريز","Embroidery"],o:[["تطريز","Embroidered"],["بدون","None"]]},
+ {k:"sew",t:["الخياطة","Stitching"],o:[["مخفي","Hidden"],["رسمي","Formal"],["مبروم","Twisted"],["دبل","Double"]]}];
+const SDEF={color:"#f8f7f3",jz:"زرار ظاهر",btn:"",col:"",slv:"سادة",zar:"",side:"ظاهر",chest:"ظاهر",pen:"",emb:"بدون",sew:""};
+/* الرسمة تترجم الاختيارات الجديدة لشكل الثوب */
+function vis(D){const z=D.jz||"";return{color:D.color,closure:z.includes("سحاب")?"zipper":"buttons",placket:z.includes("مخفي")?"hidden":"shown",
+  collar:/صيني/.test(D.col||"")?"stand":D.col==="قلاب"?"medium":/2\.5|3$/.test(D.col||"")?"light":"medium",sleeve:/كبك/.test(D.slv||"")?"cuff":"plain",
+  chest:D.chest==="مخفي"?"no":"yes",acc:D.pen&&D.pen!=="بدون"?"yes":"no",side:D.side==="ظاهر"?"shown":"hidden",emb:D.emb==="تطريز"?"yes":"no"}}
 const LI=()=>LANG==="en"?2:1;
 const gt=(g,st)=>{const v=g.t[LANG==="en"?1:0];return typeof v==="function"?v(st):v};
-const lab=(k,v)=>k==="color"?((COLORS.find(c=>c[0]===v)||[])[LI()]||"—"):(((GROUPS.find(g=>g.k===k)||{o:[]}).o.find(o=>o[0]===v)||[])[LI()]||"—");
+const lab=(k,v)=>k==="color"?((COLORS.find(c=>c[0]===v)||[])[LI()]||"—"):(((GROUPS.find(g=>g.k===k)||{o:[]}).o.find(o=>o[0]===v)||[])[LANG==="en"?1:0]||"—");
+const labAr=(k,v)=>((GROUPS.find(g=>g.k===k)||{o:[]}).o.find(o=>o[0]===v)||[])[0]||"";
 const shown=(g,st)=>!g.show||g.show(st);
 
 /* ===== الحالة ===== */
 const S={tab:"home",tok:LS.get("elg_tok"),me:null,seats:null,D:{...SDEF}};
-try{const d=JSON.parse(LS.get("elg_design2")||"null");if(d)S.D={...SDEF,...d}}catch(e){}
+try{const d=JSON.parse(LS.get("elg_design2")||"null");if(d&&d.jz!==undefined)S.D={...SDEF,...d};else if(d&&d.color)S.D={...SDEF,color:d.color}}catch(e){}
 async function api(a,body){let r;try{r=await fetch(API+a,{method:body?"POST":"GET",headers:{"content-type":"application/json"},body:body?JSON.stringify(body):undefined})}catch(e){throw new Error(L("تعذّر الاتصال، تأكد من الإنترنت","Connection failed, check your internet"))}
   const j=await r.json().catch(()=>({}));if(!r.ok){const er=new Error(j.error||L("صار خطأ، جرّب مرة ثانية","Something went wrong, please try again"));er.status=r.status;throw er}return j}
 
@@ -244,13 +252,12 @@ function reorderSheet(fabs){const R=S.RO,D=S.D;
  <button class="btn" data-act="roGo" style="margin-top:14px">${L("أرسل الطلب","Send the order")}</button><div class="msg" id="roMsg"></div>
  <p class="mute" style="margin:8px 0 0;font-size:13px">${L("بنتواصل معك نأكد السعر وموعد التسليم قبل ما نبدأ.","We'll confirm price and delivery date with you before we start.")}</p>`)}
 function roKeep(){const g=id=>{const e=$(id);return e?e.value:undefined};const R=S.RO;["roFit:fitT","roAddr:addr","roWhen:when","roNote:note"].forEach(x=>{const[i,k]=x.split(":");const v=g(i);if(v!==undefined)R[k]=v})}
-function rows(st){return [[L("اللون","Colour"),"color"]].concat(GROUPS.filter(g=>shown(g,st)).map(g=>[gt(g,st),g.k]))}
+function rows(st){return GROUPS.filter(g=>st[g.k]).map(g=>[gt(g,st),g.k])}
 function designMsg(){return L("السلام عليكم، هذي اختياراتي لثوب من إليغانزا","Hello, here are my choices for an Eleganza thobe")+(S.me?L(" (ملف "," (file ")+S.me.file+")":"")+":\n"+rows(S.D).map(([t,k])=>"• "+t+": "+lab(k,S.D[k])).join("\n")}
 function vStudio(){const D=S.D;
- let opts='<h3>'+L("اللون","Colour")+'</h3><div class="chips">'+COLORS.map(c=>`<button class="sw ${D.color===c[0]?"on":""}" style="background:${c[0]}" data-act="opt" data-k="color" data-v="${c[0]}" aria-label="${c[LI()]}" title="${c[LI()]}"></button>`).join("")+'</div>';
- opts+=GROUPS.filter(g=>shown(g,D)).map(g=>'<h3>'+esc(gt(g,D))+'</h3><div class="chips">'+g.o.map(o=>`<button class="chip ${D[g.k]===o[0]?"on":""}" data-act="opt" data-k="${g.k}" data-v="${o[0]}">${o[LI()]}</button>`).join("")+'</div>').join("");
+ let opts='<div class="ogs">'+GROUPS.map(g=>`<label class="og"><span>${esc(gt(g,D))}</span><select class="in" data-sel="${g.k}"><option value="">—</option>${g.o.map(o=>`<option value="${esc(o[0])}"${D[g.k]===o[0]?" selected":""}>${esc(o[LANG==="en"?1:0])}</option>`).join("")}</select></label>`).join("")+'</div>';
  return `<div><div class="kick">${L("استوديو إليغانزا","Eleganza studio")}</div><h1 class="h1" style="margin-top:4px">${L("صمّم ثوبك قبل لا تجي","Design your thobe before you visit")}</h1></div>
- <div class="stw"><section class="stage3d">${thobeReal(D)}<span class="ctag">${esc(lab("color",D.color))}</span></section>
+ <div class="stw"><section class="stage3d">${thobeReal(vis(D))}</section>
  <section class="card cfgs">${opts}</section></div>
  <section class="card"><b class="ttl h3">${L("بطاقة طلبك","Your order card")}</b><ul class="sumbox" style="margin-top:8px">${rows(D).map(([t,k])=>`<li><span>${esc(t)}:</span> ${esc(lab(k,D[k]))}</li>`).join("")}</ul></section>
  <button class="btn" data-act="runway">${L("شاهد ثوبك على منصة العرض","See your thobe on the runway")}</button>
@@ -306,6 +313,8 @@ function render(){const t=S.tab;const V={home:vHome,studio:vStudio,fabric:vFabri
   try{await login($("lFile").value.replace(/\D/g,""),$("lPass").value.replace(/\D/g,""));burst($("hello"));toast(L("أهلاً وسهلاً 👑","Welcome 👑"))}catch(er){m.textContent=er.message;m.classList.add("bad")}}}}
 function go(t){S.tab=t;closeSheet();render();const app=document.querySelector(".app");scrollTo({top:STANDALONE||!app?0:app.offsetTop-8,behavior:"smooth"})}
 
+document.addEventListener("change",e=>{const k=e.target.dataset&&e.target.dataset.sel;if(!k)return;if(e.target.value)S.D[k]=e.target.value;else delete S.D[k];
+ if(!S.D[k])S.D[k]="";LS.set("elg_design2",JSON.stringify(S.D));const y=scrollY;render();scrollTo(0,y)});
 document.addEventListener("click",e=>{
  const tb=e.target.closest("[data-tab]");if(tb){go(tb.dataset.tab);return}
  const g=e.target.closest("[data-go]");if(g){if($("sheet").classList.contains("open"))closeSheet();go(g.dataset.go);return}
@@ -317,11 +326,11 @@ document.addEventListener("click",e=>{
  if(act==="roQ"){roKeep();S.RO.qty=Math.max(1,Math.min(10,S.RO.qty+Number(a.dataset.d)));const y=$("sheetIn").scrollTop;reorderSheet(S.FABS||[]);$("sheetIn").scrollTop=y}
  if(act==="roGo"){roKeep();const R=S.RO,m=$("roMsg");if(R.delivery==="delivery"&&!(R.addr||"").trim()){m.classList.add("bad");m.textContent=L("اكتب عنوان التوصيل","Enter the delivery address");return}
   m.classList.remove("bad");m.textContent=L("لحظة…","One moment…");a.disabled=true;
-  api("app-reorder",{token:S.tok,qty:R.qty,fabric:R.fabric,design:rows(S.D).map(([t,k])=>[t,lab(k,S.D[k])]),fit:R.fit==="adj"?(R.fitT||L("تعديل بسيط","small adjustment")):"",delivery:R.delivery,address:R.addr||"",when:R.when||"",note:R.note||""})
+  api("app-reorder",{token:S.tok,qty:R.qty,fabric:R.fabric,design:GROUPS.filter(g=>S.D[g.k]).map(g=>[g.t[0],labAr(g.k,S.D[g.k])]),fit:R.fit==="adj"?(R.fitT||L("تعديل بسيط","small adjustment")):"",delivery:R.delivery,address:R.addr||"",when:R.when||"",note:R.note||""})
   .then(async r=>{S.RO=null;await loadMe();render();sheet(`<div style="text-align:center"><div style="font-size:54px">🎉</div><h2 class="h2">${L("وصلنا طلبك","We got your order")} ${esc(r.id)}</h2><p>${L("بنراجعه ونتواصل معك نأكد السعر وموعد التسليم.","We'll review it and contact you to confirm price and date.")}</p><a class="btn" href="${wa(L("السلام عليكم، أرسلت طلب من التطبيق رقم ","Hello, I sent an app order no. ")+r.id+L(" — ملف "," — file ")+S.me.file)}" target="_blank" rel="noopener">${L("نبّه المحل واتساب","Notify the shop on WhatsApp")}</a></div>`);burst(document.querySelector("#sheetIn .btn"))})
   .catch(er=>{a.disabled=false;m.classList.add("bad");m.textContent=er.message})}
  if(act==="opt"){S.D[a.dataset.k]=a.dataset.v;LS.set("elg_design2",JSON.stringify(S.D));const y=scrollY;render();scrollTo(0,y)}
- if(act==="runway"){sheet(`<div class="runway"><video id="runV" src="../media/runway.mp4" poster="../media/runway.jpg" autoplay muted loop playsinline></video><span class="light l1"></span><span class="light l2"></span><div class="floor"></div><div class="model">${thobeReal(S.D,true)}</div><div class="flash"></div><div class="name">${esc(lab("color",S.D.color))} · ${esc(lab("collar",S.D.collar))} · ${esc(lab("sleeve",S.D.sleeve))}</div><button class="snd" id="runS" type="button">🔇 ${L("الصوت","Sound")}</button></div><a class="btn" href="${wa(designMsg())}" target="_blank" rel="noopener">${L("أرسل اختياراتي واتساب","Send my choices on WhatsApp")}</a>`);
+ if(act==="runway"){sheet(`<div class="runway"><video id="runV" src="../media/runway.mp4" poster="../media/runway.jpg" autoplay muted loop playsinline></video><span class="light l1"></span><span class="light l2"></span><div class="floor"></div><div class="model">${thobeReal(vis(S.D),true)}</div><div class="flash"></div><div class="name">${esc(lab("color",S.D.color))} · ${esc(lab("collar",S.D.collar))} · ${esc(lab("sleeve",S.D.sleeve))}</div><button class="snd" id="runS" type="button">🔇 ${L("الصوت","Sound")}</button></div><a class="btn" href="${wa(designMsg())}" target="_blank" rel="noopener">${L("أرسل اختياراتي واتساب","Send my choices on WhatsApp")}</a>`);
   const v=$("runV"),b=$("runS");b.onclick=()=>{v.muted=!v.muted;b.textContent=(v.muted?"🔇 ":"🔊 ")+L("الصوت","Sound");if(!v.muted)v.play().catch(()=>{})}}
  if(act==="clip"){const i=+a.dataset.i;sheet(`<div class="vbox" style="aspect-ratio:9/16;height:min(62vh,560px);margin:0 auto">${vid(CLIP[i])}${capTag(i)}<div class="ov"></div><div class="tx"><div class="kick" style="color:#E3CB93">${L("مرحلة","Stage")} ${num(i+1)}</div><b class="ttl h2">${esc(STAGES()[i])}</b><span style="font-size:14px;color:#E8DCC4">${esc(JDESC()[i]||"")}</span></div></div>`)}
  if(act==="fab")sheet(fabStory(FAB()[+a.dataset.f]||FAB()[0]));

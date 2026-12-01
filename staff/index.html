@@ -373,7 +373,7 @@ $("o_dlv").onchange=()=>{$("o_ship").value=$("o_dlv").checked?shipFee(Math.max(1
 function billOf(o){const total=Math.max(0,(o.sub!=null?o.sub:(o.qty||1)*(o.unit||0))-(o.disc||0)+(o.ship||0)),paid=(o.pays||[]).reduce((a,p)=>a+p.amount,0);return{total,paid,left:Math.max(0,Math.round((total-paid)*100)/100)}}
 function nv(id){return Number(String($(id).value).replace(/[^\d.]/g,""))||0}
 /* ===== بنود الطلب: كل ثوب بقماشه ولونه ومواصفاته ===== */
-const OPT_DEF="الجيزور | زرار ظاهر، زرار مخفي، سحاب ظاهر، سحاب مخفي\nالياقة | س 2.5، س 3، س 3.5، س 4، س 4.5، قلاب، صيني، صيني مدور\nالكم | سادة، كبك مربع، كبك مشطوف، كبك مدور، كبك فرنسي، كبك فرنسي حشوة\nالزرزور | مثلث، مربع، دائري\nجيب الجنب | بدون، ظاهر، مخفي، مخفي بون، مخفي زرزور\nجيب الصدر | ظاهر، مخفي\nجيب القلم | قطعة، كامل، بدون\nالتطريز | تطريز، بدون\nالخياطة | مخفي، رسمي، مبروم، دبل";
+const OPT_DEF="الجيزور | زرار ظاهر، زرار مخفي، سحاب ظاهر، سحاب مخفي\nالأزرار | ظاهر، مخفي، مخفي بون، مخفي زرزور\nالياقة | س 2.5، س 3، س 3.5، س 4، س 4.5، قلاب، صيني، صيني مدور\nالكم | سادة، كبك مربع، كبك مشطوف، كبك مدور، كبك فرنسي، كبك فرنسي حشوة\nالزرزور | مثلث، مربع، دائري\nجيب الجنب | بدون، ظاهر، مخفي، مخفي بون، مخفي زرزور\nجيب الصدر | ظاهر، مخفي\nجيب القلم | قطعة، كامل، بدون\nالتطريز | تطريز، بدون\nالخياطة | مخفي، رسمي، مبروم، دبل";
 const parseOpts=t=>String(t||"").split(/\n/).map(l=>l.split("|")).filter(x=>x.length>=2&&x[0].trim()).map(([k,v])=>[k.trim(),v.split(/[،,]/).map(x=>x.trim()).filter(Boolean)]).filter(x=>x[1].length);
 let OPTS=parseOpts(OPT_DEF);fetch("../content.json?t="+Date.now()).then(r=>r.json()).then(c=>{if(c&&c.orderOpts){OPTS=parseOpts(c.orderOpts);drawItems()}}).catch(()=>{});
 let ITEMS=[];const newItem=()=>({fabric:"",color:"",qty:1,price:"",meters:"",opts:{}});

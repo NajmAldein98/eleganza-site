@@ -148,6 +148,7 @@ main>*:nth-child(2){animation-delay:.06s}main>*:nth-child(3){animation-delay:.12
 .clip{border:1px solid var(--line);background:#fff;border-radius:12px;padding:4px 10px;font-size:13px;min-height:36px;display:flex;align-items:center;gap:6px;color:var(--gold2)}
 .bar{height:10px;background:var(--bg2);border-radius:99px;overflow:hidden}.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--gold2),var(--goldL));border-radius:99px;transition:width 1s}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.ogs{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}.og{display:flex;flex-direction:column;gap:6px;font-weight:700;font-size:14px}.og select.in{letter-spacing:0;text-align:start;font-size:16px;min-height:50px;padding:0 12px;-webkit-appearance:none;appearance:none;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23888' stroke-width='2'/%3E%3C/svg%3E") no-repeat left 14px center;padding-left:34px}
 .chip{border:1px solid var(--line);background:#fff;border-radius:99px;padding:7px 14px;min-height:40px;font-size:14px;transition:all .2s}
 .chip.on{background:var(--gold);color:#fff;border-color:var(--gold);box-shadow:0 4px 12px #9a7b4340}
 .btn{border:0;background:linear-gradient(135deg,#C9AD74,#B69A66 50%,#9A7B43);color:#fff;font-weight:600;border-radius:16px;padding:12px 16px;min-height:50px;width:100%;box-shadow:0 8px 18px #9a7b4340;position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;font-size:16px}
@@ -258,7 +259,7 @@ nav.tabs button.on::before{content:"";position:absolute;top:-7px;width:26px;heig
 <div class="sheet" id="sheet"><div class="inn" id="sheetIn"></div></div>
 <div class="toast" id="toast" role="status"></div>
 
-<script src="app.js?v=11"></script>
+<script src="app.js?v=12"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js" defer onload="window.dispatchEvent(new Event('qrready'))"></script>
 </body>
 </html>
