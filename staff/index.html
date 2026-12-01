@@ -372,7 +372,7 @@ ITEMS=[newItem()];setTimeout(()=>drawItems(),0);
 const itemText=x=>[(x.qty>1?num(x.qty)+"× ":"")+(x.fabric||"قماش غير محدد"),x.color,...Object.values(x.opts||{})].filter(Boolean).join(" · ");
 function drawBill(){const o={qty:Math.max(1,parseInt($("o_qty").value)||1),sub:ITEMS.reduce((a,x)=>a+(x.qty||1)*(Number(x.price)||0),0),disc:nv("o_disc"),ship:nv("o_ship"),pays:EDIT?EDIT.pays:[]},b=billOf(o),now=nv("o_pay");
   const fq=o.qty,cf=ITEMS.reduce((a,x)=>{const it=INVL.find(i=>i.name===x.fabric);return a+(Number(x.meters)||0)*(it&&it.cost||0)},0),miss=ITEMS.some(x=>x.fabric&&!INVL.find(i=>i.name===x.fabric)),cl=fq*(COSTS.labor||0),ce=fq*(COSTS.extras||0),ct=cf+cl+ce,pr=b.total-ct;
-  const prof=b.total?'<div style="width:100%;font-size:14px;margin-top:4px;padding:8px 12px;border-radius:12px;background:'+(pr<0?"#3a1a16":"#16291f")+'">💹 التكلفة '+sar(ct)+' <span class="mut">(قماش '+sar(cf)+' + خياطة '+sar(cl)+' + إكسسوارات '+sar(ce)+')</span><br><b>الربح '+sar(pr)+' · '+Math.round(pr/b.total*100)+'%</b>'+(miss?' <span class="mut">— فيه قماش مو في المخزون، تكلفته محسوبة صفر</span>':'')+(!COSTS.labor?' <span class="mut">— حدد أجرة الخياطة من «الحسابات»</span>':'')+'</div>':'';
+  const prof=b.total?'<div style="width:100%;font-size:14px;margin-top:4px;padding:8px 12px;border-radius:12px;background:'+(pr<0?"#3a1a16":"#16291f")+'">💹 التكلفة '+sar(ct)+' <span class="mut">(قماش '+sar(cf)+' + تكاليف الثوب '+sar(cl+ce)+')</span><br><b>الربح '+sar(pr)+' · '+Math.round(pr/b.total*100)+'%</b>'+(miss?' <span class="mut">— فيه قماش مو في المخزون، تكلفته محسوبة صفر</span>':'')+(!COSTS.labor?' <span class="mut">— حدد أجرة الخياطة من «الحسابات»</span>':'')+'</div>':'';
   $("o_sum").innerHTML=prof+'<span>الإجمالي <b>'+sar(b.total)+'</b></span><span>المدفوع <b>'+sar(b.paid)+'</b></span>'+(now?'<span>دفعة الآن <b>'+sar(now)+'</b></span>':'')+'<span>المتبقي <b>'+sar(Math.max(0,b.left-now))+'</b></span>';
   $("o_pays").innerHTML=EDIT&&(EDIT.pays||[]).length?'<div class="mut" style="margin-top:8px">الدفعات السابقة</div>'+EDIT.pays.map(p=>'<div class="payl"><span style="flex:1">'+fmt(p.t)+' · '+esc(p.method)+'</span><b>'+sar(p.amount)+'</b><button class="sm r" type="button" data-pt="'+p.t+'" style="min-height:30px">حذف</button></div>').join(""):""}
 ["o_disc","o_pay","o_ship"].forEach(i=>$(i).addEventListener("input",drawBill));
@@ -563,6 +563,6 @@ if(tok)start();else show(false);
 }
 </script>
 <script src="xlsx.min.js" defer></script>
-<script src="../confirm.js?v=1"></script><script src="rules.js?v=4" defer></script><script src="acc.js?v=12" defer></script><script src="admin.js?v=1" defer></script>
+<script src="../confirm.js?v=1"></script><script src="rules.js?v=5" defer></script><script src="acc.js?v=112" defer></script><script src="admin.js?v=1" defer></script>
 </body>
 </html>

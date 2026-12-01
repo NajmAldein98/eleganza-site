@@ -50,6 +50,8 @@ async function loadMonth(){const pm=prevMonth(A.day);ST().api("inv-list").then(x
   A.month=r.entries;A.closes=r.closes||[];A.targets=r.targets||{};A.orders=o.orders||[];A.costs=o.costs||{labor:0,extras:0};A.prev=p.entries||[];if(!A.inv)try{A.inv=(await ST().api("inv-list")).items}catch(e){A.inv=[]}}
 function oProfit(o){const t=billT(o),q=o.qty||1;let c=o.cost;if(!c){const it=(A.inv||[]).find(i=>i.name===o.fabric);c={fab:(o.invM||0)*(it&&it.cost||0),lab:q*(A.costs.labor||0),ext:q*(A.costs.extras||0)}}
   const cost=c.fab+c.lab+c.ext;return{t,cost,p:t-cost,m:t?(t-cost)/t*100:0,c}}
+function costRow(x){return `<div class="row cr" style="gap:6px"><input class="cn" placeholder="اسم التكلفة (مثال: كي وتغليف)" value="${esc(x.name||"")}" style="flex:2;min-width:0"><input class="ca" inputmode="decimal" dir="ltr" placeholder="ريال" value="${x.amount||""}" style="flex:1;min-width:0"><button class="sm r" type="button" data-cdel style="min-height:40px">حذف</button></div>`}
+function costTot(){const t=[...document.querySelectorAll("#cItems .ca")].reduce((a,i)=>a+(Number(String(i.value).replace(/[^\d.]/g,""))||0),0);if($("cTot"))$("cTot").textContent=money(t)}
 function profitCard(){const mk=A.day.slice(0,7),C=A.costs||{},ords=A.orders.filter(o=>billT(o)>0&&new Date(o.created).toLocaleDateString("en-CA",{timeZone:"Asia/Riyadh"}).slice(0,7)===mk).map(o=>({o,...oProfit(o)}));
   const T=ords.reduce((a,x)=>({t:a.t+x.t,c:a.c+x.cost,p:a.p+x.p}),{t:0,c:0,p:0}),mg=T.t?Math.round(T.p/T.t*100):0;
   const byF={};ords.forEach(x=>{const k=x.o.fabric||"بدون قماش محدد";const f=byF[k]=byF[k]||{n:0,t:0,p:0};f.n+=x.o.qty||1;f.t+=x.t;f.p+=x.p});
@@ -60,7 +62,10 @@ function profitCard(){const mk=A.day.slice(0,7),C=A.costs||{},ords=A.orders.filt
   <table style="margin-top:10px"><thead><tr><th>القماش</th><th class="n">ثياب</th><th class="n">ربح الثوب</th><th class="n">الهامش</th></tr></thead><tbody>${Object.entries(byF).sort((a,b)=>b[1].p-a[1].p).map(([k,f])=>`<tr><td>${esc(k)}</td><td class="n">${f.n}</td><td class="n ${f.p<0?"outc":"in"}">${money(f.p/f.n)}</td><td class="n">${f.t?Math.round(f.p/f.t*100):0}%</td></tr>`).join("")}</tbody></table>
   ${low.length?`<p style="margin:10px 0 4px"><b class="outc">⚠️ طلبات هامشها أقل من ${mt}%:</b></p>${low.map(x=>`<div class="mut" style="font-size:14px">#${esc(x.o.id)} · ${esc(x.o.name)} · ${esc(x.o.fabric||"")} — ربح ${money(x.p)} (${Math.round(x.m)}%)</div>`).join("")}`:""}`:'<p class="mut">ما فيه طلبات بأسعار هذا الشهر. اكتب السعر في كل طلب عشان يحسب الربح.</p>'}
   <details style="margin-top:12px"><summary style="cursor:pointer;font-weight:700">⚙️ التكاليف وحاسبة السعر</summary>
-   <div class="f" style="margin-top:10px"><label>أجرة خياطة الثوب (ريال)<input id="cLab" inputmode="decimal" dir="ltr" value="${C.labor||""}"></label><label>إكسسوارات الثوب (أزرار، خيوط، تغليف)<input id="cExt" inputmode="decimal" dir="ltr" value="${C.extras||""}"></label><label>أمتار الثوب الواحد (متوسط)<input id="cMt" inputmode="decimal" dir="ltr" value="${mpt}"></label><label>هامش الربح المستهدف %<input id="cMg" inputmode="decimal" dir="ltr" value="${mt}"></label></div>
+   <div style="margin-top:10px"><b>تكاليف الثوب الواحد</b> <span class="mut" style="font-size:13px">(غير القماش)</span>
+   <div id="cItems" style="display:grid;gap:6px;margin-top:6px">${(C.items&&C.items.length?C.items:[{name:"أجرة الخياطة",amount:C.labor||""},{name:"إكسسوارات (أزرار، خيوط، تغليف)",amount:C.extras||""}]).map(costRow).join("")}</div>
+   <div class="row" style="margin-top:6px;justify-content:space-between"><button class="sm" type="button" data-ac="cAdd">＋ إضافة تكلفة</button><span class="mut">المجموع للثوب: <b id="cTot">${money((C.items||[]).reduce((a,x)=>a+(Number(x.amount)||0),0)||(C.labor||0)+(C.extras||0))}</b></span></div></div>
+   <div class="f" style="margin-top:10px"><label>أمتار الثوب الواحد (متوسط)<input id="cMt" inputmode="decimal" dir="ltr" value="${mpt}"></label><label>هامش الربح المستهدف %<input id="cMg" inputmode="decimal" dir="ltr" value="${mt}"></label></div>
    <button class="sm g" type="button" data-ac="costs" style="margin-top:8px">حفظ التكاليف</button><span class="msg" id="cMsg"></span>
    <p class="mut" style="font-size:13px">أجرة الخياطة: لو الخيّاط براتب، اقسم راتبه على عدد الثياب اللي يخيطها في الشهر. تكلفة المتر تنحفظ لكل قماش في «المخزون».</p>
    ${calc.length?`<table><thead><tr><th>القماش</th><th class="n">تكلفة الثوب</th><th class="n">السعر المقترح</th></tr></thead><tbody>${calc.map(([n,b,p])=>`<tr><td>${esc(n)}</td><td class="n">${money(b)}</td><td class="n in">${money(Math.ceil(p/5)*5)}</td></tr>`).join("")}</tbody></table><p class="mut" style="font-size:13px">السعر المقترح يحقق هامش ${mt}%، ومقرّب لأقرب ٥ ريال.</p>`:'<p class="mut" style="font-size:13px">أضف تكلفة المتر للأقمشة في «المخزون» عشان تطلع لك الأسعار المقترحة.</p>'}
@@ -260,7 +265,10 @@ function bind(){const R=$("accRoot");
     if(t.dataset.bp){const b=A.plan.bills.find(x=>x.id===t.dataset.bp),v=prompt("المبلغ المدفوع لـ«"+b.name+"»",b.amount);if(v===null)return;
       try{const r=await ST().api("bill-pay",{id:b.id,month:A.day.slice(0,7),amount:Number(v)||b.amount});A.paid.push(r.paid);await loadMonth();draw()}catch(er){alert(er.message)}return}
     if(t.dataset.bu){if(!confirm("تراجع عن الدفع؟ (ينحذف قيده من الحسابات)"))return;try{await ST().api("bill-pay",{id:t.dataset.bu,month:A.day.slice(0,7),undo:true});await loadMonth();draw()}catch(er){alert(er.message)}return}
-    if(t.dataset.ac==="costs"){const n=id=>Number(String($(id).value).replace(/[^\d.]/g,""))||0;try{const r=await ST().api("costs-set",{labor:n("cLab"),extras:n("cExt"),meters:n("cMt"),margin:n("cMg")});A.costs=r.costs;draw();ST().say("cMsg"," انحفظت ✓")}catch(er){ST().say("cMsg",er.message,true)}return}
+    if(t.dataset.ac==="cAdd"){$("cItems").insertAdjacentHTML("beforeend",costRow({}));$("cItems").lastElementChild.querySelector(".cn").focus();return}
+    if(t.dataset.cdel!=null){t.closest(".cr").remove();costTot();return}
+    if(t.dataset.ac==="costs"){const n=id=>Number(String($(id).value).replace(/[^\d.]/g,""))||0;const items=[...document.querySelectorAll("#cItems .cr")].map(r=>({name:r.querySelector(".cn").value.trim(),amount:Number(String(r.querySelector(".ca").value).replace(/[^\d.]/g,""))||0})).filter(x=>x.name||x.amount);
+      try{const r=await ST().api("costs-set",{items,meters:n("cMt"),margin:n("cMg")});A.costs=r.costs;draw();ST().say("cMsg"," انحفظت ✓")}catch(er){ST().say("cMsg",er.message,true)}return}
     if(t.dataset.ac==="target"){try{const r=await ST().api("target-set",{month:A.day.slice(0,7),amount:Number(String($("tgAmt").value).replace(/[^\d.]/g,""))});A.targets=r.targets;draw()}catch(er){alert(er.message)}return}
     if(t.dataset.go)return setDay(t.dataset.go);
     if(t.dataset.ed){const en=A.month.find(x=>x.key===t.dataset.ed);if(en){A.edit=en;A.type=en.type;
@@ -269,6 +277,7 @@ function bind(){const R=$("accRoot");
     if(t.dataset.del){if(!confirm("حذف هذا القيد؟"))return;try{await ST().api("acc-del",{key:t.dataset.del});A.month=A.month.filter(x=>x.key!==t.dataset.del);draw()}catch(er){alert(er.message)}return}
     if(t.dataset.xl)return exportXL(t.dataset.xl)};
   $("accDay").onchange=e=>{if(e.target.value)setDay(e.target.value)};
+  R.oninput=e=>{if(e.target.classList&&e.target.classList.contains("ca"))costTot()};
   R.onchange=e=>{const r=e.target.closest&&e.target.closest(".br");if(r&&(e.target.classList.contains("be")||e.target.classList.contains("bcnt")))setTimeout(()=>rerow(r),0)};
   $("accF").onsubmit=async e=>{e.preventDefault();if(A.busy)return;const amt=Number(String($("accAmt").value).replace(/[^\d.]/g,""));
     if(!(amt>0)){ST().say("accMsg","اكتب المبلغ",true);return}
@@ -343,7 +352,7 @@ async function exportXL(kind){const msg=t=>ST().say("xlMsg",t);if(!window.XLSX){
     for(let r=2;r<=rec.length+2;r++)["E","F","G"].forEach(c=>{if(ws6[c+r])ws6[c+r].z=NF});ws6["!cols"]=[{wch:10},{wch:20},{wch:22},{wch:10},{wch:12},{wch:12},{wch:12},{wch:12}];X.utils.book_append_sheet(wb,ws6,"مستحقات العملاء")}
   /* ٧) ربحية الطلبات */
   const po=A.orders.filter(o=>billT(o)>0).map(o=>{const x=oProfit(o);return[o.id,new Date(o.created).toLocaleDateString("en-CA",{timeZone:"Asia/Riyadh"}),o.name,o.fabric||"",o.qty||1,x.t,Math.round(x.c.fab*100)/100,Math.round(x.c.lab*100)/100,Math.round(x.c.ext*100)/100,Math.round(x.cost*100)/100,Math.round(x.p*100)/100,Math.round(x.m)+"%",o.cost?"":"تقديري"]}).filter(r=>(!from||r[1]>=from)&&(!to||r[1]<=to));
-  if(po.length){const ws8=X.utils.aoa_to_sheet([["رقم الطلب","التاريخ","العميل","القماش","العدد","الإجمالي (بعد الخصم والتوصيل)","تكلفة القماش","الخياطة","الإكسسوارات","التكلفة","الربح","الهامش","ملاحظة"],...po]);
+  if(po.length){const ws8=X.utils.aoa_to_sheet([["رقم الطلب","التاريخ","العميل","القماش","العدد","الإجمالي (بعد الخصم والتوصيل)","تكلفة القماش","تكاليف الثوب","إضافية","التكلفة","الربح","الهامش","ملاحظة"],...po]);
     for(let r=2;r<=po.length+1;r++)["F","G","H","I","J","K"].forEach(c=>{if(ws8[c+r])ws8[c+r].z=NF});ws8["!cols"]=[{wch:10},{wch:12},{wch:18},{wch:18},{wch:6},{wch:11},{wch:11},{wch:10},{wch:11},{wch:11},{wch:11},{wch:8},{wch:8}];X.utils.book_append_sheet(wb,ws8,"ربحية الطلبات")}
   /* ٨) تقفيل الصندوق */
   try{const cl=(await ST().api("acc-list",{from,to})).closes||[];if(cl.length){const ws7=X.utils.aoa_to_sheet([["التاريخ","اليوم","رصيد أول اليوم","المفروض","المعدود","الفرق","ملاحظة"],...cl.sort((a,b)=>a.date.localeCompare(b.date)).map(c=>[c.date,dayName(c.date),c.opening,c.expected,c.counted,c.diff,c.note||""])]);

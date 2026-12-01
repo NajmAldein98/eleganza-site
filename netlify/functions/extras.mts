@@ -599,7 +599,11 @@ export default async (req: Request, context: Context) => {
     return json(req, { at: Date.now(), data: out });
   }
   if (action === "costs-set") {
-    const c = { labor: money2(body.labor), extras: money2(body.extras), meters: money2(body.meters) || 4, margin: Math.max(0, Math.min(90, Number(body.margin) || 40)), t: Date.now() };
+    // بنود تكلفة الثوب يضيفها المالك ويحذفها براحته؛ مجموعها يصير تكلفة الثوب الواحد
+    const items = Array.isArray(body.items) ? body.items.slice(0, 20).map((x: any) => ({ name: str(x?.name, 40), amount: money2(x?.amount) })).filter((x: any) => x.name || x.amount) : null;
+    const c: any = { labor: items ? Math.round(items.reduce((a: number, x: any) => a + x.amount, 0) * 100) / 100 : money2(body.labor), extras: items ? 0 : money2(body.extras),
+      meters: money2(body.meters) || 4, margin: Math.max(0, Math.min(90, Number(body.margin) || 40)), t: Date.now() };
+    if (items) c.items = items;
     await s.setJSON("config/costs", c); return json(req, { costs: c });
   }
   if (action === "order-save") {
