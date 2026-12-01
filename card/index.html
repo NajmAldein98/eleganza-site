@@ -64,6 +64,7 @@
     <div class="grid" id="grid"></div>
     <div id="banners"></div>
     <div class="qrbox"><div id="qr" role="img" data-ia="qrAria"></div><div class="hint" data-i="qrHint"></div></div>
+    <p class="hint" data-i="terms" style="margin-top:10px;opacity:.85"></p>
     <button class="btn ghost" id="refresh" data-i="refresh"></button>
     <details class="hist"><summary data-i="history"></summary><div id="hist"></div></details>
     <p class="hint" id="installHint" data-ih="install"></p>
@@ -71,7 +72,7 @@
   </section>
 </div>
 
-<script src="loyalty-common.js"></script>
+<script src="loyalty-common.js?v=2"></script>
 <script>
 const TOKEN_KEY = 'eleganza_card_token';
 let token = null; try { token = localStorage.getItem(TOKEN_KEY); } catch (e) {}
