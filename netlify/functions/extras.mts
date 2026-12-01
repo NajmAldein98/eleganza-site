@@ -710,7 +710,7 @@ export default async (req: Request, context: Context) => {
       return json(req, { order: r });
     }
     const oLast = Number(await s.get("config/order-last")) || 0;
-      let n = Math.max(1741 + (await s.list({ prefix: "order/" })).blobs.length, oLast + 1);
+      let n = Math.max(1741, oLast + 1);
     let order: Order | null = null;
     for (let i = 0; i < 20 && !order; i++, n++) {
       const cand: Order = { id: String(n), cert: rid(10), file, ...fields, ...bill, pays: [], stage, created: Date.now(), updated: Date.now(), history: [{ t: Date.now(), stage }], ...(stage === STAGES - 1 ? { done: Date.now() } : {}) };
@@ -741,6 +741,27 @@ export default async (req: Request, context: Context) => {
     if (!f) return json(req, { found: false });
     const orders = (await listJSON<Order>("order/")).filter((o) => o.file === f.file).length;
     return json(req, { found: true, file: f.file, name: f.name, meas: f.meas || {}, measAt: f.measAt || null, orders });
+  }
+  /* ===== تغيير رقم فاتورة (للمدير): ينقل الطلب لرقم فاضي ويحدّث دفعاته في الحسابات ===== */
+  if (action === "order-renum") {
+    const id = str(body.id, 10), to = str(body.to, 10).replace(/\D/g, "");
+    if (!to || to.length < 3) return err(req, "اكتب الرقم الجديد");
+    if (to === id) return err(req, "نفس الرقم");
+    const o = (await s.get("order/" + id, { type: "json" })) as Order | null;
+    if (!o) return err(req, "الطلب غير موجود", 404);
+    if (await s.get("order/" + to)) return err(req, "الرقم " + to + " مستخدم لطلب ثاني");
+    const n: Order = { ...o, id: to, updated: Date.now() };
+    if (!(await s.setJSON("order/" + to, n, { onlyIfNew: true })).modified) return err(req, "الرقم " + to + " مستخدم لطلب ثاني");
+    await s.set("cert/" + o.cert, to);
+    for (const p of o.pays || []) if (p.key && p.key.startsWith("acc/")) {
+      const e = (await s.get(p.key, { type: "json" })) as any;
+      if (e) { e.order = to; if (typeof e.note === "string") e.note = e.note.split(id).join(to); await s.setJSON(p.key, e); }
+    }
+    await s.delete("order/" + id);
+    // الرقم الجاي = أكبر رقم موجود + ١
+    const ids = (await s.list({ prefix: "order/" })).blobs.map((b) => Number(b.key.slice(6))).filter((x) => x > 0);
+    await s.set("config/order-last", String(Math.max(1740, ...ids)));
+    return json(req, { ok: true, id: to, next: Math.max(1740, ...ids) + 1 });
   }
   if (action === "order-delete") {
     const id = str(body.id, 10);
