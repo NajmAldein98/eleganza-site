@@ -92,6 +92,7 @@ body.pdoc{background:#fff!important}body.pdoc>*:not(#prt){display:none!important
 .chk{display:flex!important;align-items:center;gap:8px;flex-direction:row!important}.chk input{width:auto;min-height:auto}
 .csr{border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-top:10px;background:#191815}.csp{padding:6px 0;border-bottom:1px dashed var(--line);gap:6px}
 .itm{border:1px solid var(--line);border-radius:16px;padding:12px;background:#191815}.itm .ih{display:flex;align-items:center;gap:8px;margin-bottom:8px}.itm .ih b{flex:1}
+.itm .ogs{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:10px}.itm .og{display:flex;flex-direction:column;gap:4px;color:var(--mut);font-size:13px}.itm .og select{min-height:44px;color:var(--ink,#fff)}
 .itm .ig{margin-top:8px}.itm .ig small{display:block;color:var(--mut);margin-bottom:4px}.itm .chs{display:flex;flex-wrap:wrap;gap:6px}
 .itm .ch{border:1px solid #3a362f;background:none;color:var(--iv);border-radius:99px;min-height:36px;padding:0 12px;font:500 14px "IBM Plex Sans Arabic"}.itm .ch.on{background:var(--g);border-color:var(--g);color:#111}
 .itm .qs{display:flex;align-items:center;gap:6px}.itm .qs button{width:40px;min-height:40px;border-radius:12px;border:1px solid var(--line);background:#111;color:var(--iv);font-size:20px}.itm .qs b{min-width:2ch;text-align:center;font-size:20px}
@@ -371,7 +372,7 @@ $("o_dlv").onchange=()=>{$("o_ship").value=$("o_dlv").checked?shipFee(Math.max(1
 function billOf(o){const total=Math.max(0,(o.sub!=null?o.sub:(o.qty||1)*(o.unit||0))-(o.disc||0)+(o.ship||0)),paid=(o.pays||[]).reduce((a,p)=>a+p.amount,0);return{total,paid,left:Math.max(0,Math.round((total-paid)*100)/100)}}
 function nv(id){return Number(String($(id).value).replace(/[^\d.]/g,""))||0}
 /* ===== بنود الطلب: كل ثوب بقماشه ولونه ومواصفاته ===== */
-const OPT_DEF="اللون | أبيض، أوف وايت، سكري، بيج، رمادي فاتح، رمادي، كحلي، أسود، بني\nالكم | سادة، كبك\nالإغلاق | أزرار، أزرار مخفية، سحاب\nالياقة | خفيفة، وسط، واقفة\nجيب الصدر | بدون، مع جيب\nجيب الجنب | بدون، جيب واحد، جيبين\nالتطريز | بدون، تطريز";
+const OPT_DEF="الجيزور | زرار ظاهر، زرار مخفي، سحاب ظاهر، سحاب مخفي\nالياقة | س 2.5، س 3، س 3.5، س 4، س 4.5، قلاب، صيني، صيني مدور\nالكم | سادة، كبك مربع، كبك مشطوف، كبك مدور، كبك فرنسي، كبك فرنسي حشوة\nالزرزور | مثلث، مربع، دائري\nجيب الجنب | بدون، ظاهر، مخفي، مخفي بون، مخفي زرزور\nجيب الصدر | ظاهر، مخفي\nجيب القلم | قطعة، كامل، بدون\nالتطريز | تطريز، بدون\nالخياطة | مخفي، رسمي، مبروم، دبل";
 const parseOpts=t=>String(t||"").split(/\n/).map(l=>l.split("|")).filter(x=>x.length>=2&&x[0].trim()).map(([k,v])=>[k.trim(),v.split(/[،,]/).map(x=>x.trim()).filter(Boolean)]).filter(x=>x[1].length);
 let OPTS=parseOpts(OPT_DEF);fetch("../content.json?t="+Date.now()).then(r=>r.json()).then(c=>{if(c&&c.orderOpts){OPTS=parseOpts(c.orderOpts);drawItems()}}).catch(()=>{});
 let ITEMS=[];const newItem=()=>({fabric:"",color:"",qty:1,price:"",meters:"",opts:{}});
@@ -383,7 +384,7 @@ function drawItems(){const box=$("o_items");if(!box)return;
    '<label>العدد<div class="qs"><button type="button" data-iq="-1">−</button><b>'+num(x.qty)+'</b><button type="button" data-iq="1">+</button></div></label>'+
    '<label>سعر الثوب (ريال)<input data-if="price" inputmode="decimal" dir="ltr" value="'+esc(x.price)+'" placeholder="0"></label>'+
    '<label>أمتار القماش (للعدد كله)<input data-if="meters" inputmode="decimal" dir="ltr" value="'+esc(x.meters)+'" placeholder="مثال: 3.5"></label></div>'+
-   OPTS.map(([k,vals])=>'<div class="ig"><small>'+esc(k)+'</small><div class="chs">'+vals.map(v=>'<button type="button" class="ch'+((k===COLK?x.color:x.opts[k])===v?" on":"")+'" data-io="'+esc(k)+'" data-iv="'+esc(v)+'">'+esc(v)+'</button>').join("")+'</div></div>').join("")+'</div>'}).join("")||'<p class="mut" style="margin:0">اضغط «＋ إضافة ثوب» وحدد قماشه ومواصفاته.</p>';
+   '<div class="ogs">'+OPTS.map(([k,vals])=>{const cur=x.opts[k]||"",L=cur&&!vals.includes(cur)?[cur,...vals]:vals;return '<label class="og">'+esc(k)+'<select data-io="'+esc(k)+'"><option value="">—</option>'+L.map(v=>'<option'+(v===cur?' selected':'')+'>'+esc(v)+'</option>').join("")+'</select></label>'}).join("")+'</div></div>'}).join("")||'<p class="mut" style="margin:0">اضغط «＋ إضافة ثوب» وحدد قماشه ومواصفاته.</p>';
   syncItems()}
 function syncItems(){const q=ITEMS.reduce((a,x)=>a+(x.qty||1),0),sub=ITEMS.reduce((a,x)=>a+(x.qty||1)*(Number(x.price)||0),0);
   $("o_qty").value=q||1;$("o_unit").value=q?sub/q:0;$("o_fabric").value=[...new Set(ITEMS.map(x=>x.fabric).filter(Boolean))].join("، ");
@@ -393,8 +394,8 @@ $("o_items").addEventListener("click",e=>{const card=e.target.closest(".itm");if
   if(b.dataset.irm!=null){ITEMS.splice(i,1);drawItems();return}
   if(b.dataset.icp!=null){ITEMS.splice(i+1,0,JSON.parse(JSON.stringify(x)));drawItems();return}
   if(b.dataset.iq){x.qty=Math.max(1,Math.min(99,(x.qty||1)+Number(b.dataset.iq)));drawItems();return}
-  if(b.dataset.io){const k=b.dataset.io,v=b.dataset.iv;if(k===COLK)x.color=x.color===v?"":v;else{if(x.opts[k]===v)delete x.opts[k];else x.opts[k]=v}
-    card.querySelectorAll('[data-io="'+CSS.escape(k)+'"]').forEach(c=>c.classList.toggle("on",(k===COLK?x.color:x.opts[k])===c.dataset.iv))}});
+});
+$("o_items").addEventListener("change",e=>{const k=e.target.dataset.io;if(!k)return;const x=ITEMS[+e.target.closest(".itm").dataset.i];if(e.target.value)x.opts[k]=e.target.value;else delete x.opts[k]});
 $("o_items").addEventListener("input",e=>{const f=e.target.dataset.if;if(!f)return;const i=+e.target.closest(".itm").dataset.i;ITEMS[i][f]=e.target.value;
   if(f==="fabric"){const st=INVL.find(v=>v.name===e.target.value.trim()),h=e.target.parentNode.querySelector("span");if(h)h.textContent=st?"المتوفر: "+st.meters+" م":e.target.value&&INVL.length?"مو في المخزون":""}syncItems()});
 ITEMS=[newItem()];setTimeout(()=>drawItems(),0);
@@ -544,8 +545,9 @@ function qrSvg(u){if(!window.qrcode)return"";const q=qrcode(0,"M");q.addData(u);
 let LOGO="";fetch("/img/logo-crown.png").then(r=>r.blob()).then(b=>{const f=new FileReader();f.onload=()=>{LOGO=f.result};f.readAsDataURL(b)}).catch(()=>{});
 const TERMS="العروض والأختام للتفصيل الداخلي فقط (القماش من المحل)، ولا يُجمع عرضين مع بعض، ولا تشمل المواسم. · التعديل مجاناً خلال ٧ أيام من الاستلام إذا كان الخطأ من جهتنا · نحتفظ بالثوب الجاهز ٣٠ يوماً من إبلاغك";
 function thobeRows(o,withPrice){const L=o.items&&o.items.length?o.items:[{fabric:o.fabric,color:"",qty:o.qty||1,price:o.unit||0,opts:{}}];
-  return '<table class="tb"><thead><tr><th style="width:26px">#</th><th>القماش</th><th>اللون</th><th>المواصفات</th><th class="n">العدد</th>'+(withPrice?'<th class="n">سعر الثوب</th><th class="n">المجموع</th>':'')+'</tr></thead><tbody>'+
-  L.map((x,i)=>'<tr><td class="n">'+(i+1)+'</td><td><b>'+esc(x.fabric||"—")+'</b></td><td>'+esc(x.color||"—")+'</td><td class="sp">'+(Object.entries(x.opts||{}).map(([k,v])=>'<span><i>'+esc(k)+'</i> '+esc(v)+'</span>').join("")||"—")+'</td><td class="n">'+(x.qty||1)+'</td>'+(withPrice?'<td class="n">'+sar(x.price||0)+'</td><td class="n">'+sar((x.qty||1)*(x.price||0))+'</td>':'')+'</tr>').join("")+'</tbody></table>'}
+  const hc=L.some(x=>x.color);
+  return '<table class="tb"><thead><tr><th style="width:26px">#</th><th>القماش</th>'+(hc?'<th>اللون</th>':'')+'<th>المواصفات</th><th class="n">العدد</th>'+(withPrice?'<th class="n">سعر الثوب</th><th class="n">المجموع</th>':'')+'</tr></thead><tbody>'+
+  L.map((x,i)=>'<tr><td class="n">'+(i+1)+'</td><td><b>'+esc(x.fabric||"—")+'</b></td>'+(hc?'<td>'+esc(x.color||"—")+'</td>':'')+'<td class="sp">'+(Object.entries(x.opts||{}).map(([k,v])=>'<span><i>'+esc(k)+'</i> '+esc(v)+'</span>').join("")||"—")+'</td><td class="n">'+(x.qty||1)+'</td>'+(withPrice?'<td class="n">'+sar(x.price||0)+'</td><td class="n">'+sar((x.qty||1)*(x.price||0))+'</td>':'')+'</tr>').join("")+'</tbody></table>'}
 function measBlock(m){m=m||{};const sty=parseSty(m.sty);
   return '<h3 class="sh">المقاسات</h3>'+MT.map(T=>mTable(T,k=>'<td>'+esc(m[k]||"")+'</td>')).join("")+
   '<div class="mc">'+MCH.map(([k,l])=>'<span><i>'+l+':</i> <b>'+esc(m[k]||"—")+'</b></span>').join("")+'<span><i>نوع الخياطة:</i> <b>'+(sty.length?sty.map(x=>esc(x.s)+(x.n?' <small>('+esc(x.n)+')</small>':'')).join("، "):"سعودي")+'</b></span></div>'}
