@@ -94,7 +94,15 @@ const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Riy
 type CFile = { file: string; name: string; phone: string; meas?: Record<string, string>; measAt?: number; salt?: string; pin?: string; fails?: number; lockUntil?: number; created: number };
 // المقاسات: يضيفها ويعدّلها المدير، ويشوفها الموظفون، وما توصل للعميل أبداً
 const MEAS_KEYS = ["length", "shoulder", "chest", "waist", "hip", "sleeve", "arm", "neck", "cuff", "hem", "notes"];
-const cleanMeas = (m: any) => { const o: Record<string, string> = {}; for (const k of MEAS_KEYS) { const v = str(m?.[k], k === "notes" ? 300 : 12); if (v) o[k] = v; } return o; };
+// المقاسات: خانات مرقّمة (مثل len1، len2) + نوع الأزرار والحشوة + أنواع الخياطة + ملاحظات
+const cleanMeas = (m: any) => {
+  const o: Record<string, string> = {};
+  for (const [k, raw] of Object.entries(m || {}).slice(0, 60)) {
+    if (!(MEAS_KEYS.includes(k) || /^[a-z]{2,4}[1-3]$/.test(k) || ["btn", "pad", "sty"].includes(k))) continue;
+    const v = str(raw, k === "notes" ? 300 : k === "sty" ? 400 : k === "btn" || k === "pad" ? 20 : 12); if (v) o[k] = v;
+  }
+  return o;
+};
 const pinHash = (pin: string, salt: string) => scryptSync(pin, salt, 32).toString("hex");
 // ملف العميل: رقم ثابت لكل جوال، يتولّد أول مرة يتسجّل له طلب
 async function ensureFile(phone: string, name: string): Promise<string> {
@@ -662,7 +670,7 @@ export default async (req: Request, context: Context) => {
       });
       return typeof r === "string" ? err(req, r) : json(req, { order: r });
     }
-    let n = 1001 + (await s.list({ prefix: "order/" })).blobs.length;
+    let n = 1741 + (await s.list({ prefix: "order/" })).blobs.length;
     let order: Order | null = null;
     for (let i = 0; i < 20 && !order; i++, n++) {
       const cand: Order = { id: String(n), cert: rid(10), file, ...fields, ...bill, pays: [], stage, created: Date.now(), updated: Date.now(), history: [{ t: Date.now(), stage }], ...(stage === STAGES - 1 ? { done: Date.now() } : {}) };

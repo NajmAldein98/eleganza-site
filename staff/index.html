@@ -81,6 +81,8 @@ body.pdoc{background:#fff!important}body.pdoc>*:not(#prt){display:none!important
 #prt .sp span{display:inline-block;margin:0 0 2px 8px;white-space:nowrap}#prt .sp i{font-style:normal;color:#8a7d66;font-size:10.5px}
 #prt .tot{display:flex;justify-content:space-between;gap:16px;margin-top:8px}#prt .tot .tl{flex:1;font-size:11px}#prt .tot table{width:240px;border-collapse:collapse}#prt .tot td{padding:4px 8px;border-bottom:1px solid #eee5d4}#prt .tot tr.g td{font-weight:700;font-size:14px;background:#f3ead7}
 #prt .mg{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}#prt .mg div{border:1px solid #e2d7c3;border-radius:8px;padding:5px 8px;text-align:center}#prt .mg span{display:block;font-size:10.5px;color:#7a705f}#prt .mg b{font-size:17px}
+#prt table.mt{width:100%;border-collapse:collapse;margin-bottom:6px}#prt .mt th{background:#faf6ee;border:1px solid #e2d7c3;padding:5px 8px;text-align:start;width:26%;font-size:12.5px}#prt .mt td{border:1px solid #e2d7c3;text-align:center;font-weight:700;font-size:15px;height:26px}#prt .mt td.x{background:#f4f1ea}
+#prt .mc{display:flex;flex-wrap:wrap;gap:6px 18px;margin:6px 0 2px;font-size:13px}#prt .mc i{font-style:normal;color:#7a705f}
 #prt .nb{border:1px solid #e2d7c3;border-radius:8px;padding:6px 10px;min-height:60px}#prt .nb p{margin:2px 0}#prt .ln{border-bottom:1px dashed #d8ccb5;height:22px}
 #prt .ft{display:flex;justify-content:space-between;align-items:flex-end;gap:14px;margin-top:14px;border-top:2.5px solid #b0915a;padding-top:10px}#prt .ft small{display:block;color:#6c6252;font-size:10.5px}#prt .ft .tm{margin-top:4px;color:#8a7d66}
 #prt .qrs{display:flex;gap:12px}#prt .qr{text-align:center}#prt .qr svg{width:78px;height:78px;display:block;margin:0 auto 2px}
@@ -95,6 +97,10 @@ body.pdoc{background:#fff!important}body.pdoc>*:not(#prt){display:none!important
 .hide{display:none!important}
 .msheet{position:fixed;inset:0;background:#000b;display:none;align-items:flex-end;justify-content:center;z-index:9}.msheet.on{display:flex}
 .mbox{background:#181715;border:1px solid var(--line);border-radius:22px 22px 0 0;width:min(620px,100%);max-height:92vh;overflow:auto;padding:18px 16px calc(20px + env(safe-area-inset-bottom));display:grid;gap:12px}
+.mbox .mrow{display:grid;grid-template-columns:6.8em 1fr;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid var(--line)}.mbox .mrow>span{font-weight:600;font-size:14px}
+.mbox .mbx{display:flex;gap:6px}.mbox .mbx input{flex:1;min-width:0;text-align:center;padding:0 4px;min-height:42px}
+.mbox .chs{display:flex;flex-wrap:wrap;gap:6px}.mbox .ch{border:1px solid #3a362f;background:none;color:var(--iv);border-radius:99px;min-height:36px;padding:0 12px;font:500 14px "IBM Plex Sans Arabic"}.mbox .ch.on{background:var(--g);border-color:var(--g);color:#111}
+.mbox .sty{display:flex;gap:6px;margin-bottom:6px}.mbox .sty select{width:auto;min-width:7.5em}.mbox .sty .stn{flex:1;min-width:0}
 .mgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
 .mgrid label{position:relative}
 .mgrid input{padding:0 40px 0 12px}
@@ -148,8 +154,7 @@ body.pdoc{background:#fff!important}body.pdoc>*:not(#prt){display:none!important
         <button type="button" class="btn" id="o_addItem" style="width:100%;margin-top:10px;background:transparent;border:1.5px dashed var(--g);color:var(--g2)">＋ إضافة ثوب</button>
       </div>
       <details class="sub" id="o_mbox"><summary>📏 المقاسات <span class="mut" id="o_mhint" style="font-weight:400;font-size:14px"></span></summary>
-        <div class="mgrid" id="o_meas" style="margin-top:10px"></div>
-        <label style="margin-top:10px;display:block">ملاحظات المقاس<textarea id="o_mnotes" maxlength="300" placeholder="شكل الكتف، الياقة، الجيوب…"></textarea></label>
+        <div class="mbox" id="o_meas" style="margin-top:10px"></div>
       </details>
       <label style="display:block;margin-top:12px">📝 ملاحظات تنطبع في الفاتورة<textarea id="o_pnote" maxlength="400" placeholder="مثال: الثوب الثاني أطول ٢ سم، تغليف هدية…"></textarea></label>
       <div class="sub"><h3>💰 الفاتورة والدفع</h3>
@@ -373,8 +378,8 @@ function drawBill(){const o={qty:Math.max(1,parseInt($("o_qty").value)||1),sub:I
 ["o_disc","o_pay","o_ship"].forEach(i=>$(i).addEventListener("input",drawBill));
 $("o_pays").onclick=async e=>{const b=e.target.closest("[data-pt]");if(!b||!EDIT||!confirm("حذف هذي الدفعة؟ (تنحذف من الحسابات كمان)"))return;
   try{const r=await api("pay-del",{id:EDIT.id,t:Number(b.dataset.pt)});const i=O.findIndex(x=>x.id===r.order.id);if(i>=0)O[i]=r.order;EDIT=r.order;drawBill();drawOrders()}catch(er){alert(er.message)}};
-function getMeas(){const m={};document.querySelectorAll("#o_meas input").forEach(i=>{if(i.value.trim())m[i.name]=i.value.trim()});if($("o_mnotes").value.trim())m.notes=$("o_mnotes").value.trim();return m}
-function setMeas(m){document.querySelectorAll("#o_meas input").forEach(i=>i.value=m[i.name]||"");$("o_mnotes").value=m.notes||""}
+function getMeas(){return readMeas($("o_meas"))}function _oldGetMeas(){const m={};return m}
+function setMeas(m){$("o_meas").innerHTML=measHtml(m||{},false)}
 $("o_phone").addEventListener("change",async()=>{if(EDIT||ROLE==="staff")return;try{const r=await api("client-find",{phone:$("o_phone").value});if(!r.found){$("o_mhint").textContent="· عميل جديد";return}
   if(!$("o_name").value)$("o_name").value=r.name;const has=Object.keys(r.meas).length;if(has&&!Object.keys(getMeas()).length){setMeas(r.meas);$("o_mbox").open=true}
   $("o_mhint").textContent="· عميل قديم، ملف "+r.file+(has?" — عبّينا مقاساته المحفوظة":"")}catch(e){}});
@@ -442,8 +447,8 @@ const stamp=()=>new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Riyadh"});
 $("bk_json").onclick=async()=>{say("bk_msg","لحظة، أجمع البيانات…");try{const r=await api("backup");dl("Eleganza-نسخة-احتياطية-"+stamp()+".json",new Blob([JSON.stringify(r,null,1)],{type:"application/json"}));try{localStorage.setItem("elg_last_backup",Date.now())}catch(e){}say("bk_msg","نزلت النسخة ✓")}catch(er){say("bk_msg",er.message,true)}};
 $("bk_xl").onclick=async()=>{if(!window.XLSX){say("bk_msg","لحظة وجرب مرة ثانية",true);return}say("bk_msg","لحظة…");try{const d=(await api("backup")).data,X=window.XLSX,wb=X.utils.book_new();
   const ords=d.order||[],cnt={};ords.forEach(o=>{if(o.file)cnt[o.file]=(cnt[o.file]||0)+1});
-  const ws=X.utils.aoa_to_sheet([["رقم الملف","الاسم","الجوال","عدد الطلبات",...MF.map(m=>m[1]+" (سم)"),"ملاحظات المقاس","تاريخ المقاسات"],...(d.file||[]).sort((a,b)=>String(a.file).localeCompare(String(b.file))).map(f=>{const m=f.meas||{};return[f.file,f.name,f.phone,cnt[f.file]||0,...MF.map(x=>m[x[0]]||""),m.notes||"",f.measAt?new Date(f.measAt).toLocaleDateString("en-CA"):""]})]);
-  ws["!cols"]=[{wch:9},{wch:20},{wch:14},{wch:8},...MF.map(()=>({wch:10})),{wch:30},{wch:12}];X.utils.book_append_sheet(wb,ws,"العملاء والمقاسات");
+  const ws=X.utils.aoa_to_sheet([["رقم الملف","الاسم","الجوال","عدد الطلبات",...MF.flatMap(([k,l,n])=>Array.from({length:n},(_,i)=>l+(n>1?" "+(i+1):""))),"الأزرار","الحشوة","نوع الخياطة","ملاحظات المقاس","تاريخ المقاسات"],...(d.file||[]).sort((a,b)=>String(a.file).localeCompare(String(b.file))).map(f=>{const m=f.meas||{};return[f.file,f.name,f.phone,cnt[f.file]||0,...MKEYS.map(k=>m[k]||""),m.btn||"",m.pad||"",parseSty(m.sty).map(x=>x.s+(x.n?" ("+x.n+")":"")).join("، "),m.notes||"",f.measAt?new Date(f.measAt).toLocaleDateString("en-CA"):""]})]);
+  ws["!cols"]=[{wch:9},{wch:20},{wch:14},{wch:8},...MKEYS.map(()=>({wch:8})),{wch:10},{wch:8},{wch:20},{wch:30},{wch:12}];X.utils.book_append_sheet(wb,ws,"العملاء والمقاسات");
   const ws2=X.utils.aoa_to_sheet([["رقم الطلب","التاريخ","العميل","الجوال","الملف","الطلب","القماش","العدد","السعر","الخصم","المدفوع","المرحلة","استلمه","كود الدعوة"],...ords.sort((a,b)=>a.created-b.created).map(o=>[o.id,new Date(o.created).toLocaleDateString("en-CA"),o.name,o.phone,o.file||"",o.item,o.fabric||"",o.qty||1,o.unit||0,o.disc||0,(o.pays||[]).reduce((a,p)=>a+p.amount,0),STAGES[o.stage]||"",o.delivered?new Date(o.delivered).toLocaleDateString("en-CA"):"",o.ref||""])]);
   X.utils.book_append_sheet(wb,ws2,"كل الطلبات");wb.Workbook={Views:[{RTL:true}]};X.writeFile(wb,"Eleganza-العملاء-والمقاسات-"+stamp()+".xlsx");say("bk_msg","نزل الملف ✓")}catch(er){say("bk_msg",er.message,true)}};
 $("wp_go").onclick=async()=>{const groups=[...document.querySelectorAll(".wg:checked")].map(x=>x.value);
@@ -460,22 +465,40 @@ function applyRole(){const st=ROLE==="staff";document.querySelectorAll(".owner-l
   $("of").classList.toggle("hide",st);$("scf").classList.toggle("hide",st);$("setC").classList.toggle("hide",st);document.querySelector(".top h1").textContent=st?"صفحة الفريق · موظف":"صفحة الفريق · المدير";
   if(st){document.querySelectorAll(".tab").forEach(x=>x.setAttribute("aria-pressed",String(x.dataset.v==="orders")));["prefs","seats","gifts","acc","inv","emp"].forEach(v=>$(v).classList.add("hide"));$("orders").classList.remove("hide")}}
 /* المقاسات: المدير يضيف ويعدّل، والموظف يشوف بس */
-const MF=[["length","طول الثوب","سم"],["shoulder","الكتف","سم"],["chest","الصدر","سم"],["waist","الخصر","سم"],["hip","الورك","سم"],["sleeve","طول الكم","سم"],["arm","وسع الذراع","سم"],["neck","الرقبة","سم"],["cuff","الكبك / المعصم","سم"],["hem","وسع الذيل","سم"]];
+/* ===== المقاسات: كل مقاس له خانة أو أكثر ===== */
+const MF=[["len","الطول",2],["sh","الكتف",2],["slc","كم الكبك",3],["slp","كم السادة",3],["slm","وسط الكم",2],["mid","الوسط",2],["zar","الزرزور",2],["low","أسفل",1],["clp","الياقة السادة",2],["qal","القلاب",2],["col","الياقة",1],["hip","الهب",1],["kh","الخشتك",2]];
+const MCH=[["btn","الأزرار",["ظاهر","مخفي","مخفي بون","مخفي زرزور"]],["pad","الحشوة",["خفيف","وسط","عادي","دبل"]]];
+const STY=["سعودي","قطري","مبروم","سوداني","كويتي","بحريني","عماني","إماراتي"];
+const MKEYS=MF.flatMap(([k,,n])=>Array.from({length:n},(_,i)=>k+(i+1)));
+const parseSty=v=>String(v||"").split("|").filter(Boolean).map(x=>{const[a,...b]=x.split("~");return{s:a,n:b.join("~")}});
+function styRow(x,ro){return '<div class="sty"><select'+(ro?' disabled':'')+'>'+STY.map(o=>'<option'+(o===x.s?' selected':'')+'>'+o+'</option>').join("")+'</select><input class="stn" placeholder="ملاحظة" value="'+esc(x.n||"")+'"'+(ro?' readonly':'')+'>'+(ro?'':'<button type="button" class="sm r" data-sdel style="min-height:38px">×</button>')+'</div>'}
+function measHtml(m,ro){m=m||{};const sty=parseSty(m.sty);
+  return MF.map(([k,l,n])=>'<div class="mrow"><span>'+l+'</span><div class="mbx">'+Array.from({length:n},(_,i)=>'<input name="'+k+(i+1)+'" inputmode="decimal" dir="ltr" value="'+esc(m[k+(i+1)]||"")+'"'+(ro?' readonly':'')+'>').join("")+'</div></div>').join("")+
+  MCH.map(([k,l,opts])=>'<div class="mrow"><span>'+l+'</span><div class="chs mch" data-k="'+k+'">'+opts.map(o=>'<button type="button" class="ch'+(m[k]===o?' on':'')+'" data-mv="'+esc(o)+'"'+(ro?' disabled':'')+'>'+o+'</button>').join("")+'<input type="hidden" name="'+k+'" value="'+esc(m[k]||"")+'"></div></div>').join("")+
+  '<div class="mrow" style="align-items:start"><span>نوع الخياطة</span><div><div class="stys">'+(sty.length?sty:[{s:"سعودي",n:""}]).map(x=>styRow(x,ro)).join("")+'</div>'+(ro?'':'<button type="button" class="sm" data-sadd style="margin-top:6px">＋ إضافة نوع</button>')+'</div></div>'+
+  '<label style="display:block;margin-top:10px">ملاحظات<textarea name="notes" rows="2"'+(ro?' readonly':'')+'>'+esc(m.notes||"")+'</textarea></label>'}
+function readMeas(box){const m={};box.querySelectorAll(".mbx input,.mch input,textarea[name=notes]").forEach(i=>{const v=i.value.trim();if(v)m[i.name]=v});
+  const st=[...box.querySelectorAll(".stys .sty")].map(r=>{const s=r.querySelector("select").value,n=r.querySelector(".stn").value.trim().replace(/[|~]/g," ");return s+(n?"~"+n:"")});
+  if(st.length&&!(st.length===1&&st[0]==="سعودي"&&!Object.keys(m).length))m.sty=st.join("|");return m}
+function hasMeas(m){return MKEYS.some(k=>m[k])||m.btn||m.pad}
+document.addEventListener("click",e=>{const b=e.target.closest("[data-mv],[data-sadd],[data-sdel]");if(!b||b.disabled)return;
+  if(b.dataset.mv!=null){const w=b.closest(".mch"),inp=w.querySelector("input"),on=inp.value===b.dataset.mv;inp.value=on?"":b.dataset.mv;w.querySelectorAll("[data-mv]").forEach(x=>x.classList.toggle("on",!on&&x===b));return}
+  if(b.dataset.sadd!=null){b.parentNode.querySelector(".stys").insertAdjacentHTML("beforeend",styRow({s:"سعودي",n:""}));return}
+  if(b.dataset.sdel!=null){const L=b.closest(".stys");if(L.children.length>1)b.closest(".sty").remove();else{b.closest(".sty").querySelector(".stn").value="";b.closest(".sty").querySelector("select").value="سعودي"}}});
 let MFILE=null;
 async function openMeas(file){$("mform").innerHTML='<p class="mut">لحظة…</p>';$("msheet").classList.add("on");
   try{const r=await api("meas-get",{file});MFILE=r.file;const ro=!r.canEdit,m=r.meas||{};
     $("mform").innerHTML='<div class="row"><h2 style="flex:1;margin:0">مقاسات ملف '+esc(r.file)+'</h2><button class="sm" type="button" id="mclose">إغلاق</button></div><div class="mut">'+esc(r.name)+(r.measAt?' · آخر تعديل '+fmt(r.measAt):' · ما فيه مقاسات للحين')+(ro?' · للعرض فقط':'')+'</div>'+
-    '<div class="mgrid">'+MF.map(([k,l,u])=>'<label>'+l+'<input name="'+k+'" inputmode="decimal" dir="ltr" value="'+esc(m[k]||"")+'"'+(ro?' readonly':'')+'><span class="u">'+u+'</span></label>').join("")+'</div>'+
-    '<label>ملاحظات (شكل الكتف، الياقة المفضلة، أي تفاصيل)<textarea name="notes"'+(ro?' readonly':'')+'>'+esc(m.notes||"")+'</textarea></label>'+
+    '<div class="mbox" id="mBox">'+measHtml(m,ro)+'</div>'+
     '<div class="row">'+(ro?'':'<button class="btn" type="submit" style="flex:1">حفظ المقاسات</button>')+'<button class="sm" type="button" id="mprint">📄 PDF</button></div><div class="msg" id="mmsg" role="status"></div>';
-    $("mprint").onclick=()=>{const fd=new FormData($("mform")),mm={};for(const[k,v]of fd.entries())if(String(v).trim())mm[k]=String(v).trim();printDoc(measDoc({file:r.file,name:r.name},mm,null),"مقاسات-ملف-"+r.file)};
+    $("mprint").onclick=()=>{const mm=readMeas($("mBox"));printDoc(measDoc({file:r.file,name:r.name},mm,null),"مقاسات-ملف-"+r.file)};
     $("mclose").onclick=()=>$("msheet").classList.remove("on")}
   catch(er){$("mform").innerHTML='<div class="row"><p class="msg bad" style="flex:1">'+esc(er.message)+'</p><button class="sm" type="button" onclick="this.closest(\'.msheet\').classList.remove(\'on\')">إغلاق</button></div>'}}
-$("mform").onsubmit=async e=>{e.preventDefault();if(ROLE==="staff"||!MFILE)return;const fd=new FormData($("mform")),meas={};for(const[k,v]of fd.entries())meas[k]=String(v).trim();
+$("mform").onsubmit=async e=>{e.preventDefault();if(ROLE==="staff"||!MFILE)return;const meas=readMeas($("mBox"));
   say("mmsg","لحظة…");try{await api("meas-set",{file:MFILE,meas});say("mmsg","انحفظت المقاسات ✓")}catch(er){say("mmsg",er.message,true)}};
 $("msheet").onclick=e=>{if(e.target.id==="msheet")$("msheet").classList.remove("on")};
 $("mlf").onsubmit=e=>{e.preventDefault();const f=$("mlfn").value.replace(/\D/g,"");if(f)openMeas(f)};
-$("o_meas").innerHTML=MF.map(([k,l,u])=>'<label>'+l+'<input name="'+k+'" inputmode="decimal" dir="ltr"><span class="u">'+u+'</span></label>').join("");
+$("o_meas").innerHTML=measHtml({},false);
 /* الطباعة: فاتورة العميل وكرت المقاسات للخيّاط */
 const SHOP={name:"إليغانزا للخياطة الرجالية",city:"جدة",wa:"0575300170",site:"eleganza-tailor.com"};
 const dstr=t=>new Date(t||Date.now()).toLocaleDateString("ar-SA-u-ca-gregory-nu-latn",{timeZone:"Asia/Riyadh",year:"numeric",month:"long",day:"numeric"});
@@ -486,8 +509,9 @@ const TERMS="التعديل مجاناً خلال ٧ أيام من الاستل�
 function thobeRows(o,withPrice){const L=o.items&&o.items.length?o.items:[{fabric:o.fabric,color:"",qty:o.qty||1,price:o.unit||0,opts:{}}];
   return '<table class="tb"><thead><tr><th style="width:26px">#</th><th>القماش</th><th>اللون</th><th>المواصفات</th><th class="n">العدد</th>'+(withPrice?'<th class="n">سعر الثوب</th><th class="n">المجموع</th>':'')+'</tr></thead><tbody>'+
   L.map((x,i)=>'<tr><td class="n">'+(i+1)+'</td><td><b>'+esc(x.fabric||"—")+'</b></td><td>'+esc(x.color||"—")+'</td><td class="sp">'+(Object.entries(x.opts||{}).map(([k,v])=>'<span><i>'+esc(k)+'</i> '+esc(v)+'</span>').join("")||"—")+'</td><td class="n">'+(x.qty||1)+'</td>'+(withPrice?'<td class="n">'+sar(x.price||0)+'</td><td class="n">'+sar((x.qty||1)*(x.price||0))+'</td>':'')+'</tr>').join("")+'</tbody></table>'}
-function measBlock(m){const has=MF.some(([k])=>m[k]);
-  return '<h3 class="sh">المقاسات <small>(سم)</small></h3><div class="mg">'+MF.map(([k,l])=>'<div><span>'+l+'</span><b dir="ltr">'+esc(m[k]||"—")+'</b></div>').join("")+'</div>'+(has?'':'<p class="mut" style="margin:4px 0 0">ما فيه مقاسات محفوظة لهالملف.</p>')}
+function measBlock(m){m=m||{};const sty=parseSty(m.sty);
+  return '<h3 class="sh">المقاسات</h3><table class="mt">'+MF.map(([k,l,n])=>'<tr><th>'+l+'</th>'+Array.from({length:3},(_,i)=>i<n?'<td>'+esc(m[k+(i+1)]||"")+'</td>':'<td class="x"></td>').join("")+'</tr>').join("")+'</table>'+
+  '<div class="mc">'+MCH.map(([k,l])=>'<span><i>'+l+':</i> <b>'+esc(m[k]||"—")+'</b></span>').join("")+'<span><i>نوع الخياطة:</i> <b>'+(sty.length?sty.map(x=>esc(x.s)+(x.n?' <small>('+esc(x.n)+')</small>':'')).join("، "):"سعودي")+'</b></span></div>'}
 function notesBlock(...ns){const t=ns.filter(Boolean);return '<h3 class="sh">ملاحظات</h3><div class="nb">'+(t.length?t.map(x=>'<p>'+esc(x)+'</p>').join(""):'')+'<div class="ln"></div><div class="ln"></div>'+(t.length?'':'<div class="ln"></div>')+'</div>'}
 function docHead(title,no){return '<div class="dh"><div class="br"><img src="'+(LOGO||location.origin+"/img/logo-crown.png")+'" alt="إليغانزا"><small>للخياطة الرجالية<br>جدة</small></div><div class="tt"><h2>'+title+'</h2><small>'+no+'</small></div></div>'}
 function infoGrid(o,extra){return '<div class="ig4"><div><span>اسم العميل</span><b>'+esc(o.name)+'</b></div><div><span>رقم الملف</span><b dir="ltr">'+esc(o.file||"—")+'</b></div><div><span>تاريخ الاستلام</span><b>'+dstr(o.created)+'</b></div><div><span>موعد التسليم</span><b>'+(o.due?dstr(o.due+"T12:00:00Z"):"—")+'</b></div>'+(extra||"")+'</div>'}
@@ -497,7 +521,7 @@ function invDoc(o,m){const b=billOf(o),sub=o.sub!=null?o.sub:(o.qty||1)*(o.unit|
   '<div class="tot"><div class="tl">'+(o.pays||[]).map(p=>'<div class="mut">دفعة '+dstr(p.t)+' · '+esc(p.method)+' · '+sar(p.amount)+'</div>').join("")+'</div><table>'+
   '<tr><td>المجموع</td><td class="n">'+sar(sub)+'</td></tr>'+(o.disc?'<tr><td>'+(DW[o.discWhy]||"خصم")+'</td><td class="n">− '+sar(o.disc)+'</td></tr>':'')+(o.ship?'<tr><td>التوصيل</td><td class="n">'+sar(o.ship)+'</td></tr>':'')+
   '<tr class="g"><td>الإجمالي</td><td class="n">'+sar(b.total)+'</td></tr><tr><td>المدفوع</td><td class="n">'+sar(b.paid)+'</td></tr><tr class="g"><td>المتبقي</td><td class="n">'+sar(b.left)+'</td></tr></table></div>'+
-  measBlock(m)+notesBlock(o.pnote,m.notes)+
+  notesBlock(o.pnote)+
   '<div class="ft"><div><b>شكراً لثقتك بإليغانزا 🤍</b><small>تابع ثوبك من التطبيق: '+SHOP.site+'/app · ادخل برقم ملفك وآخر ٤ أرقام من جوالك</small><small>واتساب '+SHOP.wa+' · '+SHOP.site+'</small><small class="tm">'+TERMS+'</small></div><div class="qrs"><div class="qr">'+qrSvg("https://"+SHOP.site)+'<small>زور موقعنا</small></div><div class="qr">'+qrSvg("https://"+SHOP.site+"/thobe/?c="+o.cert)+'<small>شهادة ميلاد ثوبك</small></div></div></div></div>'}
 function measDoc(c,m,o){
   return '<div class="doc">'+docHead("كرت الخيّاط",o?"طلب "+esc(o.id):"ملف "+esc(c.file))+
