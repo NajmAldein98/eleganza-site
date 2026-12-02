@@ -654,6 +654,8 @@ export default async (req: Request, context: Context) => {
     } else bill.ref = "";
     // من أين عرفنا العميل (لقياس التسويق)
     bill.src = ["انستقرام","تيك توك","سناب شات","قوقل ماب","الموقع","صديق أو قريب","مرّ من المحل","عميل قديم","أخرى"].includes(o.src) ? o.src : "";
+    // تفاصيل «أخرى»: للمدير فقط (ما ترجع أبداً في ردّ الموظفين)
+    bill.srcOther = bill.src === "أخرى" ? str(o.srcOther, 80) : "";
     const items = cleanItems(o.items);
     if (items.length) {
       bill.qty = items.reduce((a, x) => a + x.qty, 0);

@@ -170,7 +170,7 @@ function reportCard(m){const mk=A.day.slice(0,7),ords=A.orders.filter(o=>new Dat
   ${lead!==null?`<div>متوسط مدة التفصيل <b>${lead}</b> يوم (من الاستلام لين جاهز)</div>`:""}
   ${topF.length?`<div>أكثر الأقمشة طلباً: ${topF.map(([f,n])=>"<b>"+esc(f)+"</b> ("+n+")").join("، ")}</div>`:""}
   ${(()=>{const S={};ords.forEach(o=>{const k=o.src||"غير محدد";S[k]=S[k]||{n:0,v:0};S[k].n++;S[k].v+=billT(o)});const R=Object.entries(S).sort((a,b)=>b[1].v-a[1].v);
-    return R.length?`<div style="border-top:1px solid var(--line);padding-top:8px;margin-top:4px"><b>📣 من أين جانا العملاء</b>${R.map(([k,x])=>`<div class="mut" style="font-size:14px">${esc(k)}: ${x.n} طلب · ${money(x.v)}</div>`).join("")}</div>`:""})()}
+    return R.length?`<div style="border-top:1px solid var(--line);padding-top:8px;margin-top:4px"><b>📣 من أين جانا العملاء</b>${R.map(([k,x])=>`<div class="mut" style="font-size:14px">${esc(k)}: ${x.n} طلب · ${money(x.v)}</div>`).join("")}${(()=>{const T={};ords.forEach(o=>{if(o.src==="أخرى"&&o.srcOther){const t=o.srcOther.trim();T[t]=(T[t]||0)+1}});const L=Object.entries(T).sort((a,b)=>b[1]-a[1]);return L.length?`<div class="mut" style="font-size:13px;margin-top:4px;padding-inline-start:10px">«أخرى» بالتفصيل: ${L.map(([t,n])=>esc(t)+(n>1?" ("+n+")":"")).join("، ")}</div>`:""})()}</div>`:""})()}
   ${bestD?`<div>أقوى يوم في الأسبوع: <b>${bestD[0]}</b> (${money(bestD[1])})</div>`:""}</div></div>`}
 async function load(){if(ST().role()!=="owner"){$("accRoot").innerHTML='<p class="mut">الحسابات للمدير فقط.</p>';return}
   $("accRoot").innerHTML=css+'<p class="mut">لحظة…</p>';try{await loadMonth();draw()}catch(e){$("accRoot").innerHTML=css+'<p class="msg bad">'+esc(e.message)+'</p>'}}
