@@ -656,7 +656,9 @@ export default async (req: Request, context: Context) => {
   if (action === "settings-get") return json(req, { settings: await settings() });
   if (action === "settings-set") {
     const v = { review: str(body.review, 300), refFriend: str(body.refFriend, 120), refReward: str(body.refReward, 160),
-      loyal6: Math.max(0, Math.min(100, Number(body.loyal6) || 0)), refAmt: money2(body.refAmt), ship: money2(body.ship), shipPer: Math.max(1, Math.min(50, parseInt(body.shipPer) || 5)) };
+      loyal6: Math.max(0, Math.min(100, Number(body.loyal6) || 0)), refAmt: money2(body.refAmt), ship: money2(body.ship), shipPer: Math.max(1, Math.min(50, parseInt(body.shipPer) || 5)),
+      seller: str(body.seller, 120), vatNo: String(body.vatNo || "").replace(/\D/g, "").slice(0, 15) };
+    if (v.vatNo && !/^3\d{13}3$/.test(v.vatNo)) return err(req, "الرقم الضريبي لازم ١٥ رقم يبدأ وينتهي بـ 3");
     if (v.review && !/^https:\/\//.test(v.review)) return err(req, "رابط التقييم لازم يبدأ بـ https://");
     await s.setJSON("config/settings", v); return json(req, { settings: await settings() });
   }
