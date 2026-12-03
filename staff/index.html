@@ -198,7 +198,7 @@ body.pdoc{background:#fff!important}body.pdoc>*:not(#prt){display:none!important
       <div style="margin-top:14px;border-top:1px solid var(--line);padding-top:12px"><b>💾 النسخة الاحتياطية</b><p class="mut" style="font-size:13px;margin:4px 0 8px">نزّلها كل أسبوع واحفظها في جوجل درايف أو الإيميل. فيها كل الطلبات والمقاسات والحسابات والمخزون والموظفين.</p>
         <div class="row" style="flex-wrap:wrap"><button class="sm g" type="button" id="bk_json">⬇️ نسخة كاملة (ملف بيانات)</button><button class="sm" type="button" id="bk_xl">⬇️ Excel العملاء والمقاسات</button></div><div class="msg" id="bk_msg"></div></div>
       <div style="margin-top:14px;border-top:1px solid var(--line);padding-top:12px"><b>📥 استيراد العملاء</b><p class="mut" style="font-size:13px;margin:4px 0 8px">ارفع ملف العملاء اللي جهزه لك Claude. يضيف ملفات جديدة بس، وأي جوال موجود يتخطاه.</p>
-        <label class="sm g" style="display:inline-flex;cursor:pointer">📂 اختر الملف<input type="file" id="imp_f" accept=".json,application/json" style="display:none"></label><div class="msg" id="imp_msg"></div></div>
+        <label class="sm g" style="display:inline-flex;cursor:pointer">📂 اختر الملف<input type="file" id="imp_f" accept=".json,.html,.htm,.md,.txt,application/json,text/html,text/plain" style="display:none"></label><div class="msg" id="imp_msg"></div></div>
 
     </div>
     <form class="card owner-only" id="scf" style="margin-top:16px">
@@ -510,7 +510,10 @@ $("waC").ontoggle=function(){if(this.open)waLoad()};
 $("wa_setup").onclick=async()=>{say("wa_msg","لحظة…");try{const r=(await api("wa-setup")).results;say("wa_msg",r.map(x=>(x.ok?"✓ ":"✗ ")+x.label+(x.msg?" ("+x.msg+")":"")).join(" · "),r.some(x=>!x.ok));waLoad()}catch(er){say("wa_msg",er.message,true)}};
 $("wa_test").onclick=async()=>{say("wa_msg","لحظة…");try{await api("wa-test",{phone:$("wa_tp").value});say("wa_msg","انرسلت ✓ شيّك واتسابك")}catch(er){say("wa_msg",er.message,true)}};
 $("imp_f").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;let rows;
-  try{rows=JSON.parse(await f.text());if(!Array.isArray(rows))rows=rows.rows;if(!Array.isArray(rows)||!rows.length)throw 0}catch{say("imp_msg","الملف غير صالح",true);return}
+  /* يقبل الملف JSON أو محفوظ HTML / Markdown من تطبيق Claude */
+  const grab=t=>{try{return JSON.parse(t)}catch{}const a=t.indexOf("[{"),b=t.lastIndexOf("}]");try{return a>=0&&b>a?JSON.parse(t.slice(a,b+2)):null}catch{return null}};
+  try{const t=await f.text();rows=grab(t);if(!rows){const d=new DOMParser().parseFromString(t,"text/html");rows=grab(d.body?d.body.textContent:"")}
+    if(rows&&!Array.isArray(rows))rows=rows.rows;if(!Array.isArray(rows)||!rows.length)throw 0}catch{say("imp_msg","الملف غير صالح، تأكد إنه ملف العملاء",true);return}
   const nm=rows.reduce((a,r)=>a+(r.members||[]).length,0);
   if(!confirm("استيراد "+rows.length+" ملف عميل ("+nm+" شخص إضافي داخل الملفات)؟\nيضيف بس، وما يغيّر أي ملف موجود."))return;
   let made=0,exist=0,bad=0,from=0,to=0;
