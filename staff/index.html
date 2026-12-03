@@ -137,7 +137,7 @@ body.pdoc{background:#fff!important}body.pdoc>*:not(#prt){display:none!important
 </div>
 <main>
   <section id="orders">
-    <div class="card" id="csC" style="margin-bottom:12px"><input id="cs_q" type="search" placeholder="🔍 ابحث عن عميل: الاسم أو الجوال أو رقم الملف" autocomplete="off" style="width:100%;font-size:17px"><div id="cs_r"></div></div>
+    <div class="card" id="csC" style="margin-bottom:12px"><form id="cs_f" class="row" style="gap:8px;margin:0" onsubmit="return false"><input id="cs_q" type="search" enterkeyhint="search" placeholder="🔍 ابحث عن عميل: الاسم أو الجوال أو رقم الملف" autocomplete="off" style="flex:1;min-width:0;font-size:17px"><button type="submit" class="g" id="cs_go" style="min-width:96px">🔍 بحث</button></form><div class="mut" id="cs_st" style="font-size:12.5px;margin-top:4px"></div><div id="cs_r"></div></div>
     <div id="appReq" style="margin-bottom:12px"></div>
     <form class="card" id="of">
       <h2 id="ofT">طلب جديد</h2>
@@ -285,7 +285,7 @@ let COSTS={labor:0,extras:0};
 function costOf(o){if(o.cost)return{...o.cost,est:false};const it=INVL.find(i=>i.name===o.fabric),q=o.qty||1;return{fab:(o.invM||0)*(it&&it.cost||0),lab:q*(COSTS.labor||0),ext:q*(COSTS.extras||0),est:true}}
 function profitOf(o){const b=billOf(o),c=costOf(o),cost=c.fab+c.lab+c.ext;return{total:b.total,cost,profit:Math.round((b.total-cost)*100)/100,margin:b.total?Math.round((b.total-cost)/b.total*100):0,c}}
 let SET={};
-async function loadOrders(){try{const r=await api("orders");O=r.orders;if(r.costs)COSTS=r.costs;if(r.settings){SET=r.settings;fillSet()}drawOrders();if(ROLE==="owner"&&!window.__peeked&&window.ACC){window.__peeked=1;ACC.peek()}}catch(e){say("om",e.message,true)}
+async function loadOrders(){if(ROLE==="owner")setTimeout(loadCidx,300);try{const r=await api("orders");O=r.orders;if(r.costs)COSTS=r.costs;if(r.settings){SET=r.settings;fillSet()}drawOrders();if(ROLE==="owner"&&!window.__peeked&&window.ACC){window.__peeked=1;ACC.peek()}}catch(e){say("om",e.message,true)}
   if(ROLE!=="staff"){try{ELGINV((await api("inv-list")).items)}catch(e){}loadReqs();drawCamp()}}
 /* طلبات من التطبيق (اطلب بدون زيارة) */
 let RQ=[],CONV=null;const RQS={new:"جديد",confirmed:"تأكد مع العميل",done:"صار طلب",rejected:"مرفوض"};
@@ -346,7 +346,8 @@ $("o_meas").addEventListener("input",()=>{MDIRTY=true});$("o_meas").addEventList
 /* البحث فوري: قائمة العملاء كلها تنحمّل مرة وتنحفظ بالجهاز، والفلترة تصير مع كل حرف */
 let CIDX=null,CIDXP=null;try{CIDX=JSON.parse(localStorage.getItem("elg_cidx")||"null")}catch{}
 const arN=t=>String(t||"").toLowerCase().replace(/[أإآا]/g,"ا").replace(/ى/g,"ي").replace(/ة/g,"ه").replace(/[\u064B-\u0652ـ]/g,"").replace(/\s+/g," ").trim();
-function loadCidx(){return CIDXP||(CIDXP=api("clients-index",{}).then(r=>{CIDX=r.clients;try{localStorage.setItem("elg_cidx",JSON.stringify(CIDX))}catch{}CIDXP=null;csRun()}).catch(e=>{CIDXP=null;if(!CIDX)$("cs_r").innerHTML='<p class="msg bad">'+esc(e.message)+'</p>'}))}
+function cidxSt(){const st=$("cs_st");if(st)st.textContent=CIDX?num(CIDX.length)+" عميل جاهزين للبحث":"⏳ أجهّز قائمة العملاء… (أول مرة بس)"}
+function loadCidx(){cidxSt();return CIDXP||(CIDXP=api("clients-index",{}).then(r=>{if(r.partial){if(!CIDX||r.clients.length>CIDX.length)CIDX=r.clients;const st=$("cs_st");if(st)st.textContent="⏳ أجهّز قائمة العملاء… "+num(r.clients.length);CIDXP=null;setTimeout(loadCidx,200);csRun();return}CIDX=r.clients;cidxSt();try{localStorage.setItem("elg_cidx",JSON.stringify(CIDX))}catch{}CIDXP=null;csRun()}).catch(e=>{CIDXP=null;if(!CIDX)$("cs_r").innerHTML='<p class="msg bad">'+esc(e.message)+'</p>'}))}
 const tk=(nm,n)=>{const W=nm.split(" ");return n.split(" ").every(t=>W.some(w=>w.startsWith(t)))};
 function csFind(q){const d=q.replace(/\D/g,""),n=arN(q),R=[];
   for(const c of CIDX||[]){const nm=arN(c.name),ms=c.members.map(m=>arN(m.name));let sc=-1;
@@ -355,7 +356,8 @@ function csFind(q){const d=q.replace(/\D/g,""),n=arN(q),R=[];
     if(sc>=0)R.push([sc,c])}
   return R.sort((a,b)=>a[0]-b[0]||a[1].name.localeCompare(b[1].name,"ar")).slice(0,30).map(x=>x[1])}
 function csRun(){const q=$("cs_q").value.trim();if(!q){$("cs_r").innerHTML="";return}if(!CIDX){$("cs_r").innerHTML='<p class="mut">لحظة، أجهّز قائمة العملاء…</p>';loadCidx();return}CS=csFind(q);csDraw()}
-$("cs_q").addEventListener("input",csRun);$("cs_q").addEventListener("focus",()=>loadCidx());
+$("cs_q").addEventListener("input",csRun);$("cs_q").addEventListener("focus",()=>{if(!CIDX)loadCidx()});
+$("cs_f").addEventListener("submit",e=>{e.preventDefault();$("cs_q").blur();csRun()});
 async function csSearch(){await loadCidx();csRun()}
 function csDraw(open){$("cs_r").innerHTML=CS.length?CS.map(c=>{const ppl=[{id:"",name:c.name,hasMeas:c.hasMeas,main:1}].concat(c.members);
   return '<div class="csr" data-f="'+esc(c.file)+'"><div class="row" style="flex-wrap:wrap;gap:6px"><b style="font-size:17px">'+esc(c.name)+'</b><span class="pill">ملف '+esc(c.file)+'</span><span class="mut" dir="ltr">'+esc(c.phone)+'</span><span class="mut" style="font-size:13px">'+(c.orders?num(c.orders)+" طلب · آخر طلب "+fmt(c.last):"ما له طلبات")+'</span></div>'+
