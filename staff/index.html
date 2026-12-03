@@ -197,6 +197,8 @@ body.pdoc{background:#fff!important}body.pdoc>*:not(#prt){display:none!important
       </details>
       <div style="margin-top:14px;border-top:1px solid var(--line);padding-top:12px"><b>💾 النسخة الاحتياطية</b><p class="mut" style="font-size:13px;margin:4px 0 8px">نزّلها كل أسبوع واحفظها في جوجل درايف أو الإيميل. فيها كل الطلبات والمقاسات والحسابات والمخزون والموظفين.</p>
         <div class="row" style="flex-wrap:wrap"><button class="sm g" type="button" id="bk_json">⬇️ نسخة كاملة (ملف بيانات)</button><button class="sm" type="button" id="bk_xl">⬇️ Excel العملاء والمقاسات</button></div><div class="msg" id="bk_msg"></div></div>
+      <div style="margin-top:14px;border-top:1px solid var(--line);padding-top:12px"><b>📥 استيراد العملاء</b><p class="mut" style="font-size:13px;margin:4px 0 8px">ارفع ملف العملاء اللي جهزه لك Claude. يضيف ملفات جديدة بس، وأي جوال موجود يتخطاه.</p>
+        <label class="sm g" style="display:inline-flex;cursor:pointer">📂 اختر الملف<input type="file" id="imp_f" accept=".json,application/json" style="display:none"></label><div class="msg" id="imp_msg"></div></div>
 
     </div>
     <form class="card owner-only" id="scf" style="margin-top:16px">
@@ -507,6 +509,15 @@ async function waLoad(){try{const r=await api("wa-status");if(!r.ready){$("wa_st
 $("waC").ontoggle=function(){if(this.open)waLoad()};
 $("wa_setup").onclick=async()=>{say("wa_msg","لحظة…");try{const r=(await api("wa-setup")).results;say("wa_msg",r.map(x=>(x.ok?"✓ ":"✗ ")+x.label+(x.msg?" ("+x.msg+")":"")).join(" · "),r.some(x=>!x.ok));waLoad()}catch(er){say("wa_msg",er.message,true)}};
 $("wa_test").onclick=async()=>{say("wa_msg","لحظة…");try{await api("wa-test",{phone:$("wa_tp").value});say("wa_msg","انرسلت ✓ شيّك واتسابك")}catch(er){say("wa_msg",er.message,true)}};
+$("imp_f").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;let rows;
+  try{rows=JSON.parse(await f.text());if(!Array.isArray(rows))rows=rows.rows;if(!Array.isArray(rows)||!rows.length)throw 0}catch{say("imp_msg","الملف غير صالح",true);return}
+  const nm=rows.reduce((a,r)=>a+(r.members||[]).length,0);
+  if(!confirm("استيراد "+rows.length+" ملف عميل ("+nm+" شخص إضافي داخل الملفات)؟\nيضيف بس، وما يغيّر أي ملف موجود."))return;
+  let made=0,exist=0,bad=0,from=0,to=0;
+  for(let i=0;i<rows.length;i+=50){say("imp_msg","جاري الاستيراد… "+Math.min(i+50,rows.length)+" من "+rows.length+" — لا تسكّر الصفحة");
+    let r,t=0;for(;;){try{r=await api("clients-import",{rows:rows.slice(i,i+50)});break}catch(er){if(++t>=3){say("imp_msg","وقف عند "+i+" من "+rows.length+": "+er.message+". اختر نفس الملف مرة ثانية ويكمل من مكانه.",true);return}await new Promise(z=>setTimeout(z,1500))}}
+    made+=r.made;exist+=r.exist;bad+=r.bad;if(r.from&&!from)from=r.from;if(r.to)to=r.to}
+  say("imp_msg","✓ انضاف "+made+" ملف"+(made?" (من "+from+" إلى "+to+")":"")+(exist?" · "+exist+" موجود من قبل وتخطيته":"")+(bad?" · "+bad+" رقم غير صالح":""))};
 $("bk_json").onclick=async()=>{say("bk_msg","لحظة، أجمع البيانات…");try{const r=await api("backup");dl("Eleganza-نسخة-احتياطية-"+stamp()+".json",new Blob([JSON.stringify(r,null,1)],{type:"application/json"}));try{localStorage.setItem("elg_last_backup",Date.now())}catch(e){}say("bk_msg","نزلت النسخة ✓")}catch(er){say("bk_msg",er.message,true)}};
 $("bk_xl").onclick=async()=>{if(!window.XLSX){say("bk_msg","لحظة وجرب مرة ثانية",true);return}say("bk_msg","لحظة…");try{const d=(await api("backup")).data,X=window.XLSX,wb=X.utils.book_new();
   const ords=d.order||[],cnt={};ords.forEach(o=>{if(o.file)cnt[o.file]=(cnt[o.file]||0)+1});

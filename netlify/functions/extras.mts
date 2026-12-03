@@ -387,6 +387,32 @@ export default async (req: Request, context: Context) => {
     const r = await update<CFile>("file/" + str(body.file, 8), (x) => { x.members = (x.members || []).filter((y) => y.id !== str(body.member, 8)); });
     return typeof r === "string" ? err(req, r) : json(req, { ok: true });
   }
+  /* ===== استيراد العملاء القدامى (للمدير): ملف لكل جوال، والباقين أشخاص داخله. يضيف بس، ما يغيّر الموجود ===== */
+  if (action === "clients-import") {
+    const rows = Array.isArray(body.rows) ? body.rows.slice(0, 60) : [];
+    let last = Number(await s.get("config/file-last")) || 10000;
+    let made = 0, exist = 0, bad = 0; const first = last + 1;
+    for (const r of rows) {
+      const phone = normPhone(r && r.phone), name = str(r && r.name, 40);
+      if (!phone || name.length < 2) { bad++; continue; }
+      const ik = "filephone/" + hkey(phone);
+      if (await s.get(ik)) { exist++; continue; }
+      const members: Member[] = (Array.isArray(r.members) ? r.members : []).map((x: unknown) => str(x, 40)).filter((x: string) => x.length >= 2).slice(0, 15)
+        .map((x: string) => ({ id: rid(5), name: x, meas: {}, created: Date.now() }));
+      let ok = false;
+      for (let i = 0; i < 30 && !ok; i++) {
+        const n = String(++last);
+        const rec: CFile = { file: n, name, phone, created: Date.now(), ...(members.length ? { members } : {}) };
+        if ((await s.setJSON("file/" + n, rec, { onlyIfNew: true })).modified) {
+          if ((await s.set(ik, n, { onlyIfNew: true })).modified) ok = true; else { await s.delete("file/" + n); exist++; break; }
+        }
+      }
+      if (ok) made++;
+    }
+    const cur = Number(await s.get("config/file-last")) || 0;
+    await s.set("config/file-last", String(Math.max(cur, last)));
+    return json(req, { made, exist, bad, from: made ? first : 0, to: made ? last : 0 });
+  }
   /* ===== الحسابات اليومية (للمدير فقط) ===== */
   if (action === "acc-add" || action === "acc-update") {
     const e = body.entry || {};
