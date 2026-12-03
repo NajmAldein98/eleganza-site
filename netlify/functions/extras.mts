@@ -138,6 +138,20 @@ async function listJSON<T>(prefix: string): Promise<T[]> {
   const all = await Promise.all(blobs.map((b) => s.get(b.key, { type: "json" })));
   return all.filter(Boolean) as T[];
 }
+// فهرس مختصر محفوظ: يقرأ بس الملفات اللي تغيّرت من آخر مرة (حسب etag)، عشان البحث يكون سريع
+async function cachedIndex<T, V>(prefix: string, idxKey: string, map: (x: T) => V): Promise<V[]> {
+  const s = db(); const blobs: { key: string; etag: string }[] = [];
+  for await (const page of s.list({ prefix, paginate: true })) blobs.push(...page.blobs);
+  const old = ((await s.get(idxKey, { type: "json" })) || {}) as Record<string, { e: string; v: V }>;
+  const next: Record<string, { e: string; v: V }> = {}; const need: { key: string; etag: string }[] = [];
+  for (const b of blobs) { const o = old[b.key]; if (o && o.e === b.etag) next[b.key] = o; else need.push(b); }
+  for (let i = 0; i < need.length; i += 50) {
+    const got = await Promise.all(need.slice(i, i + 50).map((b) => s.get(b.key, { type: "json" })));
+    got.forEach((x, j) => { if (x) next[need[i + j].key] = { e: need[i + j].etag, v: map(x as T) }; });
+  }
+  if (need.length || Object.keys(old).length !== blobs.length) await s.setJSON(idxKey, next);
+  return Object.values(next).map((x) => x.v);
+}
 async function update<T>(key: string, fn: (x: T) => string | void): Promise<T | string> {
   const s = db();
   for (let i = 0; i < 5; i++) {
@@ -366,6 +380,14 @@ export default async (req: Request, context: Context) => {
     return typeof r === "string" ? err(req, r) : json(req, { ok: true, ...person(r, mid) });
   }
   /* ===== البحث عن عميل: بالاسم أو الجوال أو رقم الملف (يشمل أفراد الملف) ===== */
+  if (action === "clients-index") {
+    const files = await cachedIndex<CFile, any>("file/", "idx/files", (f) => ({ file: f.file, name: f.name, phone: f.phone, hasMeas: !!(f.meas && Object.keys(f.meas).length),
+      members: (f.members || []).map((m) => ({ id: m.id, name: m.name, hasMeas: !!(m.meas && Object.keys(m.meas).length) })) }));
+    const ords = await cachedIndex<Order, any>("order/", "idx/orders", (o) => ({ f: o.file || "", t: o.created }));
+    const cnt: Record<string, { n: number; l: number }> = {};
+    for (const o of ords) if (o.f) { const c = (cnt[o.f] = cnt[o.f] || { n: 0, l: 0 }); c.n++; c.l = Math.max(c.l, o.t || 0); }
+    return json(req, { clients: files.map((f: any) => ({ ...f, orders: cnt[f.file]?.n || 0, last: cnt[f.file]?.l || null })) });
+  }
   if (action === "clients-search") {
     const q = str(body.q, 40).trim(); if (!q) return json(req, { clients: [] });
     const digits = q.replace(/\D/g, ""), ql = q.toLowerCase();

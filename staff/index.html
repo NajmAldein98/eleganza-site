@@ -343,8 +343,20 @@ function fillForm(o){$("o_id").value=o?o.id:"";["name","phone","item","fabric","
 let CUR=null,MDIRTY=false,CS=[];
 $("o_meas").addEventListener("input",()=>{MDIRTY=true});$("o_meas").addEventListener("click",e=>{if(e.target.closest("button"))MDIRTY=true});
 /* ===== البحث عن عميل ===== */
-let csT=0;$("cs_q").addEventListener("input",()=>{clearTimeout(csT);const q=$("cs_q").value.trim();if(!q){$("cs_r").innerHTML="";return}csT=setTimeout(()=>csSearch(q),300)});
-async function csSearch(q){try{const r=await api("clients-search",{q});if($("cs_q").value.trim()!==q)return;CS=r.clients;csDraw()}catch(e){$("cs_r").innerHTML='<p class="msg bad">'+esc(e.message)+'</p>'}}
+/* البحث فوري: قائمة العملاء كلها تنحمّل مرة وتنحفظ بالجهاز، والفلترة تصير مع كل حرف */
+let CIDX=null,CIDXP=null;try{CIDX=JSON.parse(localStorage.getItem("elg_cidx")||"null")}catch{}
+const arN=t=>String(t||"").toLowerCase().replace(/[أإآا]/g,"ا").replace(/ى/g,"ي").replace(/ة/g,"ه").replace(/[\u064B-\u0652ـ]/g,"").replace(/\s+/g," ").trim();
+function loadCidx(){return CIDXP||(CIDXP=api("clients-index",{}).then(r=>{CIDX=r.clients;try{localStorage.setItem("elg_cidx",JSON.stringify(CIDX))}catch{}CIDXP=null;csRun()}).catch(e=>{CIDXP=null;if(!CIDX)$("cs_r").innerHTML='<p class="msg bad">'+esc(e.message)+'</p>'}))}
+const tk=(nm,n)=>{const W=nm.split(" ");return n.split(" ").every(t=>W.some(w=>w.startsWith(t)))};
+function csFind(q){const d=q.replace(/\D/g,""),n=arN(q),R=[];
+  for(const c of CIDX||[]){const nm=arN(c.name),ms=c.members.map(m=>arN(m.name));let sc=-1;
+    if(d&&d===q.replace(/\s/g,"")){if(c.file===d)sc=0;else if(d.length>=3&&(c.file.startsWith(d)||c.phone.replace(/\D/g,"").includes(d)))sc=1}
+    if(sc<0&&n){if(nm.startsWith(n))sc=2;else if(tk(nm,n))sc=3;else if(ms.some(m=>m.startsWith(n)||tk(m,n)))sc=4;else if(nm.includes(n)||ms.some(m=>m.includes(n)))sc=5}
+    if(sc>=0)R.push([sc,c])}
+  return R.sort((a,b)=>a[0]-b[0]||a[1].name.localeCompare(b[1].name,"ar")).slice(0,30).map(x=>x[1])}
+function csRun(){const q=$("cs_q").value.trim();if(!q){$("cs_r").innerHTML="";return}if(!CIDX){$("cs_r").innerHTML='<p class="mut">لحظة، أجهّز قائمة العملاء…</p>';loadCidx();return}CS=csFind(q);csDraw()}
+$("cs_q").addEventListener("input",csRun);$("cs_q").addEventListener("focus",()=>loadCidx());
+async function csSearch(){await loadCidx();csRun()}
 function csDraw(open){$("cs_r").innerHTML=CS.length?CS.map(c=>{const ppl=[{id:"",name:c.name,hasMeas:c.hasMeas,main:1}].concat(c.members);
   return '<div class="csr" data-f="'+esc(c.file)+'"><div class="row" style="flex-wrap:wrap;gap:6px"><b style="font-size:17px">'+esc(c.name)+'</b><span class="pill">ملف '+esc(c.file)+'</span><span class="mut" dir="ltr">'+esc(c.phone)+'</span><span class="mut" style="font-size:13px">'+(c.orders?num(c.orders)+" طلب · آخر طلب "+fmt(c.last):"ما له طلبات")+'</span></div>'+
   ppl.map(p=>'<div class="row csp"><span style="flex:1">'+(p.main?"👤 ":"👶 ")+esc(p.name)+(p.main?' <span class="mut" style="font-size:12px">(صاحب الملف)</span>':'')+(p.hasMeas?' <span class="pill ok" style="font-size:12px">مقاسات ✓</span>':'')+'</span><button class="sm g" type="button" data-cnew="'+esc(c.file)+'" data-cm="'+esc(p.id)+'">＋ طلب جديد</button>'+(p.main?'':'<button class="sm r" type="button" data-cmdel="'+esc(c.file)+'" data-cm="'+esc(p.id)+'" data-cn="'+esc(p.name)+'" style="min-height:34px">×</button>')+'</div>').join("")+
