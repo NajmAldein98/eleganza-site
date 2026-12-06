@@ -84,7 +84,7 @@ function cleanItems(v: unknown) {
   if (!Array.isArray(v)) return [];
   return v.slice(0, 20).map((x: any) => {
     const opts: Record<string, string> = {};
-    for (const [k, val] of Object.entries(x?.opts || {}).slice(0, 12)) { const kk = str(k, 30), vv = str(val, 30); if (kk && vv) opts[kk] = vv; }
+    for (const [k, val] of Object.entries(x?.opts || {}).slice(0, 20)) { const kk = str(k, 30), vv = str(val, 30); if (kk && vv) opts[kk] = vv; }
     return { kind: str(x?.kind, 20), note: str(x?.note, 200), fabric: str(x?.fabric, 60), color: str(x?.color, 30), qty: Math.max(1, Math.min(99, parseInt(x?.qty) || 1)), price: money2(x?.price), meters: Math.round(Math.max(0, Math.min(9999, Number(x?.meters) || 0)) * 100) / 100, opts };
   }).filter((x) => x.fabric || x.price || Object.keys(x.opts).length || x.color || x.note);
 }

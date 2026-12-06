@@ -404,7 +404,7 @@ $("o_total").addEventListener("input",()=>{const sub=ITEMS.reduce((a,x)=>a+(x.qt
   if(!String($("o_total").value).trim()){h.textContent="";return}
   if(t>sub+sh){h.textContent="⚠️ المبلغ أكبر من مجموع الثياب ("+sar(sub+sh)+"). عدّل سعر الثوب فوق.";h.style.color="#e0574a";return}
   const d=Math.round((sub+sh-t)*100)/100;$("o_disc").value=d||"";if(d&&!DWHY)setDW("other");if(!d)setDW("");h.style.color="";h.textContent=d?"الفرق "+sar(d)+" ينحسب خصم":""});
-window.profH=profH;function profH(){const t=nv("o_total"),f=nv("o_fee"),p=$("o_prof");if(!p)return;p.textContent=t?"الربح: "+sar(Math.max(0,t-f))+(f?" (بعد خصم رسوم "+sar(f)+")":" (المبلغ كله ربح)"):"";p.style.color="#5fbf8a"}
+window.profH=profH;function profH(){const t=nv("o_total"),f=nv("o_fee"),em=embCost(ITEMS),p=$("o_prof");if(!p)return;const ded=[f?"رسوم "+sar(f):"",em?"تطريز "+sar(em):""].filter(Boolean);p.textContent=t?"الربح: "+sar(Math.max(0,t-f-em))+(ded.length?" (بعد خصم "+ded.join(" و")+")":" (المبلغ كله ربح)"):"";p.style.color="#5fbf8a"}
 $("o_fee").addEventListener("input",profH);$("o_total").addEventListener("input",profH);
 function nv(id){return Number(String($(id).value).replace(/[^\d.]/g,""))||0}
 /* ===== بنود الطلب: كل ثوب بقماشه ولونه ومواصفاته ===== */
@@ -413,6 +413,10 @@ const parseOpts=t=>String(t||"").split(/\n/).map(l=>l.split("|")).filter(x=>x.le
 let OPTS=parseOpts(OPT_DEF);fetch("../content.json?t="+Date.now()).then(r=>r.json()).then(c=>{if(c&&c.orderOpts){OPTS=parseOpts(c.orderOpts);drawItems()}}).catch(()=>{});
 let ITEMS=[];const newItem=()=>({fabric:"",color:"",qty:1,price:"",meters:"",opts:{"نوع الخياطة":"سعودي"}});
 const COLK="اللون";
+/* نوع التطريز ١–٩ وتكلفته على المحل (تنخصم من الربح لكل ثوب) */
+const EMBK="نوع التطريز",EMBC=[25,30,35,40,45,80,100,120,150],MODK="الموديل";
+function embCost(items){return (items||[]).reduce((a,x)=>{const n=parseInt((x.opts||{})[EMBK]);return a+(x.opts&&x.opts["التطريز"]==="تطريز"&&n>=1&&n<=9?EMBC[n-1]*(x.qty||1):0)},0)}
+window.embCost=embCost;
 const KINDS=["ثوب","بروفا","سديري"],COLORS_I=["أبيض","سكري","كحلي","أسود","بيج","رصاصي","بني","أخضر","أزرق","بنفسجي","رمادي"];
 /* قائمة بسهم + «أخرى» تفتح خانة كتابة */
 function selO(f,list,cur,first,ph){const oth=cur&&!list.includes(cur);return '<select data-is="'+f+'">'+(first?'<option value="">'+first+'</option>':'')+list.map(v=>'<option'+(v===cur?' selected':'')+'>'+v+'</option>').join("")+'<option value="__o"'+(oth?' selected':'')+'>أخرى…</option></select><input data-if="'+f+'" class="'+(oth?'':'hide')+'" value="'+(oth?esc(cur):'')+'" placeholder="'+ph+'" maxlength="'+(f==="kind"?20:30)+'" style="margin-top:6px">'}
@@ -424,7 +428,9 @@ function drawItems(){const box=$("o_items");if(!box)return;
    '<label>العدد<div class="qs"><button type="button" data-iq="-1">−</button><b>'+num(x.qty)+'</b><button type="button" data-iq="1">+</button></div></label>'+
    '<label>سعر الثوب (ريال)<input data-if="price" inputmode="decimal" dir="ltr" value="'+esc(x.price)+'" placeholder="0"></label>'+
    '<label>أمتار القماش (للعدد كله)<input data-if="meters" inputmode="decimal" dir="ltr" value="'+esc(x.meters)+'" placeholder="مثال: 3.5"><span class="stk">'+stkHtml(x.fabric)+'</span></label></div>'+
-   '<div class="ogs">'+OPTS.map(([k,vals])=>{const cur=x.opts[k]||"",L=cur&&!vals.includes(cur)?[cur,...vals]:vals;return '<label class="og">'+esc(k)+'<select data-io="'+esc(k)+'"><option value="">—</option>'+L.map(v=>'<option'+(v===cur?' selected':'')+'>'+esc(v)+'</option>').join("")+'</select></label>'}).join("")+'</div>'+
+   '<div class="ogs">'+OPTS.map(([k,vals])=>{const cur=x.opts[k]||"",L=cur&&!vals.includes(cur)?[cur,...vals]:vals;return '<label class="og">'+esc(k)+'<select data-io="'+esc(k)+'"><option value="">—</option>'+L.map(v=>'<option'+(v===cur?' selected':'')+'>'+esc(v)+'</option>').join("")+'</select></label>'+
+     (k==="التطريز"&&cur==="تطريز"?'<label class="og">'+EMBK+'<select data-io="'+EMBK+'"><option value="">—</option>'+EMBC.map((c,j)=>'<option value="'+(j+1)+'"'+(x.opts[EMBK]===String(j+1)?' selected':'')+'>'+(j+1)+' · تكلفته '+c+' ر.س</option>').join("")+'</select></label>':'')}).join("")+
+     '<label class="og">'+MODK+'<select data-io="'+MODK+'"><option value="">—</option>'+Array.from({length:10},(_,j)=>'موديل '+(j+1)).map(v=>'<option'+(x.opts[MODK]===v?' selected':'')+'>'+v+'</option>').join("")+'</select></label></div>'+
    '<label style="display:block;margin-top:10px">📝 ملاحظات هالثوب <span class="mut" style="font-size:12px">(تطلع في الفاتورة بس لو كتبت)</span><input data-if="note" maxlength="200" value="'+esc(x.note||"")+'" placeholder="اختياري"></label></div>'}).join("")||'<p class="mut" style="margin:0">اضغط «＋ إضافة ثوب» وحدد قماشه ومواصفاته.</p>';
   syncItems()}
 /* المتوفر من القماش: أحمر إذا ٦ م أو أقل (وجهين) أو ٩ م أو أقل (وجه) */
@@ -448,7 +454,9 @@ $("o_items").addEventListener("change",e=>{const card=e.target.closest(".itm");i
   const k=e.target.dataset.io;if(!k)return;if(e.target.value)x.opts[k]=e.target.value;else delete x.opts[k];
   /* حشوة الكم تمشي مع حشوة الياقة لين تغيّرها بنفسك */
   if(k==="حشوة الياقة"&&!x._pk){const v=e.target.value;if(v)x.opts["حشوة الكم"]=v;else delete x.opts["حشوة الكم"];const s2=card.querySelector('[data-io="حشوة الكم"]');if(s2)s2.value=v}
-  if(k==="حشوة الكم")x._pk=1});
+  if(k==="حشوة الكم")x._pk=1;
+  if(k==="التطريز"){if(e.target.value!=="تطريز")delete x.opts[EMBK];drawItems()}
+  if(k===EMBK&&window.profH)profH()});
 $("o_items").addEventListener("input",e=>{const f=e.target.dataset.if;if(!f)return;const i=+e.target.closest(".itm").dataset.i;ITEMS[i][f]=e.target.value;
   if(f==="fabric"){const h=e.target.closest(".itm").querySelector(".stk");if(h)h.innerHTML=stkHtml(e.target.value)}syncItems()});
 ITEMS=[newItem()];setTimeout(()=>drawItems(),0);
@@ -682,6 +690,6 @@ if(tok)start();else show(false);
 }
 </script>
 <script src="xlsx.min.js" defer></script>
-<script src="../confirm.js?v=1"></script><script src="rules.js?v=7" defer></script><script src="acc.js?v=114" defer></script><script src="admin.js?v=3" defer></script>
+<script src="../confirm.js?v=1"></script><script src="rules.js?v=7" defer></script><script src="acc.js?v=115" defer></script><script src="admin.js?v=3" defer></script>
 </body>
 </html>
