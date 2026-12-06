@@ -49,7 +49,7 @@ async function loadMonth(){const pm=prevMonth(A.day);ST().api("inv-list").then(x
   A.yIn=(A.yApp||0)+priorSum()
   A.month=r.entries;A.closes=r.closes||[];A.targets=r.targets||{};A.orders=o.orders||[];A.costs=o.costs||{labor:0,extras:0};A.prev=p.entries||[];if(!A.inv)try{A.inv=(await ST().api("inv-list")).items}catch(e){A.inv=[]}}
 function oProfit(o){const t=billT(o),q=o.qty||1;let c=o.cost;if(!c){const it=(A.inv||[]).find(i=>i.name===o.fabric);c={fab:(o.invM||0)*(it&&it.cost||0),lab:q*(A.costs.labor||0),ext:q*(A.costs.extras||0)}}
-  const cost=c.fab+c.lab+c.ext;return{t,cost,p:t-cost,m:t?(t-cost)/t*100:0,c}}
+  const cost=c.fab+c.lab+c.ext+(o.fee||0);return{t,cost,p:t-cost,m:t?(t-cost)/t*100:0,c}}
 function costRow(x){return `<div class="row cr" style="gap:6px"><input class="cn" placeholder="اسم التكلفة (مثال: كي وتغليف)" value="${esc(x.name||"")}" style="flex:2;min-width:0"><input class="ca" inputmode="decimal" dir="ltr" placeholder="ريال" value="${x.amount||""}" style="flex:1;min-width:0"><button class="sm r" type="button" data-cdel style="min-height:40px">حذف</button></div>`}
 function costTot(){const t=[...document.querySelectorAll("#cItems .ca")].reduce((a,i)=>a+(Number(String(i.value).replace(/[^\d.]/g,""))||0),0);if($("cTot"))$("cTot").textContent=money(t)}
 function profitCard(){const mk=A.day.slice(0,7),C=A.costs||{},ords=A.orders.filter(o=>billT(o)>0&&new Date(o.created).toLocaleDateString("en-CA",{timeZone:"Asia/Riyadh"}).slice(0,7)===mk).map(o=>({o,...oProfit(o)}));

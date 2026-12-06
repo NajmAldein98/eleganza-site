@@ -64,7 +64,7 @@ const rid = (n: number) => { const A = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; const
 type Order = { id: string; cert: string; file?: string; name: string; phone: string; item: string; fabric: string; tailor: string; stage: number;
   due: string; note: string; created: number; updated: number; done?: number; history: { t: number; stage: number }[]; fails?: number; lockUntil?: number;
   qty?: number; unit?: number; disc?: number; pays?: { t: number; amount: number; method: string; key: string }[];
-  delivered?: number; invName?: string; invM?: number; ref?: string; discWhy?: string; ship?: number; pnote?: string; member?: string; issued?: string;
+  delivered?: number; invName?: string; invM?: number; ref?: string; discWhy?: string; ship?: number; pnote?: string; member?: string; issued?: string; fee?: number; meas?: Record<string, string>;
   items?: { fabric: string; color: string; qty: number; price: number; meters: number; opts: Record<string, string> }[]; sub?: number;
   invLines?: { name: string; m: number }[]; cost?: { fab: number; lab: number; ext: number }; wa?: Record<string, any> };
 // تكلفة الطلب: القماش (الأمتار × تكلفة المتر من المخزون) + أجرة الخياطة والإكسسوارات لكل ثوب
@@ -85,8 +85,8 @@ function cleanItems(v: unknown) {
   return v.slice(0, 20).map((x: any) => {
     const opts: Record<string, string> = {};
     for (const [k, val] of Object.entries(x?.opts || {}).slice(0, 12)) { const kk = str(k, 30), vv = str(val, 30); if (kk && vv) opts[kk] = vv; }
-    return { fabric: str(x?.fabric, 60), color: str(x?.color, 30), qty: Math.max(1, Math.min(99, parseInt(x?.qty) || 1)), price: money2(x?.price), meters: Math.round(Math.max(0, Math.min(9999, Number(x?.meters) || 0)) * 100) / 100, opts };
-  }).filter((x) => x.fabric || x.price || Object.keys(x.opts).length || x.color);
+    return { kind: str(x?.kind, 20), note: str(x?.note, 200), fabric: str(x?.fabric, 60), color: str(x?.color, 30), qty: Math.max(1, Math.min(99, parseInt(x?.qty) || 1)), price: money2(x?.price), meters: Math.round(Math.max(0, Math.min(9999, Number(x?.meters) || 0)) * 100) / 100, opts };
+  }).filter((x) => x.fabric || x.price || Object.keys(x.opts).length || x.color || x.note);
 }
 // الفاتورة: الإجمالي = العدد × سعر الثوب − الخصم، والمدفوع مجموع الدفعات (كل دفعة تنقيد في الحسابات)
 const money2 = (v: unknown) => { const n = Math.round(Number(v) * 100) / 100; return n > 0 && n < 10000000 ? n : 0; };
@@ -125,7 +125,7 @@ async function ensureFile(phone: string, name: string): Promise<string> {
   throw new Error("file");
 }
 // مخزون الأقمشة: كل قماش برصيده بالمتر، وينقص لحاله مع الطلبات
-type Inv = { id: string; name: string; meters: number; min: number; cost: number; supplier: string; created: number; faces?: number };
+type Inv = { id: string; name: string; meters: number; min: number; cost: number; supplier: string; created: number; faces?: number; mname?: string };
 async function invMove(name: string | undefined, delta: number, note: string): Promise<boolean> {
   if (!name || !delta) return false;
   const it = (await listJSON<Inv>("inv/")).find((x) => x.name === name); if (!it) return false;
@@ -524,7 +524,7 @@ export default async (req: Request, context: Context) => {
     const i = body.item || {}; const name = str(i.name, 60); if (!name) return err(req, "اكتب اسم القماش");
     const all = await listJSON<Inv>("inv/");
     if (all.some((x) => x.name === name && x.id !== i.id)) return err(req, "فيه قماش بنفس الاسم");
-    const base = { name, min: money2(i.min), cost: money2(i.cost), supplier: str(i.supplier, 60), faces: Number(i.faces) === 1 ? 1 : 2 };
+    const base = { name, min: money2(i.min), cost: money2(i.cost), supplier: str(i.supplier, 60), faces: Number(i.faces) === 1 ? 1 : 2, mname: str(i.mname, 60) };
     if (i.id) { const r = await update<Inv>("inv/" + str(i.id, 12), (x) => { Object.assign(x, base); }); return typeof r === "string" ? err(req, r) : json(req, { item: r }); }
     const it: Inv = { id: rid(8), ...base, meters: 0, created: Date.now() };
     await s.setJSON("inv/" + it.id, it);
@@ -719,6 +719,7 @@ export default async (req: Request, context: Context) => {
       if (!fields.item) fields.item = bill.qty + (bill.qty === 1 ? " ثوب" : bill.qty === 2 ? " ثوبين" : " ثياب");
     } else bill.sub = Math.round(bill.qty * bill.unit * 100) / 100;
     bill.items = items; bill.pnote = str(o.pnote, 400); bill.member = str(o.member, 8);
+    bill.fee = money2(o.fee); // رسوم المشغّل (مدى/تابي…) تنخصم من الربح
     bill.issued = /^20\d\d-\d\d-\d\d$/.test(String(o.issued || "")) ? String(o.issued) : "";
     // الأمتار لكل قماش (مجموع البنود)
     const want: Record<string, number> = {};
@@ -738,7 +739,13 @@ export default async (req: Request, context: Context) => {
     };
     const m = cleanMeas(body.meas || {});
     const memberId = str(o.member, 8);
-    if (Object.keys(m).length) await update<CFile>("file/" + file, (x) => {
+    // نسخة المقاسات تنحفظ داخل الطلب نفسه: تعديل ملف العميل بعدين ما يغيّر الفواتير السابقة
+    const fRec = (await s.get("file/" + file, { type: "json" })) as CFile | null;
+    const curP = fRec ? person(fRec, memberId) : { meas: {}, measAt: null };
+    bill.meas = Object.keys(m).length ? m : (old && old.meas ? old.meas : curP.meas);
+    // ملف العميل يتحدّث بالمقاسات الجديدة، إلا لو عدّلت طلب قديم وفيه مقاسات أحدث منه في الملف
+    const fileOk = !old || !(curP.measAt && curP.measAt > (old.created || 0) + 60000);
+    if (Object.keys(m).length && fileOk) await update<CFile>("file/" + file, (x) => {
       const mm = memberId ? (x.members || []).find((y) => y.id === memberId) : null;
       if (mm) { mm.meas = m; mm.measAt = Date.now(); } else if (!memberId) { x.meas = m; x.measAt = Date.now(); } });
     // دفعة جديدة مع الطلب: تنحفظ في الطلب، وتنقيد دخل في الحسابات لو طلبت

@@ -28,6 +28,7 @@ function drawInv(){const low=INV.filter(i=>i.meters<=i.min),val=INV.reduce((a,i)
   ${low.length?`<div class="card" style="border-color:#8e2f25"><b class="low">⚠️ أقمشة قاربت تخلص:</b> ${low.map(i=>esc(i.name)+" ("+money(i.meters)+" م)").join("، ")}</div>`:""}
   <form class="card" id="invF" style="display:grid;gap:10px"><h2>${e?"تعديل "+esc(e.name):"قماش جديد"}</h2>
     <div class="f"><label>اسم القماش<input id="i_name" maxlength="60" required value="${e?esc(e.name):""}" placeholder="مثال: ياباني توري أبيض"></label>
+    <label>اسم القماش المصنعي<input id="i_mname" maxlength="60" value="${e?esc(e.mname||""):""}" placeholder="الاسم أو الكود من المصنع (اختياري)"></label>
     ${e?"":`<label>الرصيد الحالي (متر)<input id="i_m" inputmode="decimal" dir="ltr" placeholder="0"></label>`}
     <label>نوع القماش<select id="i_faces"><option value="2"${!e||e.faces!==1?" selected":""}>وجهين</option><option value="1"${e&&e.faces===1?" selected":""}>وجه</option></select></label>
     <label>حد التنبيه (متر)<input id="i_min" inputmode="decimal" dir="ltr" value="${e?e.min||"":"10"}"></label>
@@ -35,14 +36,14 @@ function drawInv(){const low=INV.filter(i=>i.meters<=i.min),val=INV.reduce((a,i)
     <label>المورّد<input id="i_sup" maxlength="60" value="${e?esc(e.supplier||""):""}"></label></div>
     <div class="row"><button class="btn" style="flex:1">${e?"حفظ":"أضف للمخزون"}</button>${e?'<button class="sm" type="button" id="i_x">إلغاء</button>':""}</div><div class="msg" id="i_msg"></div></form>
   <div class="card"><h2>الأقمشة</h2>${INV.length?INV.map(i=>{const p=Math.min(100,i.min?i.meters/(i.min*3)*100:100);return `<div class="it">
-    <span><b>${esc(i.name)}</b>${i.supplier?' <span class="mut">· '+esc(i.supplier)+'</span>':""}<br><span class="mut" style="font-size:13px">${i.faces===1?"وجه":"وجهين"} · ${i.cost?"المتر "+money(i.cost)+" ر.س · ":""}التنبيه عند ${money(i.min)} م</span></span>
+    <span><b>${esc(i.name)}</b>${i.supplier?' <span class="mut">· '+esc(i.supplier)+'</span>':""}<br><span class="mut" style="font-size:13px">${i.mname?"المصنعي: "+esc(i.mname)+" · ":""}${i.faces===1?"وجه":"وجهين"} · ${i.cost?"المتر "+money(i.cost)+" ر.س · ":""}التنبيه عند ${money(i.min)} م</span></span>
     <span class="big ${i.meters<=i.min?"low":""}">${money(i.meters)} <small style="font-size:13px">م</small></span>
     <span class="meter"><i style="width:${Math.max(2,p)}%;background:${i.meters<=i.min?"#8e2f25":"#2f6b4f"}"></i></span>
     <span class="acts"><button class="sm g" type="button" data-in="${i.id}">+ توريد</button><button class="sm" type="button" data-out="${i.id}">− صرف</button><button class="sm" type="button" data-log="${i.id}">السجل</button><button class="sm" type="button" data-ie="${i.id}">تعديل</button><button class="sm r" type="button" data-idel="${i.id}">حذف</button></span>
     <div id="mv_${i.id}" style="grid-column:1/-1"></div></div>`}).join(""):'<p class="mut">ما فيه أقمشة. أضف أول قماش من فوق.</p>'}
     <p class="mut" style="font-size:13px;margin:10px 0 0">لما تكتب اسم القماش في الطلب بنفس الاسم هنا مع عدد الأمتار، ينقص من المخزون لحاله.</p></div></div>`;
   $("invF").onsubmit=async ev=>{ev.preventDefault();ST().say("i_msg","لحظة…");
-    const item={id:e?e.id:undefined,name:$("i_name").value,min:num($("i_min").value),cost:num($("i_cost").value),supplier:$("i_sup").value,faces:Number($("i_faces").value),meters:e?undefined:num(($("i_m")||{}).value)};
+    const item={id:e?e.id:undefined,name:$("i_name").value,min:num($("i_min").value),cost:num($("i_cost").value),supplier:$("i_sup").value,mname:$("i_mname").value,faces:Number($("i_faces").value),meters:e?undefined:num(($("i_m")||{}).value)};
     try{await ST().api("inv-save",{item});IEDIT=null;await loadInv();window.ELGINV&&ELGINV(INV)}catch(er){ST().say("i_msg",er.message,true)}};
   if($("i_x"))$("i_x").onclick=()=>{IEDIT=null;drawInv()};
   $("invRoot").querySelector(".adm").onclick=async ev=>{const b=ev.target.closest("button");if(!b)return;
