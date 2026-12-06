@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-180.png">
 <link rel="manifest" href="manifest.json">
-<link rel="stylesheet" href="loyalty.css">
+<link rel="stylesheet" href="loyalty.css?v=2">
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
 </head>
 <body>
@@ -27,6 +27,7 @@
     <p class="rules" data-ih="rules"></p>
     <h2 data-i="cards">البطايق</h2>
     <input id="search" data-ip="search" data-ia="search">
+    <div id="wheel" class="wheel hidden" aria-label="البطايق"><svg class="wrim" aria-hidden="true"></svg><div class="wcards"></div><div class="whub"><img src="/img/crown-gem.png" alt=""></div><div class="wtip" data-i="wheelTip"></div></div>
     <div id="list" class="list"><div class="hint" data-i="loading">جاري التحميل…</div></div>
   </section>
 
@@ -72,7 +73,7 @@
   </section>
 </div>
 
-<script src="loyalty-common.js?v=2"></script>
+<script src="loyalty-common.js?v=3"></script>
 <script>
 const TOKEN_KEY = 'eleganza_card_token';
 let token = null; try { token = localStorage.getItem(TOKEN_KEY); } catch (e) {}
@@ -82,23 +83,78 @@ const $ = id => document.getElementById(id);
 function go(v) { document.querySelectorAll('.view').forEach(x => x.classList.toggle('hidden', x.id !== v)); window.scrollTo(0, 0); }
 document.querySelectorAll('[data-back]').forEach(b => b.onclick = () => { ownerMode = false; go('vList'); loadList(); });
 
+let HIDDEN = false, qT = 0;
 async function loadList() {
-  try { allCards = (await api('list')).cards; renderList(); }
+  try { const r = await api('list'); allCards = r.cards; HIDDEN = !!r.hidden; renderList(); }
   catch (e) { $('list').innerHTML = '<div class="err">' + esc(e.message) + '</div>'; }
 }
-function renderList() {
+function openCard(c) { openId = c.id; openLabel = c.label; $('oLabel').textContent = label(c.label); $('oCode').value = ''; $('oErr').textContent = ''; go('vOpen'); $('oCode').focus(); }
+function renderList(found) {
   const q = $('search').value.trim();
   const box = $('list'); box.innerHTML = '';
-  const rows = allCards.filter(c => !q || c.label.includes(q) || label(c.label).toLowerCase().includes(q.toLowerCase()));
+  // بدون بحث وعدد البطايق كبير: العجلة تدور بالأسماء
+  const useWheel = !q && allCards.length >= 8;
+  $('wheel').classList.toggle('hidden', !useWheel); box.classList.toggle('hidden', useWheel);
+  if (useWheel) { WHEEL.start(allCards); return; } WHEEL.stop();
+  if (q && HIDDEN && !found) { box.innerHTML = '<div class="hint">' + tr('loading') + '</div>'; clearTimeout(qT); qT = setTimeout(async () => { try { const r = await api('list', { q }); if ($('search').value.trim() === q) { const keep = allCards; allCards = r.cards; renderList(true); allCards = keep; } } catch (e) {} }, 300); return; }
+  const rows = found ? allCards : allCards.filter(c => !q || c.label.includes(q) || label(c.label).toLowerCase().includes(q.toLowerCase()));
   if (!rows.length) { box.innerHTML = '<div class="hint">' + tr('noCards') + '</div>'; return; }
   rows.forEach(c => {
     const b = document.createElement('button'); b.className = 'item'; b.type = 'button';
     b.innerHTML = '<span>' + esc(label(c.label)) + '</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#B69A66" stroke-width="2" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
-    b.onclick = () => { openId = c.id; openLabel = c.label; $('oLabel').textContent = label(c.label); $('oCode').value = ''; $('oErr').textContent = ''; go('vOpen'); $('oCode').focus(); };
+    b.onclick = () => openCard(c);
     box.appendChild(b);
   });
 }
-$('search').oninput = renderList;
+$('search').oninput = () => renderList();
+
+/* ===== عجلة البطايق: كل ذراع فيها بطاقتين، تطلع من تحت يمين وتلف فوق وتختفي يسار ===== */
+const WHEEL = (() => {
+  const el = $('wheel'), lay = el.querySelector('.wcards'), svg = el.querySelector('.wrim');
+  let list = [], ptr = 0, arms = [], raf = 0, last = 0, rot = 0, paused = false, W = 0, H = 0, R = 0, cx = 0, cy = 0, STEP = 44, SPEED = 9;
+  const A0 = -38, A1 = 218; // مدى الدوران بالدرجات (٠ = يمين، ٩٠ = فوق، ١٨٠ = يسار)
+  function next() { const c = list[ptr % list.length]; ptr++; return c; }
+  function fill(a) { a.cards = [next(), next()]; a.el.querySelectorAll('button').forEach((b, i) => { const c = a.cards[i]; b.querySelector('span').textContent = label(c.label); b.onclick = () => openCard(c); }); a.el.classList.remove('flip'); void a.el.offsetWidth; a.el.classList.add('flip'); }
+  function size() {
+    W = el.clientWidth; R = Math.round(Math.min(W * 0.42, 240)); H = R + 96; el.style.height = H + 'px';
+    cx = W / 2; cy = H - 16;
+    const pw = Math.min(150, W * 0.34); el.style.setProperty('--pw', pw + 'px');
+    STEP = Math.max(38, 2 * Math.asin(Math.min(0.95, (pw * 0.56) / R)) * 180 / Math.PI);
+    const n = Math.ceil((A1 - A0) / STEP) + 1;
+    if (arms.length !== n) { lay.innerHTML = ''; arms = []; for (let i = 0; i < n; i++) { const d = document.createElement('div'); d.className = 'warm'; d.innerHTML = '<button type="button"><i></i><span></span></button><button type="button"><i></i><span></span></button>'; lay.appendChild(d); const a = { el: d, off: i * STEP }; arms.push(a); } ptr = 0; arms.forEach(fill); }
+    svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+    svg.innerHTML = '<defs><radialGradient id="wg" cx="50%" cy="100%" r="80%"><stop offset="0" stop-color="#B69A66" stop-opacity=".28"/><stop offset="1" stop-color="#B69A66" stop-opacity="0"/></radialGradient></defs>' +
+      '<circle cx="' + cx + '" cy="' + cy + '" r="' + (R + 46) + '" fill="url(#wg)"/>' +
+      '<circle cx="' + cx + '" cy="' + cy + '" r="' + (R + 40) + '" fill="none" stroke="#B69A66" stroke-opacity=".55" stroke-width="1.2"/>' +
+      '<circle cx="' + cx + '" cy="' + cy + '" r="' + (R - 40) + '" fill="none" stroke="#B69A66" stroke-opacity=".35" stroke-width="1" stroke-dasharray="2 6"/>' +
+      '<g class="spk"></g>';
+  }
+  function frame(t) {
+    const dt = last ? Math.min(0.1, (t - last) / 1000) : 0; last = t;
+    if (!paused) rot += SPEED * dt;
+    const span = arms.length * STEP; let spk = '';
+    arms.forEach(a => {
+      let th = A0 + ((a.off + rot) % span);
+      if (a.prev != null && th < a.prev) fill(a); // لفّت ورجعت من تحت يمين: أسماء جديدة
+      a.prev = th;
+      const r = th * Math.PI / 180, x = cx + R * Math.cos(r), y = cy - R * Math.sin(r);
+      const fade = Math.max(0, Math.min(1, (th - A0) / 22, (A1 - th) / 22));
+      const sc = 0.82 + 0.22 * Math.sin(Math.max(0, Math.min(Math.PI, r)));
+      a.el.style.transform = 'translate(' + (x).toFixed(1) + 'px,' + (y).toFixed(1) + 'px) translate(-50%,-50%) perspective(600px) rotateY(' + ((90 - th) * 0.35).toFixed(1) + 'deg) scale(' + sc.toFixed(3) + ')';
+      a.el.style.opacity = fade.toFixed(2); a.el.style.zIndex = Math.round(sc * 100);
+      if (fade > 0.05) spk += '<line x1="' + cx + '" y1="' + cy + '" x2="' + x.toFixed(1) + '" y2="' + y.toFixed(1) + '" stroke="#B69A66" stroke-opacity="' + (0.35 * fade).toFixed(2) + '" stroke-width="1"/>';
+    });
+    const g = svg.querySelector('.spk'); if (g) g.innerHTML = spk;
+    raf = requestAnimationFrame(frame);
+  }
+  el.addEventListener('pointerdown', () => { paused = true; });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(e => el.addEventListener(e, () => { paused = false; }));
+  addEventListener('resize', () => { if (raf) size(); });
+  return {
+    start(cards) { list = cards.slice(); if (!list.length) return; if (!raf) { arms = []; size(); last = 0; raf = requestAnimationFrame(frame); } },
+    stop() { cancelAnimationFrame(raf); raf = 0; }
+  };
+})();
 $('newBtn').onclick = () => go('vNew');
 document.querySelectorAll('input[name=vis]').forEach(r => r.onchange = () => $('nameBox').classList.toggle('hidden', document.querySelector('input[name=vis]:checked').value === 'anon'));
 

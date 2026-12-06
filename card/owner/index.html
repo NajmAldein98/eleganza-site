@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="ختم إليجانزا">
 <link rel="apple-touch-icon" href="../icon-180.png">
-<link rel="stylesheet" href="../loyalty.css">
+<link rel="stylesheet" href="../loyalty.css?v=2">
 <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
 </head>
 <body>
@@ -36,6 +36,8 @@
       <button class="btn ghost" id="stopScan" data-i="stopCam"></button>
     </div>
     <div class="err" id="hErr" role="alert"></div>
+    <input id="qs" data-ip="quickSearch" data-ia="quickSearch" autocomplete="off">
+    <div id="qsr" class="list"></div>
 
     <div id="result" class="hidden view">
       <div class="ok" id="rMsg" role="status"></div>
@@ -58,6 +60,8 @@
       <button class="btn sm ghost" id="aDel" type="button" data-i="delCard" style="color:#A12A1F;border-color:#A12A1F"></button>
     </div>
 
+    <label style="display:flex;gap:10px;align-items:center;background:#fff;border:1px solid #E6DCC6;border-radius:12px;padding:12px 14px;cursor:pointer"><input type="checkbox" id="hideN" style="width:22px;height:22px;accent-color:#B69A66"><span data-i="hideNames" style="font-weight:700"></span></label>
+    <div class="hint" id="hideH"></div>
     <h2 data-i="allCards"></h2>
     <input id="search" data-ip="searchOwner" data-ia="searchOwner">
     <div id="list" class="list"></div>
@@ -66,7 +70,7 @@
   </section>
 </div>
 
-<script src="../loyalty-common.js"></script>
+<script src="../loyalty-common.js?v=3"></script>
 <script>
 const OKEY = 'eleganza_owner_token';
 let otoken = null; try { otoken = localStorage.getItem(OKEY); } catch (e) {}
@@ -85,7 +89,7 @@ $('lCode').addEventListener('keydown', e => { if (e.key === 'Enter') login(); })
 
 async function home() {
   show('vLogin', false); show('vHome', true);
-  try { cards = (await api('owner-cards', { token: otoken })).cards; renderList(); }
+  try { const r = await api('owner-cards', { token: otoken }); cards = r.cards; $('hideN').checked = !!r.hide; $('hideH').textContent = r.hide ? tr('hideOn') : ''; renderList(); }
   catch (e) { if (e.status === 401) return logout(); $('hErr').textContent = e.message; }
 }
 function renderList() {
@@ -101,6 +105,19 @@ function renderList() {
   });
 }
 $('search').oninput = renderList;
+// بحث سريع فوق جنب الكاميرا
+function renderQuick() {
+  const raw = $('qs').value.trim(), q = digits(raw) || raw.toLowerCase(), box = $('qsr'); box.innerHTML = '';
+  if (!raw) return;
+  const rows = cards.filter(c => c.label.includes(raw) || label(c.label).toLowerCase().includes(q) || c.phone.includes(q)).slice(0, 8);
+  if (!rows.length) { box.innerHTML = '<div class="hint">' + tr('noCardsOwner') + '</div>'; return; }
+  rows.forEach(c => { const b = document.createElement('button'); b.type = 'button'; b.className = 'item';
+    b.innerHTML = '<span>' + esc(label(c.label)) + '<br><small dir="ltr">' + esc(c.phone) + '</small></span><small>' + AR(c.stamps) + ' / ' + AR(c.total) + '</small>';
+    b.onclick = () => { showResult(c, null); $('qs').value = ''; box.innerHTML = ''; window.scrollTo({ top: 0, behavior: 'smooth' }); }; box.appendChild(b); });
+}
+$('qs').oninput = renderQuick;
+$('hideN').onchange = async () => { const on = $('hideN').checked;
+  try { await api('set-hide', { token: otoken, on }); $('hideH').textContent = on ? tr('hideOn') : ''; } catch (e) { $('hideN').checked = !on; $('hideH').textContent = e.message; } };
 
 // msg: [key, ...args] عشان تتترجم عند تغيير اللغة
 function showResult(c, msg) {

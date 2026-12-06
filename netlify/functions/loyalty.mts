@@ -127,8 +127,14 @@ export default async (req: Request, context: Context) => {
   if (action === "list") {
     const { blobs } = await s.list({ prefix: "card/" });
     const cards = await Promise.all(blobs.map((b) => s.get(b.key, { type: "json" })));
-    const list = (cards.filter(Boolean) as Card[]).sort((a, b) => a.created - b.created).map((c) => ({ id: c.id, label: c.label }));
-    return json(req, { cards: list });
+    const hidden = (await s.get("cfg/hide")) === "1";
+    // إخفاء الأسماء: يطلع أول حرف من كل كلمة بس، والبحث بالاسم يصير هنا عشان الأسماء ما توصل الجهاز
+    const mask = (l: string) => l.split(" ").map((w) => w ? w[0] + "•".repeat(Math.min(Math.max(w.length - 1, 2), 4)) : w).join(" ");
+    const q = String(body.q || "").trim().slice(0, 40);
+    let all = (cards.filter(Boolean) as Card[]).sort((a, b) => a.created - b.created);
+    if (hidden && q.length >= 2) all = all.filter((c) => c.label.includes(q));
+    const list = all.map((c) => ({ id: c.id, label: hidden && !c.anonymous ? mask(c.label) : c.label }));
+    return json(req, { cards: list, hidden });
   }
 
   if (action === "register") {
@@ -202,8 +208,9 @@ export default async (req: Request, context: Context) => {
   if (action === "owner-cards") {
     const { blobs } = await s.list({ prefix: "card/" });
     const cards = await Promise.all(blobs.map((b) => s.get(b.key, { type: "json" })));
-    return json(req, { cards: (cards.filter(Boolean) as Card[]).sort((a, b) => b.created - a.created).map(full) });
+    return json(req, { cards: (cards.filter(Boolean) as Card[]).sort((a, b) => b.created - a.created).map(full), hide: (await s.get("cfg/hide")) === "1" });
   }
+  if (action === "set-hide") { await s.set("cfg/hide", body.on ? "1" : "0"); return json(req, { hide: !!body.on }); }
   if (action === "owner-card") {
     const got = await getCard(body.id);
     return got ? json(req, { card: full(got.card) }) : err(req, "البطاقة غير موجودة", 404);
