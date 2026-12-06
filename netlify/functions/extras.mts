@@ -344,7 +344,7 @@ export default async (req: Request, context: Context) => {
     if (action === "orders") {
       const list = await listJSON<Order>("order/");
       return json(req, { role: "staff", orders: list.sort((a, b) => b.created - a.created).map((o) => ({
-        id: o.id, file: o.file, name: o.name, item: o.item, fabric: o.fabric, tailor: o.tailor, stage: o.stage, due: o.due, note: o.note, created: o.created, done: o.done, delivered: o.delivered, member: o.member, qty: o.qty, items: (o.items || []).map(({ price, ...x }) => x) })) });
+        id: o.id, file: o.file, name: o.name, item: o.item, fabric: o.fabric, tailor: o.tailor, stage: o.stage, due: o.due, note: o.note, created: o.created, issued: o.issued, done: o.done, delivered: o.delivered, member: o.member, qty: o.qty, items: (o.items || []).map(({ price, ...x }) => x) })) });
     }
     if (action === "meas-get") {
       const f = (await s.get("file/" + str(body.file, 8), { type: "json" })) as CFile | null;
@@ -792,22 +792,33 @@ export default async (req: Request, context: Context) => {
       if (mm) { mm.meas = m; mm.measAt = Date.now(); } else if (!memberId) { x.meas = m; x.measAt = Date.now(); } });
     // دفعة جديدة مع الطلب: تنحفظ في الطلب، وتنقيد دخل في الحسابات لو طلبت
     const payAmt = money2(body.pay?.amount), payMethod = str(body.pay?.method, 20) || "نقد";
+    // تاريخ القيد في الحسابات = تاريخ إصدار الفاتورة لو كان قبل اليوم (فاتورة متأخرة)
+    const accDay = bill.issued && bill.issued < today() ? bill.issued : today();
     const addPay = async (id: string) => {
       if (!payAmt) return null;
       let key = "";
       if (body.pay?.toAcc !== false) {
-        key = "acc/" + today() + "/" + Date.now() + "-" + rid(4);
-        await s.setJSON(key, { date: today(), type: "in", amount: payAmt, cat: "تفصيل ثياب", method: payMethod, note: "دفعة طلب #" + id + " · " + fields.name, order: id, t: Date.now(), auto: true });
+        key = "acc/" + accDay + "/" + Date.now() + "-" + rid(4);
+        await s.setJSON(key, { date: accDay, type: "in", amount: payAmt, cat: "تفصيل ثياب", method: payMethod, note: "دفعة طلب #" + id + " · " + fields.name, order: id, t: Date.now(), auto: true });
       }
       return { t: Date.now(), amount: payAmt, method: payMethod, key };
     };
     if (o.id) {
       if (!old) return err(req, "الطلب غير موجود", 404);
       const pay = await addPay(str(o.id, 10));
+      // تغيّر تاريخ الإصدار: قيود الدفعات اللي كانت على التاريخ القديم تنتقل للتاريخ الجديد
+      const dayOf = (x: Order) => x.issued || new Date(x.created).toLocaleDateString("en-CA", { timeZone: "Asia/Riyadh" });
+      const oldDay = dayOf(old), newDay = bill.issued || dayOf(old), moves: Record<string, string> = {};
+      if (oldDay !== newDay && newDay <= today()) for (const p of old.pays || []) {
+        if (!p.key || !p.key.startsWith("acc/" + oldDay + "/")) continue;
+        const e = (await s.get(p.key, { type: "json" })) as any; if (!e || !e.auto) continue;
+        const nk = "acc/" + newDay + "/" + p.key.split("/").pop();
+        await s.setJSON(nk, { ...e, date: newDay }); await s.delete(p.key); moves[p.key] = nk;
+      }
       const inv = await syncInv(str(o.id, 10));
       const cost = await costOf(inv.invLines, bill.qty);
       const r = await update<Order>("order/" + str(o.id, 10), (x) => {
-        Object.assign(x, fields, bill, inv, { cost }); x.file = file; if (pay) (x.pays = x.pays || []).push(pay);
+        Object.assign(x, fields, bill, inv, { cost }); x.file = file; for (const p of x.pays || []) if (p.key && moves[p.key]) p.key = moves[p.key]; if (pay) (x.pays = x.pays || []).push(pay);
         if (x.stage !== stage) { x.stage = stage; x.history.push({ t: Date.now(), stage }); if (stage === STAGES - 1 && !x.done) x.done = Date.now(); }
         x.updated = Date.now();
       });

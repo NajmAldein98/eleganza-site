@@ -48,11 +48,13 @@ async function loadMonth(){const pm=prevMonth(A.day);ST().api("inv-list").then(x
   try{const ck="elg_y_in",c=JSON.parse(localStorage.getItem(ck)||"{}");if(c.d===today())A.yApp=c.v;else{const f=addDays(today(),-364),y=(await ST().api("acc-list",{from:f,to:today()})).entries;A.yApp=y.filter(e=>e.type==="in").reduce((a,e)=>a+e.amount,0);localStorage.setItem(ck,JSON.stringify({d:today(),v:A.yApp}))}}catch(e){A.yApp=0}
   A.yIn=(A.yApp||0)+priorSum()
   A.month=r.entries;A.closes=r.closes||[];A.targets=r.targets||{};A.orders=o.orders||[];A.costs=o.costs||{labor:0,extras:0};A.prev=p.entries||[];if(!A.inv)try{A.inv=(await ST().api("inv-list")).items}catch(e){A.inv=[]}}
+// يوم الطلب في الحسابات = تاريخ إصدار الفاتورة لو انكتب
+const oDay=o=>o.issued||new Date(o.created).toLocaleDateString("en-CA",{timeZone:"Asia/Riyadh"});
 function oProfit(o){const t=billT(o),q=o.qty||1,em=window.embCost?embCost(o.items):0;let c=o.cost;if(o.mp){c={fab:0,lab:0,ext:em};const cost=(o.fee||0)+em;return{t,cost,p:t-cost,m:t?(t-cost)/t*100:0,c}}if(!c){const it=(A.inv||[]).find(i=>i.name===o.fabric);c={fab:(o.invM||0)*(it&&it.cost||0),lab:q*(A.costs.labor||0),ext:q*(A.costs.extras||0)}}
   c={...c,ext:(c.ext||0)+em};const cost=c.fab+c.lab+c.ext+(o.fee||0);return{t,cost,p:t-cost,m:t?(t-cost)/t*100:0,c}}
 function costRow(x){return `<div class="row cr" style="gap:6px"><input class="cn" placeholder="اسم التكلفة (مثال: كي وتغليف)" value="${esc(x.name||"")}" style="flex:2;min-width:0"><input class="ca" inputmode="decimal" dir="ltr" placeholder="ريال" value="${x.amount||""}" style="flex:1;min-width:0"><button class="sm r" type="button" data-cdel style="min-height:40px">حذف</button></div>`}
 function costTot(){const t=[...document.querySelectorAll("#cItems .ca")].reduce((a,i)=>a+(Number(String(i.value).replace(/[^\d.]/g,""))||0),0);if($("cTot"))$("cTot").textContent=money(t)}
-function profitCard(){const mk=A.day.slice(0,7),C=A.costs||{},ords=A.orders.filter(o=>billT(o)>0&&new Date(o.created).toLocaleDateString("en-CA",{timeZone:"Asia/Riyadh"}).slice(0,7)===mk).map(o=>({o,...oProfit(o)}));
+function profitCard(){const mk=A.day.slice(0,7),C=A.costs||{},ords=A.orders.filter(o=>billT(o)>0&&oDay(o).slice(0,7)===mk).map(o=>({o,...oProfit(o)}));
   const T=ords.reduce((a,x)=>({t:a.t+x.t,c:a.c+x.cost,p:a.p+x.p}),{t:0,c:0,p:0}),mg=T.t?Math.round(T.p/T.t*100):0;
   const byF={};ords.forEach(x=>{const k=x.o.fabric||"بدون قماش محدد";const f=byF[k]=byF[k]||{n:0,t:0,p:0};f.n+=x.o.qty||1;f.t+=x.t;f.p+=x.p});
   const low=ords.filter(x=>x.m<(C.margin||40)).sort((a,b)=>a.m-b.m).slice(0,5);
@@ -153,7 +155,7 @@ function targetCard(m){const mk=A.day.slice(0,7),t=A.targets[mk]||0,end=monthEnd
   <div style="height:14px;border-radius:9px;background:#2e2b26;overflow:hidden;margin:8px 0"><i style="display:block;height:100%;width:${p}%;background:linear-gradient(90deg,#b0915a,#e6c98a)"></i></div>
   <p style="margin:0">${p>=100?"🏆 حققت الهدف! ":"أنجزت <b>"+Math.round(p)+"%</b>"}${need&&isCur?" · باقي <b>"+money(need)+"</b> يعني تقريباً <b>"+money(need/daysLeft)+"</b> يومياً لين آخر الشهر":""}</p>`:'<p class="mut" style="margin:0 0 8px">حدد هدف دخل الشهر، ويوريك كل يوم وين وصلت وكم تحتاج يومياً.</p>'}
   <div class="row" style="margin-top:10px"><input id="tgAmt" inputmode="decimal" dir="ltr" placeholder="الهدف بالريال" value="${t||""}" style="flex:1"><button class="sm g" type="button" data-ac="target">حفظ الهدف</button></div></div>`}
-function reportCard(m){const mk=A.day.slice(0,7),ords=A.orders.filter(o=>new Date(o.created).toLocaleDateString("en-CA",{timeZone:"Asia/Riyadh"}).slice(0,7)===mk);
+function reportCard(m){const mk=A.day.slice(0,7),ords=A.orders.filter(o=>oDay(o).slice(0,7)===mk);
   const vals=ords.map(billT).filter(v=>v>0),avg=vals.length?vals.reduce((a,b)=>a+b,0)/vals.length:0,pcs=ords.reduce((a,o)=>a+(o.qty||1),0);
   const fab={};ords.forEach(o=>{if(o.fabric)fab[o.fabric]=(fab[o.fabric]||0)+(o.qty||1)});const topF=Object.entries(fab).sort((a,b)=>b[1]-a[1]).slice(0,3);
   const wd={};A.month.filter(e=>e.type==="in").forEach(e=>{const k=dayName(e.date);wd[k]=(wd[k]||0)+e.amount});const bestD=Object.entries(wd).sort((a,b)=>b[1]-a[1])[0];
@@ -351,7 +353,7 @@ async function exportXL(kind){const msg=t=>ST().say("xlMsg",t);if(!window.XLSX){
   if(rec.length){const ws6=X.utils.aoa_to_sheet([["رقم الطلب","العميل","الطلب","رقم الملف","الإجمالي","المدفوع","المتبقي","الحالة"],...rec,["الإجمالي","","","",rec.reduce((a,r)=>a+r[4],0),rec.reduce((a,r)=>a+r[5],0),rec.reduce((a,r)=>a+r[6],0),""]]);
     for(let r=2;r<=rec.length+2;r++)["E","F","G"].forEach(c=>{if(ws6[c+r])ws6[c+r].z=NF});ws6["!cols"]=[{wch:10},{wch:20},{wch:22},{wch:10},{wch:12},{wch:12},{wch:12},{wch:12}];X.utils.book_append_sheet(wb,ws6,"مستحقات العملاء")}
   /* ٧) ربحية الطلبات */
-  const po=A.orders.filter(o=>billT(o)>0).map(o=>{const x=oProfit(o);return[o.id,new Date(o.created).toLocaleDateString("en-CA",{timeZone:"Asia/Riyadh"}),o.name,o.fabric||"",o.qty||1,x.t,Math.round(x.c.fab*100)/100,Math.round(x.c.lab*100)/100,Math.round(x.c.ext*100)/100,Math.round(x.cost*100)/100,Math.round(x.p*100)/100,Math.round(x.m)+"%",o.cost?"":"تقديري"]}).filter(r=>(!from||r[1]>=from)&&(!to||r[1]<=to));
+  const po=A.orders.filter(o=>billT(o)>0).map(o=>{const x=oProfit(o);return[o.id,oDay(o),o.name,o.fabric||"",o.qty||1,x.t,Math.round(x.c.fab*100)/100,Math.round(x.c.lab*100)/100,Math.round(x.c.ext*100)/100,Math.round(x.cost*100)/100,Math.round(x.p*100)/100,Math.round(x.m)+"%",o.cost?"":"تقديري"]}).filter(r=>(!from||r[1]>=from)&&(!to||r[1]<=to));
   if(po.length){const ws8=X.utils.aoa_to_sheet([["رقم الطلب","التاريخ","العميل","القماش","العدد","الإجمالي (بعد الخصم والتوصيل)","تكلفة القماش","تكاليف الثوب","إضافية","التكلفة","الربح","الهامش","ملاحظة"],...po]);
     for(let r=2;r<=po.length+1;r++)["F","G","H","I","J","K"].forEach(c=>{if(ws8[c+r])ws8[c+r].z=NF});ws8["!cols"]=[{wch:10},{wch:12},{wch:18},{wch:18},{wch:6},{wch:11},{wch:11},{wch:10},{wch:11},{wch:11},{wch:11},{wch:8},{wch:8}];X.utils.book_append_sheet(wb,ws8,"ربحية الطلبات")}
   /* ٨) تقفيل الصندوق */
