@@ -64,7 +64,7 @@ const rid = (n: number) => { const A = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; const
 type Order = { id: string; cert: string; file?: string; name: string; phone: string; item: string; fabric: string; tailor: string; stage: number;
   due: string; note: string; created: number; updated: number; done?: number; history: { t: number; stage: number }[]; fails?: number; lockUntil?: number;
   qty?: number; unit?: number; disc?: number; pays?: { t: number; amount: number; method: string; key: string }[];
-  delivered?: number; invName?: string; invM?: number; ref?: string; discWhy?: string; ship?: number; pnote?: string; member?: string; issued?: string; fee?: number; meas?: Record<string, string>; mp?: boolean; pm?: string;
+  delivered?: number; invName?: string; invM?: number; ref?: string; discWhy?: string; ship?: number; pnote?: string; member?: string; issued?: string; fee?: number; meas?: Record<string, string>; mp?: boolean; pm?: string; ext?: boolean;
   items?: { fabric: string; color: string; qty: number; price: number; meters: number; opts: Record<string, string> }[]; sub?: number;
   invLines?: { name: string; m: number }[]; cost?: { fab: number; lab: number; ext: number }; wa?: Record<string, any> };
 // تكلفة الطلب: القماش (الأمتار × تكلفة المتر من المخزون) + أجرة الخياطة والإكسسوارات لكل ثوب
@@ -413,6 +413,45 @@ export default async (req: Request, context: Context) => {
     const r = await update<CFile>("file/" + str(body.file, 8), (x) => { x.members = (x.members || []).filter((y) => y.id !== str(body.member, 8)); });
     return typeof r === "string" ? err(req, r) : json(req, { ok: true });
   }
+  /* ===== ملف عميل: إضافة جديد أو تعديل الاسم والجوال (رقم الملف ما يتغير) ===== */
+  if (action === "file-save") {
+    const name = str(body.name, 40).trim(), phone = normPhone(body.phone), fno = str(body.file, 8).replace(/\D/g, "");
+    if (name.length < 2) return err(req, "اكتب اسم العميل");
+    if (!phone) return err(req, "رقم الجوال غير صحيح");
+    const ik = "filephone/" + hkey(phone), owner = (await s.get(ik)) as string | null;
+    if (!fno) {
+      if (owner) return err(req, "هذا الجوال له ملف من قبل: رقم " + owner);
+      const n = await ensureFile(phone, name);
+      return json(req, { file: n, created: true });
+    }
+    const old = (await s.get("file/" + fno, { type: "json" })) as CFile | null;
+    if (!old) return err(req, "الملف غير موجود", 404);
+    if (owner && owner !== fno) return err(req, "هذا الجوال مسجّل في ملف ثاني: رقم " + owner);
+    if (old.phone !== phone) {
+      if (!(await s.set(ik, fno, { onlyIfNew: true })).modified && (await s.get(ik)) !== fno) return err(req, "هذا الجوال مسجّل في ملف ثاني");
+      await s.delete("filephone/" + hkey(old.phone));
+    }
+    const r = await update<CFile>("file/" + fno, (x) => { x.name = name; x.phone = phone; });
+    return typeof r === "string" ? err(req, r) : json(req, { file: fno, name, phone });
+  }
+  /* ===== شخص داخل ملف يطلع بملف مستقل: مقاساته وطلباته السابقة تنتقل معه ===== */
+  if (action === "member-split") {
+    const fno = str(body.file, 8), mid = str(body.member, 8), phone = normPhone(body.phone);
+    if (!phone) return err(req, "اكتب جوال الشخص (لازم لكل ملف جوال خاص)");
+    if (await s.get("filephone/" + hkey(phone))) return err(req, "هذا الجوال له ملف من قبل: رقم " + (await s.get("filephone/" + hkey(phone))));
+    const f = (await s.get("file/" + fno, { type: "json" })) as CFile | null;
+    const m = f && (f.members || []).find((y) => y.id === mid);
+    if (!f || !m) return err(req, "الشخص غير موجود في الملف", 404);
+    const n = await ensureFile(phone, m.name);
+    await update<CFile>("file/" + n, (x) => { if (m.meas && Object.keys(m.meas).length) { x.meas = m.meas; x.measAt = m.measAt || Date.now(); } });
+    let moved = 0;
+    for await (const page of s.list({ prefix: "order/", paginate: true })) for (const b of page.blobs) {
+      const o = (await s.get(b.key, { type: "json" })) as Order | null;
+      if (o && o.file === fno && o.member === mid) { await update<Order>(b.key, (x) => { x.file = n; x.member = ""; x.phone = phone; }); moved++; }
+    }
+    await update<CFile>("file/" + fno, (x) => { x.members = (x.members || []).filter((y) => y.id !== mid); });
+    return json(req, { file: n, moved });
+  }
   /* ===== استيراد العملاء القدامى (للمدير): ملف لكل جوال، والباقين أشخاص داخله. يضيف بس، ما يغيّر الموجود ===== */
   if (action === "clients-import") {
     const rows = Array.isArray(body.rows) ? body.rows.slice(0, 60) : [];
@@ -722,6 +761,7 @@ export default async (req: Request, context: Context) => {
     bill.fee = money2(o.fee); // رسوم المشغّل (مدى/تابي…) تنخصم من الربح
     if (o.mp != null) bill.mp = !!o.mp; // «التكلفة» من وضع التعديل: الربح = المبلغ الكلي − رسوم المشغّل
     if (o.pm != null) bill.pm = str(o.pm, 20);
+    if (o.ext) bill.ext = true; // شغل خارجي (تعديل ثوب مو من عندنا)
     bill.issued = /^20\d\d-\d\d-\d\d$/.test(String(o.issued || "")) ? String(o.issued) : "";
     // الأمتار لكل قماش (مجموع البنود)
     const want: Record<string, number> = {};
