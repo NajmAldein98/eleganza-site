@@ -50,6 +50,7 @@ async function loadMonth(){const pm=prevMonth(A.day);ST().api("inv-list").then(x
   A.month=r.entries;A.closes=r.closes||[];A.targets=r.targets||{};A.orders=o.orders||[];A.costs=o.costs||{labor:0,extras:0};A.prev=p.entries||[];if(!A.inv)try{A.inv=(await ST().api("inv-list")).items}catch(e){A.inv=[]}}
 // يوم الطلب في الحسابات = تاريخ إصدار الفاتورة لو انكتب
 const oDay=o=>o.issued||new Date(o.created).toLocaleDateString("en-CA",{timeZone:"Asia/Riyadh"});
+const entHTML=e=>`<div class="ent"><span class="dotc" style="background:${e.type==="in"?"#2f6b4f":"#8e2f25"}"></span><span><b>${esc(e.cat)}</b>${e.auto?' <span class="mut" style="font-size:12px">· تلقائي من الطلب</span>':""} <span class="mut">· ${esc(e.method)}${e.order?" · طلب "+esc(e.order):""}</span>${e.note?'<br><span class="mut">'+esc(e.note)+'</span>':""}</span><span class="amt ${e.type==="in"?"in":"outc"}">${e.type==="in"?"+":"−"}${money(e.amount)}<br><button class="sm" type="button" data-ed="${esc(e.key)}" style="min-height:32px">تعديل</button> <button class="sm r" type="button" data-del="${esc(e.key)}" style="min-height:32px">حذف</button></span></div>`;
 function oProfit(o){const t=billT(o),q=o.qty||1,em=window.embCost?embCost(o.items):0;let c=o.cost;if(o.mp){c={fab:0,lab:0,ext:em};const cost=(o.fee||0)+em;return{t,cost,p:t-cost,m:t?(t-cost)/t*100:0,c}}if(!c){const it=(A.inv||[]).find(i=>i.name===o.fabric);c={fab:(o.invM||0)*(it&&it.cost||0),lab:q*(A.costs.labor||0),ext:q*(A.costs.extras||0)}}
   c={...c,ext:(c.ext||0)+em};const cost=c.fab+c.lab+c.ext+(o.fee||0);return{t,cost,p:t-cost,m:t?(t-cost)/t*100:0,c}}
 function costRow(x){return `<div class="row cr" style="gap:6px"><input class="cn" placeholder="اسم التكلفة (مثال: كي وتغليف)" value="${esc(x.name||"")}" style="flex:2;min-width:0"><input class="ca" inputmode="decimal" dir="ltr" placeholder="ريال" value="${x.amount||""}" style="flex:1;min-width:0"><button class="sm r" type="button" data-cdel style="min-height:40px">حذف</button></div>`}
@@ -210,10 +211,10 @@ function draw(){const dayL=A.month.filter(e=>e.date===A.day),d=sums(dayL),m=sums
     <div class="msg" id="accMsg" role="status"></div>
   </form>
 
-  <div class="card"><h2>قيود ${dayName(A.day)}</h2>${dayL.length?dayL.slice().reverse().map(e=>`<div class="ent"><span class="dotc" style="background:${e.type==="in"?"#2f6b4f":"#8e2f25"}"></span><span><b>${esc(e.cat)}</b>${e.auto?' <span class="mut" style="font-size:12px">· تلقائي من الطلب</span>':""} <span class="mut">· ${esc(e.method)}${e.order?" · طلب "+esc(e.order):""}</span>${e.note?'<br><span class="mut">'+esc(e.note)+'</span>':""}</span><span class="amt ${e.type==="in"?"in":"outc"}">${e.type==="in"?"+":"−"}${money(e.amount)}<br><button class="sm" type="button" data-ed="${esc(e.key)}" style="min-height:32px">تعديل</button> <button class="sm r" type="button" data-del="${esc(e.key)}" style="min-height:32px">حذف</button></span></div>`).join(""):'<p class="mut">ما فيه قيود لهذا اليوم.</p>'}</div>
+  <div class="card"><h2>قيود ${dayName(A.day)}</h2>${dayL.length?dayL.slice().reverse().map(entHTML).join(""):'<p class="mut">ما فيه قيود لهذا اليوم.</p>'}</div>
 
   ${closeCard(dayL)}
-  <div class="card"><h2>أيام الشهر</h2>${days.length?`<table><thead><tr><th>اليوم</th><th class="n">دخل</th><th class="n">مصروف</th><th class="n">صافي</th></tr></thead><tbody>${days.map(dd=>{const x=sums(byDay[dd]);return `<tr data-go="${dd}" style="cursor:pointer"><td>${dayName(dd)} <span class="mut">${dd.slice(8)}</span></td><td class="n in">${money(x.i)}</td><td class="n outc">${money(x.o)}</td><td class="n">${money(x.n)}</td></tr>`}).join("")}</tbody></table>`:'<p class="mut">ما فيه قيود هذا الشهر.</p>'}</div>
+  <div class="card"><h2>أيام الشهر</h2>${days.length?`<table><thead><tr><th>اليوم</th><th class="n">دخل</th><th class="n">مصروف</th><th class="n">صافي</th></tr></thead><tbody>${days.map(dd=>{const x=sums(byDay[dd]);const op=A.openDay===dd;return `<tr data-dopen="${dd}" style="cursor:pointer${op?";background:rgba(182,154,102,.12)":""}"><td>${op?"▾":"◂"} ${dayName(dd)} <span class="mut">${dd.slice(8)}</span></td><td class="n in">${money(x.i)}</td><td class="n outc">${money(x.o)}</td><td class="n">${money(x.n)}</td></tr>`+(op?`<tr><td colspan="4" style="padding:4px 0 10px">${byDay[dd].slice().reverse().map(entHTML).join("")}<button class="sm" type="button" data-go="${dd}" style="margin-top:6px">افتح اليوم كامل (تقفيل الصندوق وقيد جديد)</button></td></tr>`:"")}).join("")}</tbody></table>`:'<p class="mut">ما فيه قيود هذا الشهر.</p>'}</div>
 
   <div class="card"><h2>حسب التصنيف (هذا الشهر)</h2>${catRows.length?catRows.map(([k,v])=>{const[t,c]=k.split("|");return `<div class="bar row" style="padding:4px 0"><span>${esc(c)}</span><span style="display:block;height:10px;border-radius:9px;background:#2e2b26;overflow:hidden"><i style="display:block;height:100%;width:${v/mx*100}%;background:${t==="in"?"#2f6b4f":"#8e2f25"}"></i></span><b class="n" style="text-align:left">${money(v)}</b></div>`}).join(""):'<p class="mut">—</p>'}</div>
 
@@ -229,7 +230,7 @@ function draw(){const dayL=A.month.filter(e=>e.date===A.day),d=sums(dayL),m=sums
   bind()}
 
 function bind(){const R=$("accRoot");
-  R.onclick=async e=>{const t=e.target.closest("button,tr[data-go]");if(!t)return;
+  R.onclick=async e=>{const t=e.target.closest("button,tr[data-go],tr[data-dopen]");if(!t)return;
     if(t.dataset.ty){A.type=t.dataset.ty;A.cat=CATS[A.type][0];keep();draw();restore();return}
     if(t.dataset.cat){A.cat=t.dataset.cat;keep();draw();restore();if(A.cat==="أخرى")$("accCatX").focus();return}
     if(t.dataset.me){A.method=t.dataset.me;keep();draw();restore();if(A.method==="أخرى")$("accMethX").focus();return}
@@ -273,6 +274,7 @@ function bind(){const R=$("accRoot");
     if(t.dataset.ac==="costs"){const n=id=>Number(String($(id).value).replace(/[^\d.]/g,""))||0;const items=[...document.querySelectorAll("#cItems .cr")].map(r=>({name:r.querySelector(".cn").value.trim(),amount:Number(String(r.querySelector(".ca").value).replace(/[^\d.]/g,""))||0})).filter(x=>x.name||x.amount);
       try{const r=await ST().api("costs-set",{items,meters:n("cMt"),margin:n("cMg")});A.costs=r.costs;draw();ST().say("cMsg"," انحفظت ✓")}catch(er){ST().say("cMsg",er.message,true)}return}
     if(t.dataset.ac==="target"){try{const r=await ST().api("target-set",{month:A.day.slice(0,7),amount:Number(String($("tgAmt").value).replace(/[^\d.]/g,""))});A.targets=r.targets;draw()}catch(er){alert(er.message)}return}
+    if(t.dataset.dopen){A.openDay=A.openDay===t.dataset.dopen?"":t.dataset.dopen;const y=scrollY;draw();scrollTo(0,y);return}
     if(t.dataset.go)return setDay(t.dataset.go);
     if(t.dataset.ed){const en=A.month.find(x=>x.key===t.dataset.ed);if(en){A.edit=en;A.type=en.type;
       if(CATS[en.type].includes(en.cat)){A.cat=en.cat;A.catX=""}else{A.cat="أخرى";A.catX=en.cat==="أخرى"?"":en.cat}
