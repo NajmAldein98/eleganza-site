@@ -200,6 +200,7 @@ function draw(){const dayL=A.month.filter(e=>e.date===A.day),d=sums(dayL),m=sums
   <form class="card" id="accF" style="display:grid;gap:10px">
     <h2>${ed?"تعديل قيد":"قيد جديد"} <span class="mut" style="font-size:14px">· ${A.day}</span></h2>
     <div class="seg"><button type="button" class="in ${A.type==="in"?"on":""}" data-ty="in">دخل +</button><button type="button" class="out ${A.type==="out"?"on":""}" data-ty="out">مصروف −</button></div>
+    <label>📅 تاريخ القيد <span class="mut" style="font-size:12px">(يدخل في الربح بهالتاريخ)</span><input type="date" id="accDate" dir="ltr" value="${kept.date||(ed?ed.date:A.day)}" max="${new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Riyadh"})}"></label>
     <label>المبلغ (ريال)<input class="amtin" id="accAmt" inputmode="decimal" dir="ltr" placeholder="0.00" value="${ed?ed.amount:""}" required></label>
     <div><div class="mut" style="margin-bottom:6px">التصنيف</div><div class="chs">${CATS[A.type].map(c=>`<button type="button" class="ch ${A.cat===c?"on":""}" data-cat="${esc(c)}">${esc(c)}</button>`).join("")}</div>${A.cat==="أخرى"?`<input id="accCatX" maxlength="40" placeholder="اكتب التصنيف" value="${esc(A.catX)}" style="margin-top:8px">`:""}</div>
     <div><div class="mut" style="margin-bottom:6px">طريقة الدفع</div><div class="chs">${METHODS.map(c=>`<button type="button" class="ch ${A.method===c?"on":""}" data-me="${esc(c)}">${esc(c)}</button>`).join("")}</div>${A.method==="أخرى"?`<input id="accMethX" maxlength="20" placeholder="اكتب طريقة الدفع" value="${esc(A.methX)}" style="margin-top:8px">`:""}</div>
@@ -278,7 +279,7 @@ function bind(){const R=$("accRoot");
       if(METHODS.includes(en.method)){A.method=en.method;A.methX=""}else{A.method="أخرى";A.methX=en.method==="أخرى"?"":en.method}draw();scrollTo({top:$("accF").offsetTop-90,behavior:"smooth"})}return}
     if(t.dataset.del){if(!confirm("حذف هذا القيد؟"))return;try{await ST().api("acc-del",{key:t.dataset.del});A.month=A.month.filter(x=>x.key!==t.dataset.del);draw()}catch(er){alert(er.message)}return}
     if(t.dataset.xl)return exportXL(t.dataset.xl)};
-  $("accDay").onchange=e=>{if(e.target.value)setDay(e.target.value)};
+  $("accDay").onchange=e=>{if(e.target.value){kept.date="";setDay(e.target.value)}};
   R.oninput=e=>{if(e.target.classList&&e.target.classList.contains("ca"))costTot()};
   R.onchange=e=>{const r=e.target.closest&&e.target.closest(".br");if(r&&(e.target.classList.contains("be")||e.target.classList.contains("bcnt")))setTimeout(()=>rerow(r),0)};
   $("accF").onsubmit=async e=>{e.preventDefault();if(A.busy)return;const amt=Number(String($("accAmt").value).replace(/[^\d.]/g,""));
@@ -286,10 +287,10 @@ function bind(){const R=$("accRoot");
     if(NEEDNOTE.includes(A.cat)&&!$("accNote").value.trim()){ST().say("accMsg","اكتب في الوصف لمن أو لأي شيء",true);$("accNote").focus();return}
     A.busy=true;ST().say("accMsg","لحظة…");
     const cat=A.cat==="أخرى"?(($("accCatX")||{}).value||"").trim()||"أخرى":A.cat,method=A.method==="أخرى"?(($("accMethX")||{}).value||"").trim()||"أخرى":A.method;
-    const entry={date:A.day,type:A.type,amount:amt,cat,method,order:$("accOrd").value.replace(/\D/g,""),note:$("accNote").value.trim()};
-    try{await ST().api(A.edit?"acc-update":"acc-add",{entry,key:A.edit?A.edit.key:undefined});A.edit=null;A.catX="";A.methX="";await loadMonth();draw();ST().say("accMsg","انحفظ القيد ✓")}
+    const dt=($("accDate")||{}).value||A.day;const entry={date:/^\d{4}-\d{2}-\d{2}$/.test(dt)?dt:A.day,type:A.type,amount:amt,cat,method,order:$("accOrd").value.replace(/\D/g,""),note:$("accNote").value.trim()};
+    try{await ST().api(A.edit?"acc-update":"acc-add",{entry,key:A.edit?A.edit.key:undefined});A.edit=null;A.catX="";A.methX="";kept={};await loadMonth();draw();ST().say("accMsg","انحفظ القيد ✓"+(entry.date!==A.day?" بتاريخ "+entry.date+" (يطلع في يومه وشهره)":""))}
     catch(er){ST().say("accMsg",er.message,true)}finally{A.busy=false}}}
-let kept={};function keep(){kept={amt:$("accAmt").value,ord:$("accOrd").value,note:$("accNote").value};if($("accCatX"))A.catX=$("accCatX").value;if($("accMethX"))A.methX=$("accMethX").value}
+let kept={};function keep(){kept={amt:$("accAmt").value,ord:$("accOrd").value,note:$("accNote").value,date:($("accDate")||{}).value};if($("accCatX"))A.catX=$("accCatX").value;if($("accMethX"))A.methX=$("accMethX").value}
 function restore(){if(kept.amt!=null){$("accAmt").value=kept.amt;$("accOrd").value=kept.ord;$("accNote").value=kept.note}}
 async function setDay(d){const sameMonth=d.slice(0,7)===A.day.slice(0,7);A.day=d;A.edit=null;if(!sameMonth){$("accRoot").insertAdjacentHTML("afterbegin",'<p class="mut">لحظة…</p>');await loadMonth()}draw()}
 
