@@ -166,8 +166,9 @@ body.pdoc{background:#fff!important}body.pdoc>*:not(#prt){display:none!important
       </details>
       <label style="display:block;margin-top:12px">📝 ملاحظات تنطبع في الفاتورة<textarea id="o_pnote" maxlength="400" placeholder="مثال: الثوب الثاني أطول ٢ سم، تغليف هدية…"></textarea></label>
       <details class="sub hide" id="o_costBox"><summary>💰 التكلفة <span class="mut" id="o_costH" style="font-weight:400;font-size:14px"></span></summary>
-        <div class="f" style="margin-top:10px"><label>المبلغ الكلي (ريال)<input id="o_total" inputmode="decimal" dir="ltr"></label><label>رسوم المشغّل (ريال) <span class="mut" style="font-size:12px">مثل مدى/تابي، تنخصم من الربح</span><input id="o_fee" inputmode="decimal" dir="ltr" placeholder="0"></label></div>
-        <p class="mut" id="o_totH" style="font-size:12.5px;margin:6px 0 0"></p>
+        <div class="f" style="margin-top:10px"><label>المبلغ الكلي (ريال)<input id="o_total" inputmode="decimal" dir="ltr"></label><label>رسوم المشغّل (ريال) <span class="mut" style="font-size:12px">مثل مدى/تابي</span><input id="o_fee" inputmode="decimal" dir="ltr" placeholder="0"></label>
+        <label>طريقة الدفع<select id="o_pm"><option>كاش</option><option>مدى</option><option>فيزا / ماستر</option><option>تحويل بنكي</option><option>تابي</option><option>تمارا</option><option>STC Pay</option><option>Apple Pay</option></select></label></div>
+        <p class="mut" id="o_totH" style="font-size:12.5px;margin:6px 0 0"></p><p id="o_prof" style="margin:6px 0 0;font-weight:700"></p>
       </details>
       <div class="sub" id="o_billBox"><h3>💰 الفاتورة والدفع</h3>
         <input type="hidden" id="o_qty" value="1"><input type="hidden" id="o_unit"><div class="f"><label>خصم (ريال)<input id="o_disc" inputmode="decimal" dir="ltr" placeholder="0"></label></div>
@@ -341,10 +342,10 @@ function drawReady(){const R=O.filter(o=>o.stage>=5&&!o.delivered).map(o=>({o,d:
     const msg="هلا "+o.name.split(" ")[0]+"، ثوبك جاهز في إليغانزا من "+(d?d+" يوم":"اليوم")+" ✨ (طلب "+o.id+")"+(b.left>0?"\nالمتبقي: "+b.left+" ريال":"")+"\nننتظرك، ولو تبي نوصّله لك قول لنا.";
     return '<div class="row" style="border-bottom:1px solid var(--line);padding:8px 0;flex-wrap:wrap"><b style="flex:1;min-width:140px">#'+esc(o.id)+' · '+esc(o.name)+'</b><span class="pill '+(d>=3?"late":"")+'">'+(d?"من "+num(d)+" يوم":"اليوم")+'</span>'+(b.left>0?'<span class="pill late">باقي '+sar(b.left)+'</span>':'')+
     (ROLE!=="staff"?'<a class="sm g" target="_blank" rel="noopener" href="'+esc(waTo(o.phone,msg))+'">ذكّره واتساب</a>':'')+'<button class="sm" data-a="dlv" data-id="'+o.id+'">✓ تم التسليم</button></div>'}).join("")+'</div>':""}
-function fillForm(o){$("o_id").value=o?o.id:"";["name","phone","item","fabric","tailor","due","note"].forEach(k=>$("o_"+k).value=o?o[k]||"":"");$("o_stage").value=o?o.stage:0;$("o_idate").value=o?(o.issued||new Date(o.created+108e5).toISOString().slice(0,10)):new Date(Date.now()+108e5).toISOString().slice(0,10);$("ofT").textContent=o?"تعديل طلب #"+o.id:"طلب جديد";$("o_tailorL").classList.toggle("hide",!o);$("o_billBox").classList.toggle("hide",!!o);$("o_costBox").classList.toggle("hide",!o);$("o_costBox").open=false;$("o_fee").value=o&&o.fee||"";$("ofX").classList.toggle("hide",!o)
+function fillForm(o){$("o_id").value=o?o.id:"";["name","phone","item","fabric","tailor","due","note"].forEach(k=>$("o_"+k).value=o?o[k]||"":"");$("o_stage").value=o?o.stage:0;$("o_idate").value=o?(o.issued||new Date(o.created+108e5).toISOString().slice(0,10)):new Date(Date.now()+108e5).toISOString().slice(0,10);$("ofT").textContent=o?"تعديل طلب #"+o.id:"طلب جديد";$("o_tailorL").classList.toggle("hide",!o);$("o_billBox").classList.toggle("hide",!!o);$("o_costBox").classList.toggle("hide",!o);$("o_costBox").open=false;$("o_fee").value=o&&o.fee||"";$("o_pm").value=o&&o.pm||(o&&o.pays&&o.pays.length?({"نقد":"كاش"}[o.pays[o.pays.length-1].method]||o.pays[o.pays.length-1].method):"كاش");if(!$("o_pm").value)$("o_pm").value="كاش";$("ofX").classList.toggle("hide",!o)
   ITEMS=o?(o.items&&o.items.length?JSON.parse(JSON.stringify(o.items)):[{fabric:o.fabric||"",color:"",qty:o.qty||1,price:o.unit||"",meters:o.invM||"",opts:{}}]):[newItem()];$("o_pnote").value=o&&o.pnote||"";
   $("o_invM").value=o&&o.invM||"";setDW(o&&o.discWhy);$("o_ship").value=o&&o.ship||"";$("o_dlv").checked=!!(o&&o.ship);$("o_ref").value=o&&o.ref||"";$("o_src").value=o&&o.src||"";$("o_srcO").value=o&&o.srcOther||"";srcOT();stockHint();$("o_qty").value=o&&o.qty||1;$("o_unit").value=o&&o.unit||"";$("o_disc").value=o&&o.disc||"";$("o_pay").value="";$("o_toacc").checked=true;$("o_after").innerHTML="";
-  setMeas({});$("o_mhint").textContent="";$("o_mbox").open=false;EDIT=o||null;drawItems();if(o){const bt=billOf(o).total;$("o_total").value=bt||"";$("o_costH").textContent="· "+sar(bt)+(o.fee?" · رسوم "+sar(o.fee):"");$("o_totH").textContent=""}
+  setMeas({});$("o_mhint").textContent="";$("o_mbox").open=false;EDIT=o||null;drawItems();if(o){const bt=billOf(o).total;$("o_total").value=bt||"";$("o_costH").textContent="· "+sar(bt)+(o.fee?" · رسوم "+sar(o.fee):"");$("o_totH").textContent="";profH()}
   CUR=o&&o.file?{file:o.file,member:o.member||""}:null;MDIRTY=false;
   if(o&&o.meas&&Object.keys(o.meas).length){setMeas(o.meas);MDIRTY=false;$("o_mhint").textContent="· مقاسات هالطلب وقتها (التعديل هنا ما يغيّر الفواتير الثانية)"}
   else if(o&&o.file)api("meas-get",{file:o.file,member:o.member||""}).then(r=>{if(EDIT===o){setMeas(r.meas||{});MDIRTY=false;$("o_mhint").textContent=r.measAt?"· المسجّلة (اضغط للتعديل)":"· ما فيه مقاسات"}}).catch(()=>{})}
@@ -403,6 +404,8 @@ $("o_total").addEventListener("input",()=>{const sub=ITEMS.reduce((a,x)=>a+(x.qt
   if(!String($("o_total").value).trim()){h.textContent="";return}
   if(t>sub+sh){h.textContent="⚠️ المبلغ أكبر من مجموع الثياب ("+sar(sub+sh)+"). عدّل سعر الثوب فوق.";h.style.color="#e0574a";return}
   const d=Math.round((sub+sh-t)*100)/100;$("o_disc").value=d||"";if(d&&!DWHY)setDW("other");if(!d)setDW("");h.style.color="";h.textContent=d?"الفرق "+sar(d)+" ينحسب خصم":""});
+window.profH=profH;function profH(){const t=nv("o_total"),f=nv("o_fee"),p=$("o_prof");if(!p)return;p.textContent=t?"الربح: "+sar(Math.max(0,t-f))+(f?" (بعد خصم رسوم "+sar(f)+")":" (المبلغ كله ربح)"):"";p.style.color="#5fbf8a"}
+$("o_fee").addEventListener("input",profH);$("o_total").addEventListener("input",profH);
 function nv(id){return Number(String($(id).value).replace(/[^\d.]/g,""))||0}
 /* ===== بنود الطلب: كل ثوب بقماشه ولونه ومواصفاته ===== */
 const OPT_DEF="الجيزور | زرار ظاهر، زرار مخفي، سحاب ظاهر، سحاب مخفي، طقطق زرزور، أزرار كويتي\nالياقة | س 2.5، س 3، س 3.5، س 4، س 4.5، قلاب، صيني، صيني مدور\nالكم | سادة، كبك مربع، كبك مشطوف، كبك مدور، كبك فرنسي، كبك فرنسي حشوة\nالزرزور | مثلث، مربع، دائري\nجيب الجنب | بدون، ظاهر، مخفي، مخفي بون، مخفي زرزور\nجيب الصدر | ظاهر، مخفي\nجيب القلم | قطعة، كامل، بدون\nالتطريز | تطريز، بدون\nالخياطة | مخفي، رسمي، مبروم، دبل\nحشوة الياقة | خفيف، وسط، عادي، دبل\nحشوة الكم | خفيف، وسط، عادي، دبل\nنوع الخياطة | سعودي، قطري، مبروم، سوداني، كويتي، بحريني، عماني، إماراتي";
@@ -432,7 +435,7 @@ function stkHtml(name){name=String(name||"").trim();if(!name)return"";const i=IN
 function syncItems(){const q=ITEMS.reduce((a,x)=>a+(x.qty||1),0),sub=ITEMS.reduce((a,x)=>a+(x.qty||1)*(Number(x.price)||0),0);
   $("o_qty").value=q||1;$("o_unit").value=q?sub/q:0;$("o_fabric").value=[...new Set(ITEMS.map(x=>x.fabric).filter(Boolean))].join("، ");
   $("o_qtyB").textContent=q?"· "+num(q)+" "+(q===1?"ثوب":q===2?"ثوبين":"ثياب"):"";if($("o_dlv").checked)$("o_ship").value=shipFee(q||1);drawBill();
-  if(EDIT&&document.activeElement!==$("o_total"))$("o_total").value=Math.max(0,Math.round((sub-nv("o_disc")+nv("o_ship"))*100)/100)||""}
+  if(EDIT&&document.activeElement!==$("o_total")){$("o_total").value=Math.max(0,Math.round((sub-nv("o_disc")+nv("o_ship"))*100)/100)||"";if(window.profH)profH()}}
 $("o_addItem").onclick=()=>{ITEMS.push(ITEMS.length?{...newItem(),fabric:ITEMS[ITEMS.length-1].fabric,price:ITEMS[ITEMS.length-1].price}:newItem());drawItems();const c=$("o_items").lastElementChild;c&&c.scrollIntoView({behavior:"smooth",block:"center"})};
 $("o_items").addEventListener("click",e=>{const card=e.target.closest(".itm");if(!card)return;const i=+card.dataset.i,x=ITEMS[i],b=e.target.closest("button");if(!b)return;
   if(b.dataset.irm!=null){ITEMS.splice(i,1);drawItems();return}
@@ -467,7 +470,7 @@ $("ofX").onclick=()=>{CONV=null;fillForm(null)};
 function srcOT(){const on=$("o_src").value==="أخرى"&&ROLE!=="staff";$("o_srcOW").classList.toggle("hide",!on);if(!on)$("o_srcO").value=""}
 $("o_src").addEventListener("change",()=>{srcOT();if($("o_src").value==="أخرى")$("o_srcO").focus()});
 if(!$("o_idate").value)$("o_idate").value=new Date(Date.now()+108e5).toISOString().slice(0,10);
-$("of").onsubmit=async e=>{e.preventDefault();if($("o_src").value==="أخرى"&&!$("o_srcO").value.trim()){say("om","اكتب وين عرفنا في خانة «وضّح»",true);$("o_srcO").focus();return}if(!$("o_id").value&&!$("o_src").value){say("om","اختر «من أين عرفنا؟»",true);$("o_src").focus();return}say("om","لحظة…");const order={id:$("o_id").value||undefined,stage:$("o_stage").value,items:ITEMS.map(x=>({...x,qty:x.qty||1,price:Number(x.price)||0,meters:Number(x.meters)||0})),pnote:$("o_pnote").value,issued:$("o_idate").value,fee:nv("o_fee"),discWhy:DWHY,ship:nv("o_ship"),ref:$("o_ref").value.replace(/\D/g,""),src:$("o_src").value,srcOther:$("o_src").value==="أخرى"?$("o_srcO").value.trim():"",qty:$("o_qty").value,unit:nv("o_unit"),disc:nv("o_disc")};["name","phone","item","fabric","tailor","due","note"].forEach(k=>order[k]=$("o_"+k).value);
+$("of").onsubmit=async e=>{e.preventDefault();if($("o_src").value==="أخرى"&&!$("o_srcO").value.trim()){say("om","اكتب وين عرفنا في خانة «وضّح»",true);$("o_srcO").focus();return}if(!$("o_id").value&&!$("o_src").value){say("om","اختر «من أين عرفنا؟»",true);$("o_src").focus();return}say("om","لحظة…");const order={id:$("o_id").value||undefined,stage:$("o_stage").value,items:ITEMS.map(x=>({...x,qty:x.qty||1,price:Number(x.price)||0,meters:Number(x.meters)||0})),pnote:$("o_pnote").value,issued:$("o_idate").value,fee:nv("o_fee"),...(EDIT?{mp:true,pm:$("o_pm").value}:{}),discWhy:DWHY,ship:nv("o_ship"),ref:$("o_ref").value.replace(/\D/g,""),src:$("o_src").value,srcOther:$("o_src").value==="أخرى"?$("o_srcO").value.trim():"",qty:$("o_qty").value,unit:nv("o_unit"),disc:nv("o_disc")};["name","phone","item","fabric","tailor","due","note"].forEach(k=>order[k]=$("o_"+k).value);
   const pay={amount:nv("o_pay"),method:$("o_paym").value,toAcc:$("o_toacc").checked};
   order.member=CUR&&CUR.member||"";const sendMeas=(!CUR||MDIRTY)?getMeas():{};
   try{const r=await api("order-save",{order,meas:sendMeas,pay});const i=O.findIndex(x=>x.id===r.order.id);if(i>=0)O[i]=r.order;else O.unshift(r.order);fillForm(null);drawOrders();
@@ -679,6 +682,6 @@ if(tok)start();else show(false);
 }
 </script>
 <script src="xlsx.min.js" defer></script>
-<script src="../confirm.js?v=1"></script><script src="rules.js?v=7" defer></script><script src="acc.js?v=113" defer></script><script src="admin.js?v=3" defer></script>
+<script src="../confirm.js?v=1"></script><script src="rules.js?v=7" defer></script><script src="acc.js?v=114" defer></script><script src="admin.js?v=3" defer></script>
 </body>
 </html>

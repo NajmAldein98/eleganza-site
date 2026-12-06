@@ -64,7 +64,7 @@ const rid = (n: number) => { const A = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; const
 type Order = { id: string; cert: string; file?: string; name: string; phone: string; item: string; fabric: string; tailor: string; stage: number;
   due: string; note: string; created: number; updated: number; done?: number; history: { t: number; stage: number }[]; fails?: number; lockUntil?: number;
   qty?: number; unit?: number; disc?: number; pays?: { t: number; amount: number; method: string; key: string }[];
-  delivered?: number; invName?: string; invM?: number; ref?: string; discWhy?: string; ship?: number; pnote?: string; member?: string; issued?: string; fee?: number; meas?: Record<string, string>;
+  delivered?: number; invName?: string; invM?: number; ref?: string; discWhy?: string; ship?: number; pnote?: string; member?: string; issued?: string; fee?: number; meas?: Record<string, string>; mp?: boolean; pm?: string;
   items?: { fabric: string; color: string; qty: number; price: number; meters: number; opts: Record<string, string> }[]; sub?: number;
   invLines?: { name: string; m: number }[]; cost?: { fab: number; lab: number; ext: number }; wa?: Record<string, any> };
 // تكلفة الطلب: القماش (الأمتار × تكلفة المتر من المخزون) + أجرة الخياطة والإكسسوارات لكل ثوب
@@ -720,6 +720,8 @@ export default async (req: Request, context: Context) => {
     } else bill.sub = Math.round(bill.qty * bill.unit * 100) / 100;
     bill.items = items; bill.pnote = str(o.pnote, 400); bill.member = str(o.member, 8);
     bill.fee = money2(o.fee); // رسوم المشغّل (مدى/تابي…) تنخصم من الربح
+    if (o.mp != null) bill.mp = !!o.mp; // «التكلفة» من وضع التعديل: الربح = المبلغ الكلي − رسوم المشغّل
+    if (o.pm != null) bill.pm = str(o.pm, 20);
     bill.issued = /^20\d\d-\d\d-\d\d$/.test(String(o.issued || "")) ? String(o.issued) : "";
     // الأمتار لكل قماش (مجموع البنود)
     const want: Record<string, number> = {};
