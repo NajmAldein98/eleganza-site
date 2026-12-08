@@ -843,6 +843,18 @@ export default async (req: Request, context: Context) => {
     return json(req, { order });
   }
   // حذف دفعة خاطئة: تنشال من الطلب ومن الحسابات
+  /* ===== سداد: دفعة جديدة على الفاتورة، تنقيد في الحسابات اليوم ===== */
+  if (action === "order-pay") {
+    const id = str(body.id, 10), amount = money2(body.amount), method = str(body.method, 20) || "نقد";
+    if (!(amount > 0)) return err(req, "اكتب المبلغ");
+    const o0 = (await s.get("order/" + id, { type: "json" })) as Order | null;
+    if (!o0) return err(req, "الطلب غير موجود", 404);
+    const key = "acc/" + today() + "/" + Date.now() + "-" + rid(4);
+    await s.setJSON(key, { date: today(), type: "in", amount, cat: "تفصيل ثياب", method, note: "سداد طلب #" + id + " · " + o0.name, order: id, t: Date.now(), auto: true });
+    const r = await update<Order>("order/" + id, (x) => { (x.pays = x.pays || []).push({ t: Date.now(), amount, method, key }); x.updated = Date.now(); });
+    if (typeof r === "string") { await s.delete(key); return err(req, r); }
+    return json(req, { order: r });
+  }
   if (action === "pay-del") {
     const t = Number(body.t); let accKey = "";
     const r = await update<Order>("order/" + str(body.id, 10), (x) => { const p = (x.pays || []).find((y) => y.t === t); if (p) accKey = p.key; x.pays = (x.pays || []).filter((y) => y.t !== t); });
