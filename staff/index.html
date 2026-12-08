@@ -707,7 +707,7 @@ function measBlock(m){m=m||{};const sty=parseSty(m.sty);
   return '<h3 class="sh">المقاسات</h3>'+MT.map(T=>mTable(T,k=>'<td>'+esc(m[k]||"")+'</td>')).join("")}
 function notesBlock(...ns){const t=ns.filter(Boolean);return '<h3 class="sh">ملاحظات</h3><div class="nb">'+(t.length?t.map(x=>'<p>'+esc(x)+'</p>').join(""):'')+'<div class="ln"></div><div class="ln"></div>'+(t.length?'':'<div class="ln"></div>')+'</div>'}
 function docHead(title,no){return '<div class="dh"><div class="br"><img src="'+(LOGO||location.origin+"/img/logo-crown.png")+'" alt="إليغانزا"><small>للخياطة الرجالية<br>جدة</small></div><div class="tt"><h2>'+title+'</h2><small>'+no+'</small></div></div>'}
-function infoGrid(o,extra){return '<div class="ig4"><div><span>اسم العميل</span><b>'+esc(o.name)+'</b></div><div><span>رقم الملف</span><b dir="ltr">'+esc(o.file||"—")+'</b></div><div><span>تاريخ الفاتورة</span><b>'+(o.issued?dstr(o.issued+"T12:00:00Z"):dstr(o.created))+'</b></div><div><span>موعد التسليم</span><b>'+(o.due?dstr(o.due+"T12:00:00Z"):"—")+'</b></div>'+(extra||"")+'</div>'}
+function infoGrid(o,extra,byOrder){return '<div class="ig4"><div><span>اسم العميل</span><b>'+esc(o.name)+'</b></div>'+(byOrder?'<div><span>رقم الطلب</span><b dir="ltr">'+esc(o.id)+'</b></div>':'<div><span>رقم الملف</span><b dir="ltr">'+esc(o.file||"—")+'</b></div>')+<div><span>تاريخ الفاتورة</span><b>'+(o.issued?dstr(o.issued+"T12:00:00Z"):dstr(o.created))+'</b></div><div><span>موعد التسليم</span><b>'+(o.due?dstr(o.due+"T12:00:00Z"):"—")+'</b></div>'+(extra||"")+'</div>'}
 /* رمز QR الفاتورة بصيغة هيئة الزكاة (TLV ← Base64): يتغير مع كل فاتورة لأنه يحمل وقتها ومبلغها */
 function zatcaB64(f){const E=new TextEncoder(),out=[];f.forEach((v,i)=>{const b=E.encode(String(v));out.push(i+1,b.length,...b)});let s="";out.forEach(x=>s+=String.fromCharCode(x));return btoa(s)}
 function zatcaQr(o,total){const vat=(SET.vatNo||"").replace(/\D/g,""),tax=vat?Math.round(total*15/115*100)/100:0,t=new Date(o.issued?o.issued+"T12:00:00+03:00":(o.created||Date.now())),
@@ -723,7 +723,7 @@ function invDoc(o,m){const b=billOf(o),sub=o.sub!=null?o.sub:(o.qty||1)*(o.unit|
   '<div class="ft"><div><b>شكراً لثقتك بإليغانزا 🤍</b><small>تابع ثوبك من التطبيق: '+SHOP.site+'/app · ادخل برقم ملفك وآخر ٤ أرقام من جوالك</small><small>واتساب '+SHOP.wa+' · '+SHOP.site+'</small><small class="tm">'+TERMS+'</small></div><div class="qrs"><div class="qr">'+qrSvg("https://"+SHOP.site+"/app/")+'<small>حمّل التطبيق</small></div></div></div></div>'}
 function measDoc(c,m,o){
   return '<div class="doc">'+docHead("كرت الخيّاط",o?"طلب "+esc(o.id):"ملف "+esc(c.file))+
-  (o?infoGrid(o,o.tailor?'<div><span>الخيّاط</span><b>'+esc(o.tailor)+'</b></div>':''):'<div class="ig4"><div><span>اسم العميل</span><b>'+esc(c.name)+'</b></div><div><span>رقم الملف</span><b dir="ltr">'+esc(c.file)+'</b></div><div><span>التاريخ</span><b>'+dstr()+'</b></div></div>')+
+  (o?infoGrid(o,o.tailor?'<div><span>الخيّاط</span><b>'+esc(o.tailor)+'</b></div>':'',true):'<div class="ig4"><div><span>اسم العميل</span><b>'+esc(c.name)+'</b></div><div><span>رقم الملف</span><b dir="ltr">'+esc(c.file)+'</b></div><div><span>التاريخ</span><b>'+dstr()+'</b></div></div>')+
   (o?'<h3 class="sh">الثياب</h3>'+thobeRows(o,false):'')+measBlock(m)+notesBlock(o&&o.pnote,m.notes,o&&o.note)+'</div>'}
 /* PDF: الفاتورة وكرت الخيّاط تطلع ملف PDF جاهز للطباعة أو الحفظ أو الإرسال */
 const loadJs=src=>new Promise((ok,no)=>{if(document.querySelector('script[data-src="'+src+'"]'))return ok();const e=document.createElement("script");e.src=src;e.dataset.src=src;e.onload=ok;e.onerror=()=>no(new Error("تعذّر تحميل أداة PDF"));document.head.appendChild(e)});
@@ -762,7 +762,7 @@ if(tok)start();else show(false);
 </script>
 <script src="xlsx.min.js" defer></script>
 <script>/* تحديث تلقائي: لو فيه نسخة أحدث من الصفحة، تفتح الجديدة بدل النسخة المحفوظة في الجهاز */
-(function(){var V="2026-12-08b";function chk(){fetch("ver.txt?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(t){t=(t||"").trim();if(t&&t!==V){var u=location.pathname+"?v="+encodeURIComponent(t)+location.hash;if(sessionStorage.getItem("elg_v")!==t){sessionStorage.setItem("elg_v",t);location.replace(u)}}}).catch(function(){})}
+(function(){var V="2026-12-08c";function chk(){fetch("ver.txt?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(t){t=(t||"").trim();if(t&&t!==V){var u=location.pathname+"?v="+encodeURIComponent(t)+location.hash;if(sessionStorage.getItem("elg_v")!==t){sessionStorage.setItem("elg_v",t);location.replace(u)}}}).catch(function(){})}
 chk();document.addEventListener("visibilitychange",function(){if(!document.hidden)chk()})})();</script>
 <script src="../confirm.js?v=1"></script><script src="rules.js?v=7" defer></script><script src="acc.js?v=118" defer></script><script src="admin.js?v=3" defer></script>
 </body>
