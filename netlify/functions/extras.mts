@@ -849,8 +849,9 @@ export default async (req: Request, context: Context) => {
     if (!(amount > 0)) return err(req, "اكتب المبلغ");
     const o0 = (await s.get("order/" + id, { type: "json" })) as Order | null;
     if (!o0) return err(req, "الطلب غير موجود", 404);
-    const key = "acc/" + today() + "/" + Date.now() + "-" + rid(4);
-    await s.setJSON(key, { date: today(), type: "in", amount, cat: "تفصيل ثياب", method, note: "سداد طلب #" + id + " · " + o0.name, order: id, t: Date.now(), auto: true });
+    const dReq = String(body.date || ""), day = /^20\d\d-\d\d-\d\d$/.test(dReq) && dReq <= today() ? dReq : today(); // تاريخ السداد اللي يختاره المدير
+    const key = "acc/" + day + "/" + Date.now() + "-" + rid(4);
+    await s.setJSON(key, { date: day, type: "in", amount, cat: "تفصيل ثياب", method, note: "سداد طلب #" + id + " · " + o0.name, order: id, t: Date.now(), auto: true });
     const r = await update<Order>("order/" + id, (x) => { (x.pays = x.pays || []).push({ t: Date.now(), amount, method, key }); x.updated = Date.now(); });
     if (typeof r === "string") { await s.delete(key); return err(req, r); }
     return json(req, { order: r });
