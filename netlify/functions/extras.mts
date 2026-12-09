@@ -604,7 +604,9 @@ export default async (req: Request, context: Context) => {
   }
   if (action === "notes-get") return json(req, { notes: ((await s.get("config/acct-notes", { type: "json" })) as any[]) || [] });
   if (action === "notes-save") { // ملاحظات المحاسب: مالية · خطط تطويرية · أهداف
-    const L = (Array.isArray(body.notes) ? body.notes : []).slice(0, 300).map((n: any) => ({ id: str(n.id, 12) || rid(6), k: ["fin", "plan", "goal"].includes(n.k) ? n.k : "fin", text: str(n.text, 500), done: !!n.done, t: Number(n.t) || Date.now(), due: /^20\d\d-\d\d-\d\d$/.test(String(n.due || "")) ? String(n.due) : "" })).filter((n: any) => n.text);
+    const L = (Array.isArray(body.notes) ? body.notes : []).slice(0, 300).map((n: any) => ({ id: str(n.id, 12) || rid(6), k: ["fin", "plan", "goal"].includes(n.k) ? n.k : "fin", text: str(n.text, 500), done: !!n.done, t: Number(n.t) || Date.now(), due: /^20\d\d-\d\d-\d\d$/.test(String(n.due || "")) ? String(n.due) : "",
+      amount: money2(n.amount), from: /^20\d\d-\d\d-\d\d$/.test(String(n.from || "")) ? String(n.from) : "", to: /^20\d\d-\d\d-\d\d$/.test(String(n.to || "")) ? String(n.to) : "", freq: str(n.freq, 4),
+      inst: (Array.isArray(n.inst) ? n.inst : []).slice(0, 400).map((x: any) => ({ d: /^20\d\d-\d\d-\d\d$/.test(String(x.d || "")) ? String(x.d) : "", a: money2(x.a), done: !!x.done, dt: /^20\d\d-\d\d-\d\d$/.test(String(x.dt || "")) ? String(x.dt) : "", where: str(x.where, 200), acc: str(x.acc, 80) })) })).filter((n: any) => n.text);
     await s.setJSON("config/acct-notes", L); return json(req, { notes: L });
   }
   if (action === "emp-del") { await s.delete("emp/" + str(body.id, 12)); return json(req, { ok: true }); }

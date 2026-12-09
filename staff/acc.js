@@ -116,10 +116,11 @@ function alerts(){const L=[],T=today(),mk=T.slice(0,7),inMonth=A.day.slice(0,7)=
   let lb=0;try{lb=Number(localStorage.getItem("elg_last_backup"))||0}catch(e){}if(Date.now()-lb>7*864e5)add(1,lb?"آخر نسخة احتياطية من "+Math.floor((Date.now()-lb)/864e5)+" يوم":"ما نزّلت نسخة احتياطية للحين","backup");
   if(A.yIn>=300000)add(A.yIn>=375000?3:2,`دخلك آخر ١٢ شهر ${money(A.yIn)}: حد التسجيل الإلزامي في ضريبة القيمة المضافة ٣٧٥,٠٠٠`,"vat");
   const wk=A.orders.filter(o=>billT(o)>0&&Date.now()-o.created<7*864e5).map(o=>({o,...oProfit(o)})).filter(x=>x.m<((A.costs||{}).margin||40)-10);if(wk.length)add(1,`${wk.length} طلب هالأسبوع ربحه أقل من هدفك بكثير`,"profit");
+  try{if(window.PLAN_ALERTS)PLAN_ALERTS().forEach(x=>add(x.lvl,x.txt,"plan"))}catch(e){}
   return L.sort((a,b)=>b.lvl-a.lvl)}
 const GO={bills:"accBills",close:"accClose",budget:"accBud",target:"accTarget",recv:"accRecv",profit:"accProfit"};
 function alertCard(L){const tab=document.querySelector('.tab[data-v="acc"]');if(tab){const n=L.filter(x=>x.lvl>=2).length;tab.textContent="الحسابات"+(n?" ("+n+"⚠️)":"")}
-  return `<div class="card" id="accAlerts" style="border-color:${L.some(x=>x.lvl===3)?"#8e2f25":"var(--line)"}"><h2>🔔 التنبيهات</h2>${L.length?L.map(x=>`<div class="ent" style="grid-template-columns:auto 1fr auto"><span>${x.lvl===3?"🔴":x.lvl===2?"🟠":"🔵"}</span><span>${esc(x.txt)}</span>${GO[x.act]||["orders","inv","emp","backup"].includes(x.act)||String(x.act).startsWith("gap:")?`<button class="sm" type="button" data-go2="${x.act}" style="min-height:32px">افتح</button>`:"<span></span>"}</div>`).join(""):'<p class="mut" style="margin:0">✅ كل شي تمام. ما فيه شي يحتاج انتباهك.</p>'}</div>`}
+  return `<div class="card" id="accAlerts" style="border-color:${L.some(x=>x.lvl===3)?"#8e2f25":"var(--line)"}"><h2>🔔 التنبيهات</h2>${L.length?L.map(x=>`<div class="ent" style="grid-template-columns:auto 1fr auto"><span>${x.lvl===3?"🔴":x.lvl===2?"🟠":"🔵"}</span><span>${esc(x.txt)}</span>${GO[x.act]||["orders","inv","emp","backup","plan"].includes(x.act)||String(x.act).startsWith("gap:")?`<button class="sm" type="button" data-go2="${x.act}" style="min-height:32px">افتح</button>`:"<span></span>"}</div>`).join(""):'<p class="mut" style="margin:0">✅ كل شي تمام. ما فيه شي يحتاج انتباهك.</p>'}</div>`}
 function billsCard(){const mk=A.day.slice(0,7),P=A.plan||{bills:[]},T=today(),rows=P.bills.map(b=>({b,due:billDue(b,mk),paid:A.paid.find(p=>p.id===b.id)})).filter(x=>x.due).sort((a,b)=>a.due.localeCompare(b.due));
   const tot=rows.reduce((a,x)=>a+x.b.amount,0),pd=rows.filter(x=>x.paid).reduce((a,x)=>a+x.paid.amount,0);
   return `<div class="card" id="accBills"><h2>📅 الفواتير الثابتة · ${mk}</h2>${rows.length?`<p class="mut" style="margin:0 0 6px">انصرف ${money(pd)} من ${money(tot)}</p>`+rows.map(({b,due,paid})=>{const d=Math.round((new Date(due+"T12:00:00Z")-new Date(T+"T12:00:00Z"))/864e5);
@@ -241,7 +242,7 @@ function bind(){const R=$("accRoot");
     if(t.dataset.ac==="close"){const v=$("clCount").value;if(v===""){ST().say("clMsg","اكتب الكاش اللي عدّيته",true);return}
       const dayL=A.month.filter(e=>e.date===A.day&&e.method==="نقد"),op=Number($("clOpen").value)||0,exp=op+dayL.reduce((a,e)=>a+(e.type==="in"?e.amount:-e.amount),0);
       try{const r=await ST().api("close-set",{date:A.day,opening:op,expected:exp,counted:Number(String(v).replace(/[^\d.]/g,"")),note:$("clNote").value});A.closes=A.closes.filter(c=>c.date!==A.day).concat(r.close);draw()}catch(er){ST().say("clMsg",er.message,true)}return}
-    if(t.dataset.go2){const g=t.dataset.go2;if(g.startsWith("gap:"))return setDay(g.slice(4));if(GO[g]){$(GO[g]).scrollIntoView({behavior:"smooth"});return}
+    if(t.dataset.go2){const g=t.dataset.go2;if(g==="plan"){const tb=document.querySelector('.tab[data-v="rep"]');if(tb){window.REPORT_MODE="fin";tb.click()}return}if(g.startsWith("gap:"))return setDay(g.slice(4));if(GO[g]){$(GO[g]).scrollIntoView({behavior:"smooth"});return}
       if(g==="backup"){document.querySelector('.tab[data-v="orders"]').click();setTimeout(()=>$("setC").scrollIntoView({behavior:"smooth"}),300);return}
       if(g==="draw")return;document.querySelector('.tab[data-v="'+g+'"]').click();return}
     if(t.dataset.mo){const r=t.closest(".br"),d=rowData(r),n=evCount(d.every,d),m=Number(t.dataset.mo);let ms=d.months;

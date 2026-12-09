@@ -164,21 +164,85 @@
     $("rfPdf").onclick = () => X().printDoc('<div class="doc">' + X().docHead("تقرير الحركة المالية", "") + html + notesHTML(true) + '<p class="rft">تاريخ التقرير: ' + X().dstr() + '</p></div>', "الحركة المالية " + f + " " + t);
   }
   const NK = [["fin", "📝 ملاحظات مالية"], ["plan", "🛠 خطط تطويرية"], ["goal", "🎯 أهداف لازم تتحقق"]];
+  /* تقسيط المبلغ على المدة */
+  const FQ = [["", "بدون تقسيم"], ["d1", "يومياً"], ["d3", "كل ٣ أيام"], ["w", "أسبوعياً"], ["m", "شهرياً"], ["h", "كل نص سنة"], ["n2", "مرتين"], ["n3", "٣ مرات"], ["n4", "٤ مرات"], ["n6", "٦ مرات"], ["n8", "٨ مرات"], ["n12", "١٢ مرة"]];
+  const addM = (d, n) => { const [y, m, dd] = d.split("-").map(Number), t = new Date(Date.UTC(y, m - 1 + n, 1)), last = new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth() + 1, 0)).getUTCDate(); return t.toISOString().slice(0, 8) + String(Math.min(dd, last)).padStart(2, "0"); };
+  function sched(from, to, fq, amount) {
+    if (!from || !to || !fq || !(amount > 0) || to < from) return [];
+    let D = [];
+    if (fq === "d1" || fq === "d3" || fq === "w") { const st = fq === "d1" ? 1 : fq === "d3" ? 3 : 7; for (let d = from; d <= to && D.length < 400; d = addD(d, st)) D.push(d); }
+    else if (fq === "m" || fq === "h") { const st = fq === "m" ? 1 : 6; for (let k = 0; D.length < 400; k += st) { const d = addM(from, k); if (d > to) break; D.push(d); } }
+    else { const n = Number(fq.slice(1)), span = (Date.parse(to + "T12:00:00Z") - Date.parse(from + "T12:00:00Z")) / 864e5; for (let k = 0; k < n; k++) D.push(addD(from, n > 1 ? Math.round(span * k / (n - 1)) : 0)); }
+    const each = Math.floor(amount / D.length * 100) / 100;
+    return D.map((d, k) => ({ d, a: k === D.length - 1 ? Math.round((amount - each * (D.length - 1)) * 100) / 100 : each, done: false }));
+  }
+  const kindOf = n => /^\s*(مكين|مكائن|ماكين)/.test(n.text) ? "red" : /احتياط|إيجار|ايجار|حصال/.test(n.text) ? "green" : "";
+  const gapDays = n => n.inst && n.inst.length > 1 ? (Date.parse(n.inst[1].d) - Date.parse(n.inst[0].d)) / 864e5 : 999;
+  function remindOn(n, x) { // شهري أو أكثر: يذكّرك يوم ١٥ من شهره · أقل: قبلها بيومين
+    if (n.freq === "m" || n.freq === "h" || gapDays(n) >= 28) { const r = x.d.slice(0, 8) + "15"; return r < x.d ? r : addD(x.d, -2); }
+    return addD(x.d, -2);
+  }
+  function planAlerts(N) {
+    const T = today(), L = [];
+    (N || []).forEach(n => (n.inst || []).forEach(x => { if (!x.done && remindOn(n, x) <= T) L.push({ lvl: x.d < T ? 3 : 2, txt: (x.d < T ? "متأخر: " : "تذكير: ") + "قسط «" + n.text + "» " + sar(x.a) + " · موعده " + dAr(x.d), n, x }); }));
+    return L;
+  }
+  window.PLAN_ALERTS = () => planAlerts(R.notes || (() => { try { return JSON.parse(localStorage.getItem("elg_notes") || "[]"); } catch (e) { return []; } })());
+  function noteHTML(n, pdf) {
+    const k = kindOf(n), col = k === "green" ? "#3f9a6e" : k === "red" ? "#c0503f" : "";
+    const tag = k === "green" ? '<small style="color:#3f9a6e"> · ادخار (يتحسب ربح لين تصرفه)</small>' : k === "red" ? '<small style="color:#c0503f"> · صرف</small>' : "";
+    let body = "";
+    if (n.amount > 0) {
+      const I = n.inst || [], got = I.filter(x => x.done).reduce((a, x) => a + x.a, 0), pc = Math.min(100, Math.round(got / n.amount * 100)), all = I.length && I.every(x => x.done);
+      body = '<div class="pl"><div class="plh"><span>المبلغ <b>' + sar(n.amount) + '</b></span>' + (n.from ? '<span>المدة ' + dAr(n.from) + ' ← ' + dAr(n.to) + '</span>' : '') + (n.freq ? '<span>' + (FQ.find(f => f[0] === n.freq) || [, ""])[1] + ' · ' + num(I.length) + ' قسط × ' + sar(I.length ? I[0].a : 0) + '</span>' : '') + '<span>انجمع <b style="color:#3f9a6e">' + sar(got) + '</b> · باقي <b>' + sar(Math.max(0, n.amount - got)) + '</b></span></div>' +
+        '<div class="pbar"><i style="width:' + pc + '%;background:' + (col || "#B69A66") + '"></i></div>' + (all ? '<b style="color:#3f9a6e">✅ اكتمل جمع المبلغ</b>' : '') +
+        (I.length ? (pdf ? '' : '<details' + (I.length <= 6 ? ' open' : '') + '><summary class="mut" style="cursor:pointer;font-size:13px">الأقساط</summary>') + '<table class="rtb"><tr><th></th><th>الموعد</th><th>المبلغ</th><th>وين انحط / فايدته</th></tr>' + I.map((x, i) => '<tr' + (x.done ? ' style="opacity:.75"' : x.d < today() ? ' style="color:#c0503f"' : '') + '><td>' + (pdf ? (x.done ? "✓" : "◻") : '<input type="checkbox" data-ni="' + n.id + ':' + i + '"' + (x.done ? ' checked' : '') + '>') + '</td><td>' + dAr(x.d) + '</td><td>' + sar(x.a) + '</td><td>' + (x.done ? esc(x.where || "") + (x.dt ? ' <small class="mut">· ' + dAr(x.dt) + '</small>' : '') : '') + '</td></tr>').join("") + '</table>' + (pdf ? '' : '</details>') : '') + '</div>';
+    }
+    return '<li' + (n.done ? ' class="dn"' : '') + ' style="flex-wrap:wrap">' + (n.amount > 0 ? '' : (pdf ? (n.done ? "✓ " : "◻ ") : '<input type="checkbox" data-nd="' + n.id + '"' + (n.done ? ' checked' : '') + '> ')) + '<span><b' + (col ? ' style="color:' + col + '"' : '') + '>' + esc(n.text) + '</b>' + tag + (n.due ? ' <small class="mut">· قبل ' + dAr(n.due) + '</small>' : '') + '</span>' + (pdf ? '' : '<button type="button" class="sm r" data-nx="' + n.id + '">حذف</button>') + body + '</li>';
+  }
   function notesHTML(pdf) {
     const N = R.notes || [];
     return NK.map(([k, l]) => { const L = N.filter(n => n.k === k);
-      return '<h3 class="sh">' + l + '</h3>' + (L.length ? '<ul class="rnl">' + L.map(n => '<li' + (n.done ? ' class="dn"' : '') + '>' + (pdf ? (n.done ? "✓ " : "◻ ") : '<input type="checkbox" data-nd="' + n.id + '"' + (n.done ? ' checked' : '') + '> ') + '<span>' + esc(n.text) + (n.due ? ' <small class="mut">· قبل ' + dAr(n.due) + '</small>' : '') + '</span>' + (pdf ? '' : '<button type="button" class="sm r" data-nx="' + n.id + '">حذف</button>') + '</li>').join("") + '</ul>' : '<p class="mut">ما فيه.</p>'); }).join("");
+      return '<h3 class="sh">' + l + '</h3>' + (L.length ? '<ul class="rnl">' + L.map(n => noteHTML(n, pdf)).join("") + '</ul>' : '<p class="mut">ما فيه.</p>'); }).join("");
   }
   async function notesView() {
     if (!R.notes) { try { R.notes = (await S().api("notes-get", {})).notes; } catch (e) { R.notes = []; } }
     const box = $("rnOut"); if (!box) return;
-    box.innerHTML = card("🗂 ملاحظات المحاسب", '<form id="rnF" class="row" style="gap:8px;flex-wrap:wrap"><select id="rnK" style="width:auto">' + NK.map(([k, l]) => '<option value="' + k + '">' + l + '</option>').join("") + '</select><input id="rnT" placeholder="اكتب الملاحظة أو الخطة أو الهدف…" style="flex:1;min-width:200px" maxlength="500"><label class="mut" style="font-size:13px">قبل تاريخ (اختياري)<input type="date" id="rnD" dir="ltr" style="width:auto"></label><button class="sm g">＋ إضافة</button></form><div id="rnL">' + notesHTML() + '</div><div class="msg" id="rnM"></div>');
-    const save = async () => { try { R.notes = (await S().api("notes-save", { notes: R.notes })).notes; $("rnL").innerHTML = notesHTML(); } catch (e) { S().say("rnM", e.message, true); } };
-    $("rnF").onsubmit = e => { e.preventDefault(); const t = $("rnT").value.trim(); if (!t) return; R.notes.unshift({ id: Math.random().toString(36).slice(2, 8), k: $("rnK").value, text: t, done: false, t: Date.now(), due: $("rnD").value }); $("rnT").value = ""; $("rnD").value = ""; save(); };
+    box.innerHTML = card("🗂 ملاحظات المحاسب", '<div id="rnA"></div><form id="rnF"><div class="row" style="gap:8px;flex-wrap:wrap"><select id="rnK" style="width:auto">' + NK.map(([k, l]) => '<option value="' + k + '">' + l + '</option>').join("") + '</select><input id="rnT" placeholder="اكتب الملاحظة أو الخطة أو الهدف… (مثال: احتياطي، مكينة خياطة)" style="flex:1;min-width:220px" maxlength="500"></div>' +
+      '<div class="f" style="margin-top:8px"><label>المبلغ اللي تحتاجه (اختياري)<input id="rnM2" inputmode="decimal" dir="ltr" placeholder="0"></label><label>من<input type="date" id="rnFr" dir="ltr"></label><label>إلى<input type="date" id="rnTo" dir="ltr"></label><label>التقسيم<select id="rnQ">' + FQ.map(([k, l]) => '<option value="' + k + '">' + l + '</option>').join("") + '</select></label></div>' +
+      '<p class="mut" id="rnP" style="font-size:13px;margin:6px 0"></p><button class="sm g">＋ إضافة</button></form><div id="rnL">' + notesHTML() + '</div><div class="msg" id="rnM"></div>');
+    const drawA = () => { const A = planAlerts(R.notes); $("rnA").innerHTML = A.length ? '<div class="rdet" style="margin-top:0"><b>🔔 تذكيرات الخطط</b>' + A.map(a => '<div style="margin-top:6px;color:' + (a.lvl === 3 ? "#e0574a" : "inherit") + '">' + (a.lvl === 3 ? "🔴 " : "🟠 ") + esc(a.txt) + '</div>').join("") + '</div>' : ""; };
+    const persist = () => { try { localStorage.setItem("elg_notes", JSON.stringify(R.notes)); } catch (e) {} };
+    const save = async () => { try { R.notes = (await S().api("notes-save", { notes: R.notes })).notes; persist(); $("rnL").innerHTML = notesHTML(); drawA(); } catch (e) { S().say("rnM", e.message, true); } };
+    const prev = () => { const a = Number(String($("rnM2").value).replace(/[^\d.]/g, "")), I = sched($("rnFr").value, $("rnTo").value, $("rnQ").value, a);
+      $("rnP").textContent = I.length ? "يتقسّم على " + num(I.length) + " قسط، كل قسط " + sar(I[0].a) + (I.length > 1 ? " · أول قسط " + dAr(I[0].d) + " وآخره " + dAr(I[I.length - 1].d) : "") : (a && $("rnQ").value ? "حدد «من» و«إلى»" : ""); };
+    ["rnM2", "rnFr", "rnTo", "rnQ"].forEach(id => { $(id).oninput = prev; $(id).onchange = prev; });
+    persist(); drawA();
+    $("rnF").onsubmit = e => { e.preventDefault(); const t = $("rnT").value.trim(); if (!t) return; const a = Number(String($("rnM2").value).replace(/[^\d.]/g, "")) || 0;
+      const n = { id: Math.random().toString(36).slice(2, 8), k: $("rnK").value, text: t, done: false, t: Date.now(), due: $("rnTo").value, amount: a, from: $("rnFr").value, to: $("rnTo").value, freq: $("rnQ").value, inst: [] };
+      n.inst = sched(n.from, n.to, n.freq, a); if (a && !n.inst.length) n.inst = [{ d: n.to || today(), a, done: false }];
+      R.notes.unshift(n); ["rnT", "rnM2", "rnFr", "rnTo"].forEach(id => $(id).value = ""); $("rnQ").value = ""; $("rnP").textContent = ""; save(); };
     $("rnL").onclick = e => { const x = e.target.closest("[data-nx]"); if (x && confirm("حذف الملاحظة؟")) { R.notes = R.notes.filter(n => n.id !== x.dataset.nx); save(); } };
-    $("rnL").onchange = e => { const c = e.target.closest("[data-nd]"); if (c) { const n = R.notes.find(n => n.id === c.dataset.nd); if (n) { n.done = c.checked; save(); } } };
+    $("rnL").onchange = async e => {
+      const c = e.target.closest("[data-nd]"); if (c) { const n = R.notes.find(n => n.id === c.dataset.nd); if (n) { n.done = c.checked; save(); } return; }
+      const q = e.target.closest("[data-ni]"); if (!q) return; const [id, i] = q.dataset.ni.split(":"), n = R.notes.find(n => n.id === id), x = n && n.inst[+i]; if (!x) return;
+      if (q.checked) {
+        const k = kindOf(n), w = prompt("تم جمع " + sar(x.a) + " لـ«" + n.text + "».\nوين حطيته أو وش فايدته؟", k === "green" ? "حصالة / حساب الاحتياطي" : k === "red" ? "دفعة " + n.text : "");
+        if (w === null) { q.checked = false; return; }
+        x.done = true; x.where = w; x.dt = today();
+        if (k === "red") { try { const r = await S().api("acc-add", { entry: { date: today(), type: "out", amount: x.a, cat: "مكائن ومعدات", method: "نقد", note: n.text + " · قسط " + dAr(x.d) + (w ? " · " + w : "") } }); x.acc = r.key || (r.entry && r.entry.key) || ""; } catch (er) { S().say("rnM", "ما انقيد المصروف: " + er.message, true); } }
+      } else {
+        if (x.acc && !confirm("إلغاء القسط يحذف مصروفه من الحسابات. أكمل؟")) { q.checked = true; return; }
+        if (x.acc) { try { await S().api("acc-del", { key: x.acc }); } catch (er) {} }
+        x.done = false; x.where = ""; x.dt = ""; x.acc = "";
+      }
+      if (n.amount > 0) n.done = n.inst.every(y => y.done);
+      save();
+    };
   }
+  // التذكيرات تطلع في «الحسابات» حتى لو ما فتحت التقرير
+  setTimeout(() => { if (S() && S().role() !== "staff") S().api("notes-get", {}).then(r => { R.notes = R.notes || r.notes; try { localStorage.setItem("elg_notes", JSON.stringify(r.notes)); } catch (e) {} }).catch(() => {}); }, 2500);
 
   document.addEventListener("click", e => { const b = e.target.closest("#repTabs [data-rm]"); if (b) { R.mode = b.dataset.rm; draw(); } });
-  window.REPORT = { load: () => { R.acc = null; R.empx = null; R.accAll = null; load(); } };
+  window.REPORT = { load: () => { R.acc = null; R.empx = null; R.accAll = null; if (window.REPORT_MODE) { R.mode = window.REPORT_MODE; window.REPORT_MODE = ""; } load(); } };
 })();
