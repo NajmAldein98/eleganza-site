@@ -7,3 +7,5 @@
 
 [functions]
   directory = "netlify/functions"
+  # مكتبة الإشعارات تنضاف كما هي (بدون دمج) عشان تشتغل صح
+  external_node_modules = ["web-push"]

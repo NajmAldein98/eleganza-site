@@ -1,1 +1,1 @@
-{"name":"eleganza-site","private":true,"type":"module","dependencies":{"@netlify/blobs":"^11.1.11","@netlify/functions":"^6.1.2"}}
+{"name":"eleganza-site","private":true,"type":"module","dependencies":{"@netlify/blobs":"^11.1.11","@netlify/functions":"^6.1.2","web-push":"^3.6.7"}}

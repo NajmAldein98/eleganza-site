@@ -207,7 +207,7 @@ body.pdoc{background:#fff!important}body.pdoc>*:not(#prt){display:none!important
     </form>
     <form class="card row" id="mlf" style="gap:8px"><b style="flex:none">📏 مقاسات ملف</b><input id="mlfn" inputmode="numeric" dir="ltr" placeholder="رقم الملف 10001" style="flex:1;min-width:120px"><button class="sm g" type="submit">افتح</button></form>
     <div class="card"><div class="row"><input id="oq" placeholder="ابحث بالاسم أو رقم الطلب أو الجوال" style="flex:1"><input type="checkbox" id="oDone" class="hide"></div></div>
-    <div id="lowBan"></div><div id="rdy"></div><div id="lost"></div><div id="camp"></div>
+    <div id="lowBan"></div><div id="rdy"></div><div id="lost"></div><div id="pushBan"></div><div id="camp"></div>
     <div class="card" id="oFlt" style="margin-top:12px;padding:12px 14px">
       <div class="fg"><span class="mut">الحالة</span><button type="button" data-f="st" data-v="all">الكل</button><button type="button" data-f="st" data-v="run" class="on">الجارية</button><button type="button" data-f="st" data-v="dlv">المسلّمة</button></div>
       <div class="fg"><span class="mut">المرحلة</span><button type="button" data-f="sg" data-v="all" class="on">الكل</button><span id="fStg" style="display:contents"></span></div>
@@ -224,6 +224,15 @@ body.pdoc{background:#fff!important}body.pdoc>*:not(#prt){display:none!important
       <div class="f" style="margin-top:8px"><label>🧾 اسم البائع في رمز الفاتورة (مثل السجل التجاري)<input id="st_sn" maxlength="120" placeholder="إليغانزا للخياطة الرجالية"></label><label>الرقم الضريبي (١٥ رقم، اتركه فاضي لو مو مسجل)<input id="st_vat" inputmode="numeric" dir="ltr" maxlength="15" placeholder="3xxxxxxxxxxxxx3"></label></div><p class="mut" style="font-size:13px;margin:6px 0 0">كل فاتورة تطلع برمز QR خاص فيها بصيغة هيئة الزكاة (اسم البائع، الرقم الضريبي، وقت الفاتورة، الإجمالي، الضريبة). لو كتبت الرقم الضريبي تصير «فاتورة ضريبية مبسطة» والأسعار شاملة ١٥٪.</p>
       <div class="row" style="margin-top:10px"><button class="btn" type="button" id="st_save">حفظ الإعدادات</button><span class="msg" id="st_msg"></span></div>
       <details style="margin-top:14px"><summary style="cursor:pointer;font-weight:700">🤝 أكثر العملاء دعوة</summary><div id="refL" style="margin-top:8px"><p class="mut">لحظة…</p></div></details>
+      <details id="pushC" style="margin-top:14px"><summary style="cursor:pointer;font-weight:700">🔔 أرسل إشعار لجوالات العملاء</summary>
+        <p class="mut" style="font-size:13px;margin:8px 0">يوصل لكل عميل فعّل الإشعارات في تطبيق إليجانزا. استخدمه للعروض، وحجز المواسم، والأقمشة الجديدة. <span id="pu_st"></span></p>
+        <div class="row" style="flex-wrap:wrap;gap:6px;margin-bottom:8px"><button class="sm" type="button" data-pt="offer">🏷️ عرض</button><button class="sm" type="button" data-pt="season">🌙 قبل المواسم</button><button class="sm" type="button" data-pt="fabric">🧵 قماش جديد</button></div>
+        <div class="f"><label>لمين؟<select id="pu_aud"><option value="all">كل العملاء</option><option value="fabric">اللي اختاروا قماش يشبه…</option></select></label><label id="pu_kwL" class="hide">اسم القماش أو جزء منه<input id="pu_kw" maxlength="40" placeholder="مثلاً: ياباني أو كحلي"></label></div>
+        <label>العنوان<input id="pu_t" maxlength="60"></label>
+        <label>النص<textarea id="pu_b" rows="3" maxlength="240"></textarea></label>
+        <label>لما يضغط عليه يفتح<select id="pu_u"><option value="/app/">تطبيق إليجانزا</option><option value="/offers/">صفحة العروض</option><option value="/">الموقع</option></select></label>
+        <div class="row" style="margin-top:8px"><button class="btn" type="button" id="pu_go">أرسل الإشعار</button><span class="msg" id="pu_msg"></span></div>
+      </details>
       <details id="waC" style="margin-top:14px"><summary style="cursor:pointer;font-weight:700">📲 رسائل الواتساب التلقائية</summary>
         <p class="mut" style="font-size:13px;margin:8px 0">ترسل للعميل لحالها عن طريق Kapso: تأكيد استلام الطلب، «ثوبك جاهز» أول ما تصير المرحلة جاهز، تذكير لو ما استلمه خلال ٣ أيام، وشكر مع رابط التقييم بعد الاستلام. كل رسالة تنرسل مرة وحدة بس لكل طلب.</p>
         <div id="wa_st" class="mut">لحظة…</div>
@@ -395,6 +404,30 @@ function drawLost(){const el=$("lost");if(!el)return;if(ROLE!=="owner"||!CIDX){e
   el.innerHTML='<div class="card" style="margin-top:12px"><details><summary style="cursor:pointer"><h2 style="display:inline;margin:0">🔔 عملاء ما مرّونا من ٦ شهور ('+num(L.filter(x=>!x.s).length)+')</h2></summary><p class="mut" style="font-size:13px;margin:8px 0">اضغط واتساب وتنفتح المحادثة برسالة ترحيب باسمه، جاهزة للإرسال.</p>'+
   L.map(({c,m,s})=>'<div class="row" style="border-bottom:1px solid var(--line);padding:8px 0;flex-wrap:wrap"><b style="flex:1;min-width:130px">'+esc(c.name)+'</b><span class="mut" style="font-size:13px">ملف '+esc(c.file)+' · آخر طلب من '+num(m)+' شهر</span>'+(s?'<span class="pill ok">راسلناه '+fmt(s)+'</span>':'')+'<a class="sm g" target="_blank" rel="noopener" data-lost="'+esc(c.file)+'" href="'+esc(waTo(c.phone,lostMsg(c)))+'">💬 واتساب</a></div>').join("")+'</details></div>'}
 document.addEventListener("click",e=>{const a=e.target.closest("[data-lost]");if(!a)return;try{const m=JSON.parse(localStorage.getItem(LOSTK)||"{}");m[a.dataset.lost]=Date.now();localStorage.setItem(LOSTK,JSON.stringify(m))}catch(x){}setTimeout(drawLost,500)});
+/* ===== إشعارات الجوال ===== */
+const PUSH_OK=()=>"serviceWorker" in navigator&&"PushManager" in window&&"Notification" in window;
+const b64u=x=>{const p="=".repeat((4-x.length%4)%4),b=atob((x+p).replace(/-/g,"+").replace(/_/g,"/"));return Uint8Array.from(b,c=>c.charCodeAt(0))};
+async function pushSub(ask){if(!PUSH_OK()||!tok)return false;
+  if(ask){if((await Notification.requestPermission())!=="granted")return false}else if(Notification.permission!=="granted")return false;
+  const reg=await navigator.serviceWorker.register("sw.js");await navigator.serviceWorker.ready;let sub=await reg.pushManager.getSubscription();
+  if(!sub){const k=(await api("push-key")).key;sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(k)})}
+  await api("push-sub",{sub:sub.toJSON()});return true}
+function drawPushBan(){const el=$("pushBan");if(!el)return;
+  if(!PUSH_OK()){el.innerHTML=/iPhone|iPad/.test(navigator.userAgent)&&!navigator.standalone?'<div class="card mut" style="margin-top:12px;font-size:14px">🔔 عشان توصلك إشعارات الطلبات على هالجهاز: من سفاري اضغط زر المشاركة ← «إضافة إلى الشاشة الرئيسية»، وافتح البرنامج من الأيقونة.</div>':"";return}
+  if(Notification.permission==="granted"){el.innerHTML="";pushSub(false).catch(()=>{});return}
+  el.innerHTML='<div class="card" style="margin-top:12px;border-color:var(--g)"><div class="row" style="flex-wrap:wrap;gap:8px"><b style="flex:1;min-width:180px">🔔 '+(ROLE==="staff"?"فعّل إشعارات الطلبات الجديدة والمستعجلة ومواعيد التسليم":"فعّل إشعارات الطلبات، وملخص اليوم، وهدف الشهر")+' على هالجهاز</b>'+(Notification.permission==="denied"?'<span class="mut" style="font-size:13px">الإشعارات مقفلة من إعدادات الجوال</span>':'<button class="sm g" type="button" id="pushOn">فعّلها</button>')+'</div></div>';
+  const b=$("pushOn");if(b)b.onclick=async()=>{b.disabled=true;try{const ok=await pushSub(true);el.innerHTML=ok?'<div class="card" style="margin-top:12px">🔔 تفعّلت الإشعارات على هالجهاز ✓</div>':"";if(ok)setTimeout(()=>el.innerHTML="",4000)}catch(er){alert(er.message);b.disabled=false}}}
+const PT={offer:["🏷️ عرض خاص من إليجانزا","لفترة محدودة: … لا تفوّتها! حيّاك في المحل أو اطلب من التطبيق.","/offers/"],
+  season:["🌙 احجز ثوب العيد قبل الزحمة","المواسم قرّبت، وأماكن الخياطة محدودة. احجز ثوبك من الحين وتستلمه قبل العيد براحة.","/app/"],
+  fabric:["🧵 وصلنا قماش جديد على ذوقك","وصلنا قماش جديد يشبه اللي اخترته قبل. مرّنا تشوفه، أو اطلب ثوبك عليه من التطبيق.","/app/"]};
+$("pushC").ontoggle=async function(){if(!this.open)return;try{const r=await api("push-stats");$("pu_st").textContent="المشتركين الحين: "+num(r.cust)+" عميل."}catch(e){}};
+$("pushC").addEventListener("click",e=>{const b=e.target.closest("[data-pt]");if(!b)return;const t=PT[b.dataset.pt];$("pu_t").value=t[0];$("pu_b").value=t[1];$("pu_u").value=t[2];if(b.dataset.pt==="fabric"){$("pu_aud").value="fabric";$("pu_kwL").classList.remove("hide");$("pu_kw").focus()}});
+$("pu_aud").onchange=()=>$("pu_kwL").classList.toggle("hide",$("pu_aud").value!=="fabric");
+$("pu_go").onclick=async()=>{const t=$("pu_t").value.trim(),b=$("pu_b").value.trim();if(!t||!b){say("pu_msg","اكتب العنوان والنص",true);return}
+  if(b.includes("…")){say("pu_msg","كمّل النص مكان «…»",true);return}
+  if(!confirm("ترسل الإشعار"+($("pu_aud").value==="fabric"?" للعملاء اللي اختاروا «"+$("pu_kw").value.trim()+"»":" لكل العملاء")+"؟"))return;
+  say("pu_msg","لحظة…");try{const r=await api("push-send",{aud:$("pu_aud").value,kw:$("pu_kw").value,title:t,body:b,url:$("pu_u").value});
+    say("pu_msg","انرسل ✓ وصل لـ "+num(r.sent)+" جهاز"+(r.matched!=null?" (من "+num(r.matched)+" عميل اختاروا هالقماش)":""))}catch(er){say("pu_msg",er.message,true)}};
 let EMODE="";
 function fillForm(o,mode){EMODE=o?(mode||"after"):"";$("o_id").value=o?o.id:"";["name","phone","item","fabric","tailor","due","note"].forEach(k=>$("o_"+k).value=o?o[k]||"":"");$("o_stage").value=o?o.stage:0;$("o_idate").value=o?(o.issued||new Date(o.created+108e5).toISOString().slice(0,10)):new Date(Date.now()+108e5).toISOString().slice(0,10);$("ofT").textContent=o?"تعديل طلب #"+o.id:"طلب جديد";$("o_tailorL").classList.toggle("hide",!o);$("o_billBox").classList.toggle("hide",EMODE==="after");$("o_costBox").classList.toggle("hide",EMODE!=="after");$("o_costBox").open=false;$("o_fee").value=o&&o.fee||"";$("o_pm").value=o&&o.pm||(o&&o.pays&&o.pays.length?({"نقد":"كاش"}[o.pays[o.pays.length-1].method]||o.pays[o.pays.length-1].method):"كاش");if(!$("o_pm").value)$("o_pm").value="كاش";$("ofX").classList.toggle("hide",!o)
   ITEMS=o?(o.items&&o.items.length?JSON.parse(JSON.stringify(o.items)):[{fabric:o.fabric||"",color:"",qty:o.qty||1,price:o.unit||"",meters:o.invM||"",opts:{}}]):[newItem()];$("o_pnote").value=o&&o.pnote||"";
@@ -780,7 +813,7 @@ async function printOrder(o,kind){let m=o.meas&&Object.keys(o.meas).length?o.mea
 const LOAD={orders:loadOrders,prefs:loadPrefs,seats:loadSeats,gifts:loadGifts,acc:()=>window.ACC&&ACC.load(),inv:()=>window.ADM&&ADM.loadInv(),emp:()=>window.ADM&&ADM.loadEmp(),rep:()=>window.REPORT&&REPORT.load()};
 window.STAFF={api,esc,say,role:()=>ROLE,orders:()=>O,bill:o=>billOf(o),stages:()=>STAGES,
   x:{sar,num,fmt,dstr,printDoc,docHead,cidx:()=>CIDX,loadCidx,csFind}};
-async function start(){show(true);
+async function start(){show(true);setTimeout(drawPushBan,800);
   try{const j=await (await fetch("/content.json",{cache:"no-store"})).json();if(j&&j.journey){const s=j.journey.split("\n").map(l=>l.split("|")[0].trim()).filter(Boolean);if(s.length>=6)STAGES=s.slice(0,6)}}catch(e){}
   stageOpts();applyRole();loadOrders()}
 if(tok)start();else show(false);
@@ -788,7 +821,7 @@ if(tok)start();else show(false);
 </script>
 <script src="xlsx.min.js" defer></script>
 <script>/* تحديث تلقائي: لو فيه نسخة أحدث من الصفحة، تفتح الجديدة بدل النسخة المحفوظة في الجهاز */
-(function(){var V="2026-12-09c";function chk(){fetch("ver.txt?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(t){t=(t||"").trim();if(t&&t!==V){var u=location.pathname+"?v="+encodeURIComponent(t)+location.hash;if(sessionStorage.getItem("elg_v")!==t){sessionStorage.setItem("elg_v",t);location.replace(u)}}}).catch(function(){})}
+(function(){var V="2026-12-09d";function chk(){fetch("ver.txt?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(t){t=(t||"").trim();if(t&&t!==V){var u=location.pathname+"?v="+encodeURIComponent(t)+location.hash;if(sessionStorage.getItem("elg_v")!==t){sessionStorage.setItem("elg_v",t);location.replace(u)}}}).catch(function(){})}
 chk();document.addEventListener("visibilitychange",function(){if(!document.hidden)chk()})})();</script>
 <script src="../confirm.js?v=1"></script><script src="rules.js?v=7" defer></script><script src="acc.js?v=119" defer></script><script src="admin.js?v=3" defer></script><script src="report.js?v=3" defer></script>
 </body>

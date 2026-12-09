@@ -4,6 +4,7 @@
 import type { Config, Context } from "@netlify/functions";
 import { getStore } from "@netlify/blobs";
 import { createHmac, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
+import { pushPhone } from "../lib/push.ts";
 
 const TOTAL = 10;          // عدد الأختام في البطاقة
 const DISCOUNT_AT = 5;     // الختم الخامس = خصم على السادس
@@ -100,6 +101,16 @@ async function updateCard(id: string, fn: (c: Card) => string | void): Promise<C
     if (await putCard(got.card, got.etag)) return got.card;
   }
   return "حاول مرة ثانية";
+}
+
+// إشعار بطاقة الولاء: كم باقي على الخصم أو الثوب المجاني
+async function stampPush(c: Card) {
+  const n = c.stamps.length, url = "/card/";
+  if (!c.phone) return;
+  if (n === 0 && c.freePending) { await pushPhone(c.phone, { title: "🎁 ثوبك الجاي مجاني!", body: "اكتملت بطاقة الولاء، والثوب الجاي علينا. شكراً لوفائك لإليجانزا 🤍", url, tag: "loyal" }); return; }
+  if (n === DISCOUNT_AT) { await pushPhone(c.phone, { title: "🎉 استحقيت خصم ٥٠٪", body: "وصلت " + n + " أختام! ثوبك الجاي بنص السعر.", url, tag: "loyal" }); return; }
+  const left = n < DISCOUNT_AT ? DISCOUNT_AT - n : TOTAL - n;
+  await pushPhone(c.phone, { title: "✨ ختم جديد في بطاقتك (" + n + "/" + TOTAL + ")", body: n < DISCOUNT_AT ? "باقي لك " + left + (left === 1 ? " ثوب" : " ثياب") + " وتاخذ خصم ٥٠٪." : "باقي لك " + left + (left === 1 ? " ثوب" : " ثياب") + " والثوب اللي بعدها مجاني.", url, tag: "loyal" });
 }
 
 function applyStamp(c: Card, force: boolean): string | void {
@@ -218,6 +229,7 @@ export default async (req: Request, context: Context) => {
   if (action === "stamp") {
     const r = await updateCard(String(body.id), (c) => applyStamp(c, !!body.force));
     if (r === "DOUBLE") return err(req, "انختمت هذي البطاقة قبل لحظات", 409, { double: true });
+    if (typeof r !== "string") await stampPush(r);
     return typeof r === "string" ? err(req, r) : json(req, { card: full(r) });
   }
   if (action === "undo") {

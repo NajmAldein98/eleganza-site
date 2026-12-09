@@ -153,7 +153,7 @@ function vLogin(){return `<div class="saleh"><div class="av">${SALEH()}</div><di
  <div class="list">${[["studio",L("صمّم ثوبك قبل لا تجي","Design your thobe before you visit"),I.studio],["fabric",L("تعرّف على أقمشتنا","Discover our fabrics"),I.scan]].map(([t,l,ic])=>`<button class="item" data-go="${t}"><span class="ic">${ic}</span><span class="grow"><b>${l}</b></span></button>`).join("")}</div>`}
 async function login(f,p){const r=await api("app-login",{file:f,pass:p});S.tok=r.token;LS.set("elg_tok",r.token);await loadMe();render()}
 async function loadMe(){if(!S.tok){S.me=null;return}try{S.me=await api("app-me",{token:S.tok});LS.set("elg_me",JSON.stringify(S.me))}catch(e){if(e.status===401){logout(true);return}const c=LS.get("elg_me");if(c){try{S.me=JSON.parse(c)}catch(x){}}toast(e.message)}}
-function logout(silent){S.tok=null;S.me=null;LS.del("elg_tok");LS.del("elg_me");if(!silent)toast(L("تم تسجيل الخروج","Signed out"));render()}
+function logout(silent){try{navigator.serviceWorker&&navigator.serviceWorker.getRegistration("sw.js").then(r=>r&&r.pushManager.getSubscription()).then(x=>{if(x){api("push-unsub",{endpoint:x.endpoint}).catch(()=>{});x.unsubscribe()}}).catch(()=>{})}catch(e){}LS.del("elg_push");S.tok=null;S.me=null;LS.del("elg_tok");LS.del("elg_me");if(!silent)toast(L("تم تسجيل الخروج","Signed out"));render()}
 
 /* ===== طلباتي ===== */
 const first=()=>((S.me&&S.me.name)||"").split(" ")[0];
@@ -165,7 +165,7 @@ function vHome(){if(!S.me)return vLogin();const m=S.me,n=first();
  const active=m.orders.filter(o=>o.stage<5),ready=m.orders.filter(o=>o.stage===5&&o.done&&Date.now()-o.done<14*864e5);
  const lead=active[0]||ready[0];
  const line=lead?SALEH_LINES(n)[lead.stage]:L(`هلا ${n}! ما عندك طلب مفتوح الحين. متى نشوفك؟`,`Hi ${n}! You have no open orders right now. When will we see you?`);
- let h=`<div class="saleh"><div class="av">${SALEH()}</div><div class="bubble"><div class="ttl">${L("العم صالح","Uncle Saleh")}</div><span id="salehTxt" class="typing" data-t="${esc(line)}"><span></span><span></span><span></span></span></div></div>`;
+ let h=pushCard()+`<div class="saleh"><div class="av">${SALEH()}</div><div class="bubble"><div class="ttl">${L("العم صالح","Uncle Saleh")}</div><span id="salehTxt" class="typing" data-t="${esc(line)}"><span></span><span></span><span></span></span></div></div>`;
  if(lead)h+=`<section class="vbox hero">${vid(CLIP[lead.stage])}${capTag(lead.stage)}<div class="ov"></div><div class="tx"><div class="kick" style="color:#E3CB93">${L("طلب","Order")} ${num(lead.id)} · ${esc(STAGES()[lead.stage])}</div><h2 class="h2" style="margin-top:4px">${lead.stage===5?L("ثوبك جاهز للاستلام 🎉","Your thobe is ready for pickup 🎉"):L("ثوبك في الطريق إليك","Your thobe is on its way")}</h2></div></section>`;
  h+=[...active,...ready].map(o=>`<section class="card"><div class="kick">${L("طلب","Order")} ${num(o.id)}</div><h2 class="h2" style="margin-top:4px">${esc(o.item)}</h2><div class="mute">${o.fabric?esc(o.fabric)+" · ":""}${o.due&&o.stage<5?L("التسليم المتوقع ","Expected ")+dueTxt(o.due):""}</div>${timeline(o)}${o.cert?`<a class="btn ghost" style="margin-top:12px" href="../thobe/?c=${encodeURIComponent(o.cert)}" target="_blank" rel="noopener">${L("شهادة ميلاد ثوبك","Your thobe's birth certificate")}</a>`:""}</section>`).join("");
  h+=reorderCard();
@@ -286,6 +286,17 @@ function vWard(){const head=`<div><div class="kick">${L("ذاكرة الخيّا
  h+=`<button class="item" data-act="memory"><span class="ic" style="background:#F5E7CC">${I.heart}</span><span class="grow"><b>${L("ثوب الذكرى","Memory thobe")}</b><br><span class="mute">${L("عندك شماغ أبوك أو قماش له قصة؟ نخيطه في ثوبك.","Your father's shemagh or a fabric with a story? We'll stitch it into your thobe.")}</span></span></button>`;
  return h}
 
+/* ===== إشعارات الجوال ===== */
+const PUSH_OK=()=>"serviceWorker" in navigator&&"PushManager" in window&&"Notification" in window;
+const b64u=s=>{const p="=".repeat((4-s.length%4)%4),b=atob((s+p).replace(/-/g,"+").replace(/_/g,"/"));return Uint8Array.from(b,c=>c.charCodeAt(0))};
+async function pushSub(ask){if(!PUSH_OK()||!S.tok)return false;
+ if(ask){const p=await Notification.requestPermission();if(p!=="granted")return false}else if(Notification.permission!=="granted")return false;
+ const reg=await navigator.serviceWorker.register("sw.js");await navigator.serviceWorker.ready;
+ let sub=await reg.pushManager.getSubscription();
+ if(!sub){const k=(await api("push-key")).key;sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(k)})}
+ await api("push-sub",{token:S.tok,sub:sub.toJSON(),lang:LS.get("elg_lang")||"ar"});LS.set("elg_push","1");return true}
+function pushCard(){if(!S.me||!PUSH_OK()||Notification.permission!=="default"||LS.get("elg_push_no"))return"";
+ return `<section class="card gold"><div class="row" style="align-items:center;gap:12px"><div style="font-size:34px">🔔</div><div class="grow"><b>${L("فعّل الإشعارات","Turn on notifications")}</b><div class="mute" style="font-size:14px">${L("يوصلك خبر أول ما يجهز ثوبك، وأختام بطاقتك، وعروضنا الخاصة.","Get notified when your thobe is ready, plus loyalty stamps and special offers.")}</div></div></div><div class="row" style="margin-top:12px;gap:8px"><button class="btn" data-act="pushOn">${L("فعّلها","Turn on")}</button><button class="btn dark" data-act="pushNo" style="flex:0 0 auto">${L("لاحقاً","Later")}</button></div></section>`}
 /* ===== حسابي ===== */
 function vMe(){const m=S.me;let h="";
  if(m)h+=`<section class="card gold"><div class="mute">${L("ملف رقم","File no.")}</div><div style="font:700 40px/1.1 'Reem Kufi';letter-spacing:2px">${num(m.file)}</div><div style="margin-top:4px">${esc(m.name)}</div></section>`;
@@ -296,6 +307,7 @@ function vMe(){const m=S.me;let h="";
   <p style="margin:10px 0 4px">🎁 ${L("صديقك ياخذ: ","Your friend gets: ")}<b>${esc(m.ref.friend)}</b></p><p style="margin:0 0 12px">🤍 ${L("وأنت لك: ","And you get: ")}<b>${esc(m.ref.reward)}</b></p>
   <a class="btn" href="https://wa.me/?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">${L("أرسل الدعوة واتساب","Send invite on WhatsApp")}</a></section>`}
  h+=`<div class="list">`;
+ if(m&&PUSH_OK())h+=`<button class="item" data-act="pushOn"><span class="ic">🔔</span><span class="grow"><b>${L("الإشعارات","Notifications")}</b><br><span class="mute" style="font-size:13px">${Notification.permission==="granted"?L("مفعّلة ✓","On ✓"):Notification.permission==="denied"?L("مقفلة من إعدادات الجوال","Blocked in phone settings"):L("اضغط وفعّلها","Tap to turn on")}</span></span></button>`;
  if(m)h+=`<button class="item" data-act="pin"><span class="ic">${I.key}</span><span class="grow"><b>${m.hasPin?L("تغيير الرقم السري","Change your PIN"):L("اختر رقماً سرياً خاصاً","Choose a private PIN")}</b><br><span class="mute">${L("بدل آخر ٤ أرقام من جوالك","Instead of the last 4 digits of your mobile")}</span></span></button>`;
  h+=it("../card/",I.card,L("بطاقة الولاء","Loyalty card"),"")+it("../#gift",I.gift,L("أهدِ ثوباً","Gift a thobe"),L("والمقاس علينا","We handle the fitting"))+it("../#prefs",I.star,L("علّمنا وش تحب","Tell us what you like"),L("وتوصلك الأخبار اللي تناسبك","And get news that suits you"))+it("../#stories",I.studio,L("قصص إليغانزا","Eleganza stories"),L("حلقات قصيرة من عالمنا","Short episodes from our world"))+it("../staff/",I.team,L("دخول الفريق والمالك","Team & owner sign-in"),L("الطلبات والمقاسات والحسابات ولوحة التحكم","Orders, measurements, accounts & control panel"));
  if(m)h+=`<button class="item" data-act="logout"><span class="ic">${I.out}</span><span class="grow"><b>${L("تسجيل الخروج","Sign out")}</b></span></button>`;
@@ -340,11 +352,14 @@ document.addEventListener("click",e=>{
  if(act==="useFab"){const f=FAB()[+a.dataset.f]||FAB()[0];S.D.color=nearestColor(f.c);LS.set("elg_design2",JSON.stringify(S.D));go("studio");toast(L("لبّسنا ثوبك لون ","Your thobe is now ")+lab("color",S.D.color))}
  if(act==="rush")sheet(`<div class="kick">${L("تعديل مستعجل","Urgent alteration")}</div><h2 class="h2">${L("وش يحتاج ثوبك؟","What does your thobe need?")}</h2><div class="chips" id="rushC">${[L("تقصير","Shorten"),L("توسيع","Let out"),L("تضييق","Take in"),L("زر أو سحاب","Button or zipper"),L("شي ثاني","Something else")].map((t,i)=>`<button class="chip ${i===0?"on":""}" data-act="pick">${t}</button>`).join("")}</div><p class="mute" style="margin:0">${L("بعد ما يفتح الواتساب، أرسل صورة الثوب ونرد عليك بالوقت والسعر.","Once WhatsApp opens, send a photo of the thobe and we'll reply with timing and price.")}</p><button class="btn" data-act="rushGo">${L("أرسل على واتساب","Send on WhatsApp")}</button>`);
  if(act==="pick")a.parentElement.querySelectorAll(".chip").forEach(c=>c.classList.toggle("on",c===a));
- if(act==="rushGo"){const t=(document.querySelector("#rushC .chip.on")||{}).textContent||"";window.open(wa(L("السلام عليكم، عندي تعديل مستعجل: ","Hello, I have an urgent alteration: ")+t+(S.me?L(" — ملف "," — file ")+S.me.file:"")),"_blank");closeSheet()}
+ if(act==="rushGo"){const t=(document.querySelector("#rushC .chip.on")||{}).textContent||"";if(S.tok)api("app-rush",{token:S.tok,what:t}).catch(()=>{});window.open(wa(L("السلام عليكم، عندي تعديل مستعجل: ","Hello, I have an urgent alteration: ")+t+(S.me?L(" — ملف "," — file ")+S.me.file:"")),"_blank");closeSheet()}
  if(act==="memory")sheet(`<div class="vbox" style="height:200px">${vid("book")}<div class="ov"></div></div><div class="kick">${L("ثوب الذكرى","Memory thobe")}</div><h2 class="h2">${L("قماش له قصة، يرجع يعيش معك","A fabric with a story, living on with you")}</h2><p style="margin:0">${L("جيب قطعة قماش غالية عليك، مثل شماغ أبوك أو بشت جدك، ونخيطها في ثوبك الجديد: بطانة الياقة أو داخل الكبك أو الجيب.","Bring a piece of fabric dear to you — your father's shemagh or your grandfather's bisht — and we'll stitch it into your new thobe: the collar lining, inside the cuffs or the pocket.")}</p><div class="list"><div class="note">${L("١. اكتب لنا قصة القماش بسطرين","1. Tell us its story in two lines")}</div><div class="note">${L("٢. جيبه للمحل مع موعد المقاس","2. Bring it to your fitting")}</div><div class="note">${L("٣. تنحفظ القصة في شهادة ميلاد ثوبك","3. The story is saved in your thobe's birth certificate")}</div></div><a class="btn" href="${wa(L("السلام عليكم، أبغى ثوب ذكرى","Hello, I'd like a memory thobe")+(S.me?L(" — ملف "," — file ")+S.me.file:""))}" target="_blank" rel="noopener">${L("أبغى ثوب ذكرى","I want a memory thobe")}</a>`);
  if(act==="book")sheet(`<div class="kick">${esc(S.seats.title||L("مقاعد الموسم","Season seats"))}</div><h2 class="h2">${L("كم ثوب تبغى؟","How many thobes?")}</h2><input class="in" id="bPcs" type="number" min="1" max="20" value="1" dir="ltr"><button class="btn" data-act="bookGo">${L("احجز","Book")}</button><div class="msg" id="bMsg"></div>`);
  if(act==="bookGo"){(async()=>{const m=$("bMsg");m.textContent=L("لحظة…","One moment…");m.classList.remove("bad");
   try{const r=await api("book",{token:S.tok,pieces:$("bPcs").value});S.seats.left=r.left;closeSheet();render();toast(L("حجزنا لك المقعد رقم "+num(r.n)+"، بنتواصل معك لموعد المقاس 🎉","Seat no. "+r.n+" is yours — we'll contact you for your fitting 🎉"))}catch(er){m.classList.add("bad");m.textContent=er.message}})()}
+ if(act==="pushNo"){LS.set("elg_push_no","1");render();return}
+ if(act==="pushOn"){if(Notification.permission==="denied"){toast(L("الإشعارات مقفلة: افتح إعدادات الجوال ← الإشعارات ← إليجانزا","Notifications are blocked: open phone Settings → Notifications → Eleganza"));return}
+  pushSub(true).then(ok=>{toast(ok?L("تمام! بيوصلك كل جديد 🔔","Done! You'll get every update 🔔"):L("ما تفعّلت الإشعارات","Notifications weren't turned on"));render()}).catch(e=>toast(e.message||L("تعذّر التفعيل","Couldn't turn on")));return}
  if(act==="pin")sheet(`<div class="kick">${L("الرقم السري","PIN")}</div><h2 class="h2">${L("اختر رقماً سرياً من ٤ إلى ٦ أرقام","Choose a 4–6 digit PIN")}</h2><input class="in" id="pin1" type="password" inputmode="numeric" maxlength="6" dir="ltr" placeholder="••••"><input class="in" id="pin2" type="password" inputmode="numeric" maxlength="6" dir="ltr" placeholder="${L("أعد كتابته","Repeat it")}"><button class="btn" data-act="pinGo">${L("احفظ","Save")}</button><div class="msg" id="pMsg"></div>`);
  if(act==="pinGo"){(async()=>{const m=$("pMsg"),p1=$("pin1").value,p2=$("pin2").value;m.classList.add("bad");
   if(!/^\d{4,6}$/.test(p1)){m.textContent=L("من ٤ إلى ٦ أرقام","4 to 6 digits");return}if(p1!==p2){m.textContent=L("الرقمين مو متطابقين","The two don't match");return}
@@ -368,7 +383,7 @@ window.addEventListener("hashchange",hashRoute);
    render();hashRoute()}).catch(()=>hashRoute());
  api("seats").then(s=>{S.seats=s;if(S.tab==="home")render()}).catch(()=>{});
  await loadMe();render();
- if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
+ if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").then(()=>pushSub(false)).catch(()=>{});
 })();
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&S.tok)loadMe().then(render)});
 }

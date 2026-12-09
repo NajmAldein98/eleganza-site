@@ -5,6 +5,7 @@ import type { Config, Context } from "@netlify/functions";
 import { getStore } from "@netlify/blobs";
 import { createHmac, randomBytes, timingSafeEqual, scryptSync } from "node:crypto";
 import { notify, waReady, listTemplates, createTemplates, sendTemplate, LABELS } from "../lib/wa.ts";
+import { vapid, saveSub, dropSub, allSubs, pushFile, pushTeam, pushFiles, once, first } from "../lib/push.ts";
 
 const ALLOWED_ORIGINS = ["https://eleganza-tailor.com", "https://www.eleganza-tailor.com", "https://eleganza-tailor.netlify.app"];
 const STAGES = 6; // تم الاستلام، تجهيز القماش، الخياطة، الفحص، الكي والتغليف، جاهز
@@ -180,6 +181,23 @@ export default async (req: Request, context: Context) => {
   const body: any = req.method === "POST" ? await req.json().catch(() => ({})) : {};
   const s = db();
 
+  /* ===== إشعارات الجوال ===== */
+  if (action === "push-key") return json(req, { key: (await vapid()).publicKey });
+  if (action === "push-sub") {
+    const d = verify(body.token);
+    if (!d || !["cust", "staff", "owner"].includes(d.role)) return err(req, "سجّل دخولك من جديد", 401);
+    let info: any = { role: d.role, lang: body.lang === "en" ? "en" : "ar" };
+    if (d.role === "cust") { const f = (await s.get("file/" + d.file, { type: "json" })) as CFile | null; if (!f) return err(req, "سجّل دخولك من جديد", 401); info = { ...info, file: f.file, phone: f.phone }; }
+    return (await saveSub(body.sub, info)) ? json(req, { ok: true }) : err(req, "اشتراك غير صالح");
+  }
+  if (action === "push-unsub") { await dropSub(str(body.endpoint, 800)); return json(req, { ok: true }); }
+  if (action === "app-rush") {
+    const d = verify(body.token); if (!d || d.role !== "cust") return err(req, "سجّل دخولك من جديد", 401);
+    const f = (await s.get("file/" + d.file, { type: "json" })) as CFile | null; if (!f) return err(req, "سجّل دخولك من جديد", 401);
+    await pushTeam({ title: "⚡ تعديل مستعجل من التطبيق", body: f.name + " (ملف " + f.file + "): " + str(body.what, 80), url: "/staff/", tag: "rush-" + f.file });
+    return json(req, { ok: true });
+  }
+
   /* ===== للعموم ===== */
   if (action === "seats") {
     const { cfg, left, booked } = await seatsInfo();
@@ -315,6 +333,7 @@ export default async (req: Request, context: Context) => {
       fabric: str(body.fabric, 60), design, fit: str(body.fit, 120), delivery: body.delivery === "delivery" ? "delivery" : "pickup",
       address: str(body.address, 200), when: str(body.when, 10), note: str(body.note, 300), status: "new", t: Date.now() };
     await s.setJSON("req/" + r.t + "-" + r.id, r);
+    await pushTeam({ title: "📲 طلب جديد من التطبيق " + r.id, body: f.name + " · " + r.qty + " ثوب" + (r.fabric ? " · " + r.fabric : ""), url: "/staff/", tag: "req-" + r.id });
     return json(req, { id: r.id });
   }
 
@@ -358,7 +377,7 @@ export default async (req: Request, context: Context) => {
         if (x.stage !== stage) { x.stage = stage; x.history.push({ t: Date.now(), stage }); if (stage === STAGES - 1 && !x.done) x.done = Date.now(); x.updated = Date.now(); }
       });
       if (typeof r === "string") return err(req, r);
-      if (r.stage === STAGES - 1) await notify(r, "ready");
+      if (r.stage === STAGES - 1) { await notify(r, "ready"); await pushReady(r); }
       return json(req, { order: { id: r.id, file: r.file, name: r.name, item: r.item, fabric: r.fabric, tailor: r.tailor, stage: r.stage, due: r.due, note: r.note, created: r.created } });
     }
     if (action === "order-deliver") return deliver(req, body);
@@ -503,6 +522,24 @@ export default async (req: Request, context: Context) => {
     const key = str(body.key, 80);
     if (!key.startsWith("acc/")) return err(req, "القيد غير موجود", 404);
     await s.delete(key); return json(req, { ok: true });
+  }
+  /* ===== إرسال إشعار للعملاء: عروض، مواسم، قماش جديد ===== */
+  if (action === "push-stats") {
+    const L = await allSubs();
+    return json(req, { cust: new Set(L.filter((x) => x.role === "cust").map((x) => x.file)).size, team: L.filter((x) => x.role !== "cust").length, devices: L.length });
+  }
+  if (action === "push-send") {
+    const title = str(body.title, 60), text = str(body.body, 240);
+    if (!title || !text) return err(req, "اكتب عنوان الإشعار ونصّه");
+    let files: Set<string> | null = null;
+    const kw = str(body.kw, 40).trim();
+    if (body.aud === "fabric") {
+      if (!kw) return err(req, "اكتب اسم القماش أو جزء منه");
+      files = new Set((await listJSON<Order>("order/")).filter((o) => o.file && [o.fabric, ...(o.items || []).map((i) => i.fabric + " " + (i.color || ""))].join(" ").includes(kw)).map((o) => o.file as string));
+    }
+    const url = ["/offers/", "/app/", "/"].includes(body.url) ? body.url : "/app/";
+    const n = await pushFiles(files, { title, body: text, url, tag: "bc-" + Date.now() });
+    return json(req, { sent: n, matched: files ? files.size : null });
   }
   if (action === "acc-list") {
     const from = str(body.from, 10), to = str(body.to, 10);
@@ -835,7 +872,8 @@ export default async (req: Request, context: Context) => {
         x.updated = Date.now();
       });
       if (typeof r === "string") return err(req, r);
-      if (r.stage === STAGES - 1) await notify(r, "ready");
+      if (r.stage === STAGES - 1) { await notify(r, "ready"); await pushReady(r); }
+      if (!urgentTxt(old?.note || "") && urgentTxt(r.note)) await pushTeam({ title: "⚡ تعديل مستعجل #" + r.id, body: r.name + " · " + r.note, url: "/staff/", tag: "urg-" + r.id });
       return json(req, { order: r });
     }
     const oLast = Number(await s.get("config/order-last")) || 0;
@@ -852,6 +890,7 @@ export default async (req: Request, context: Context) => {
     const cost = await costOf(inv.invLines, bill.qty);
     { const r = await update<Order>("order/" + order.id, (x) => { if (pay) (x.pays = x.pays || []).push(pay); Object.assign(x, inv, { cost }); }); if (typeof r !== "string") order = r; }
     if (body.wa !== false) await notify(order, order.stage === STAGES - 1 ? "ready" : "received");
+    if (order.stage === STAGES - 1) await pushReady(order); else await pushNewOrder(order);
     return json(req, { order });
   }
   // حذف دفعة خاطئة: تنشال من الطلب ومن الحسابات
@@ -974,6 +1013,12 @@ export default async (req: Request, context: Context) => {
   }
   return err(req, "طلب غير معروف", 404);
 };
+
+// إشعار «ثوبك جاهز» لجوال العميل (مرة وحدة لكل طلب)
+const pushReady = (o: Order) => once("ready/" + o.id, () => pushFile(o.file, { title: "ثوبك جاهز ✨", body: "هلا " + first(o.name) + "، طلبك رقم " + o.id + " جاهز وينتظرك في إليجانزا. حيّاك في أي وقت.", url: "/app/", tag: "ord-" + o.id }));
+// إشعار للفريق عن طلب جديد (والمستعجل يطلع بعنوان مختلف)
+const urgentTxt = (t: string) => /مستعجل|عاجل|urgent/i.test(t || "");
+const pushNewOrder = (o: Order) => pushTeam({ title: (urgentTxt(o.note) ? "⚡ طلب مستعجل #" : "🧵 طلب جديد #") + o.id, body: o.name + " · " + (o.item || "") + (o.due ? " · التسليم " + o.due : ""), url: "/staff/", tag: "new-" + o.id });
 
 async function setTailor(req: Request, body: any) {
   const t = str(body.tailor, 30);
