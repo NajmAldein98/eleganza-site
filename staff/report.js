@@ -11,7 +11,7 @@
   const oDay = o => o.issued || new Date(o.created).toLocaleDateString("en-CA", { timeZone: "Asia/Riyadh" });
   const norm = t => String(t || "").replace(/[أإآا]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه").replace(/\s+/g, " ").trim();
   const card = (h, body) => '<div class="card" style="margin-top:12px">' + (h ? '<h2 style="margin-top:0">' + h + '</h2>' : '') + body + '</div>';
-  const stat = (l, v, c) => '<div class="rst"><span>' + l + '</span><b' + (c ? ' style="color:' + c + '"' : '') + '>' + v + '</b></div>';
+  const stat = (l, v, c, dk) => '<div class="rst' + (dk ? ' rk" data-dk="' + dk + '" title="اضغط للتفاصيل' : '') + '"><span>' + l + (dk ? ' <small>›</small>' : '') + '</span><b' + (c ? ' style="color:' + c + '"' : '') + '>' + v + '</b></div>';
 
   function load() {
     const root = $("repRoot");
@@ -127,15 +127,40 @@
     const O = S().orders().filter(o => { const d = oDay(o); return d >= f && d <= t; });
     let inv = 0, left = 0; O.forEach(o => { const b = S().bill(o); inv += b.total; left += Math.max(0, b.left); });
     const ti = s(IN), to = s(OUT), own = s(OUT.filter(e => e.cat === "مسحوبات المالك" || e.cat === "تحويل للاحتياطي"));
-    const tbl = (rows, h) => rows.length ? '<table class="rtb"><tr>' + h.map(x => '<th>' + x + '</th>').join("") + '</tr>' + rows.map(r => '<tr>' + r.map(x => '<td>' + x + '</td>').join("") + '</tr>').join("") + '</table>' : '<p class="mut">ما فيه.</p>';
+    const tbl = (rows, h, keys) => rows.length ? '<table class="rtb"><tr>' + h.map(x => '<th>' + x + '</th>').join("") + '</tr>' + rows.map((r, i) => '<tr' + (keys ? ' class="rk" data-dk="' + esc(keys[i]) + '"' : '') + '>' + r.map(x => '<td>' + x + '</td>').join("") + '</tr>').join("") + '</table>' : '<p class="mut">ما فيه.</p>';
+    const gIN = grp(IN, "cat"), gOUT = grp(OUT, "cat"), gM = grp(IN, "method"), dK = Object.keys(days).sort();
     const html = '<p class="mut" style="margin:0 0 8px">الفترة: ' + dAr(f) + (f !== t ? ' ← ' + dAr(t) : '') + '</p><div class="rgrid">' +
-      stat("الدخل", sar(ti), "#3f9a6e") + stat("المصروف", sar(to), "#c0503f") + stat("الصافي", sar(ti - to), ti - to < 0 ? "#c0503f" : "#B69A66") + stat("منها مسحوبات واحتياطي", sar(own)) +
-      stat("طلبات الفترة", num(O.length)) + stat("قيمة فواتيرها", sar(inv)) + stat("باقي عند العملاء منها", sar(left), left > 0 ? "#c0503f" : "") + stat("عدد القيود", num(E.length)) + '</div>' +
-      '<h3 class="sh">الدخل حسب التصنيف</h3>' + tbl(grp(IN, "cat").map(([k, v]) => [esc(k), sar(v)]), ["التصنيف", "المبلغ"]) +
-      '<h3 class="sh">المصروف حسب التصنيف</h3>' + tbl(grp(OUT, "cat").map(([k, v]) => [esc(k), sar(v)]), ["التصنيف", "المبلغ"]) +
-      '<h3 class="sh">حسب طريقة الدفع (الدخل)</h3>' + tbl(grp(IN, "method").map(([k, v]) => [esc(k), sar(v)]), ["الطريقة", "المبلغ"]) +
-      '<h3 class="sh">يوم بيوم</h3>' + tbl(Object.keys(days).sort().map(d => [dAr(d), sar(days[d].i), sar(days[d].o), sar(days[d].i - days[d].o)]), ["اليوم", "دخل", "مصروف", "صافي"]);
+      stat("الدخل", sar(ti), "#3f9a6e", "in") + stat("المصروف", sar(to), "#c0503f", "out") + stat("الصافي", sar(ti - to), ti - to < 0 ? "#c0503f" : "#B69A66", "all") + stat("منها مسحوبات واحتياطي", sar(own), "", "own") +
+      stat("طلبات الفترة", num(O.length), "", "ord") + stat("قيمة فواتيرها", sar(inv), "", "ord") + stat("باقي عند العملاء منها", sar(left), left > 0 ? "#c0503f" : "", "left") + stat("عدد القيود", num(E.length), "", "all") + '</div><div id="rfDet"></div>' +
+      '<h3 class="sh">الدخل حسب التصنيف</h3>' + tbl(gIN.map(([k, v]) => [esc(k), sar(v)]), ["التصنيف", "المبلغ"], gIN.map(([k]) => "ci:" + k)) +
+      '<h3 class="sh">المصروف حسب التصنيف</h3>' + tbl(gOUT.map(([k, v]) => [esc(k), sar(v)]), ["التصنيف", "المبلغ"], gOUT.map(([k]) => "co:" + k)) +
+      '<h3 class="sh">حسب طريقة الدفع (الدخل)</h3>' + tbl(gM.map(([k, v]) => [esc(k), sar(v)]), ["الطريقة", "المبلغ"], gM.map(([k]) => "mi:" + k)) +
+      '<h3 class="sh">يوم بيوم</h3>' + tbl(dK.map(d => [dAr(d), sar(days[d].i), sar(days[d].o), sar(days[d].i - days[d].o)]), ["اليوم", "دخل", "مصروف", "صافي"], dK.map(d => "dy:" + d));
     $("rfOut").innerHTML = card("💰 الحركة المالية", '<div class="row" style="gap:8px;margin-bottom:8px"><button class="sm g" type="button" id="rfPdf">📄 طباعة التقرير PDF</button></div>' + html);
+    /* اضغط على أي رقم أو سطر: تطلع تفاصيله كاملة (من وين ومتى) */
+    const entT = L => L.length ? '<table class="rtb"><tr><th>التاريخ</th><th>النوع</th><th>التصنيف</th><th>الطريقة</th><th>المبلغ</th><th>الوصف</th></tr>' + L.slice().sort((a, b) => (b.date + b.t).localeCompare(a.date + a.t)).map(e => '<tr><td>' + dAr(e.date) + '</td><td style="color:' + (e.type === "in" ? "#3f9a6e" : "#c0503f") + '">' + (e.type === "in" ? "دخل" : "مصروف") + '</td><td>' + esc(e.cat || "") + '</td><td>' + esc(e.method || "") + '</td><td><b>' + sar(e.amount) + '</b></td><td>' + esc(e.note || "") + (e.order ? ' <small class="mut">· طلب #' + esc(e.order) + '</small>' : '') + (e.auto ? ' <small class="mut">· تلقائي</small>' : '') + '</td></tr>').join("") + '</table>' : '<p class="mut">ما فيه.</p>';
+    const ordT = L => L.length ? '<table class="rtb"><tr><th>الطلب</th><th>العميل</th><th>التاريخ</th><th>الإجمالي</th><th>المدفوع</th><th>المتبقي</th></tr>' + L.map(o => { const b = S().bill(o); return '<tr><td>#' + esc(o.id) + '</td><td>' + esc(o.name) + (o.file ? ' <small class="mut">· ملف ' + esc(o.file) + '</small>' : '') + '</td><td>' + dAr(oDay(o)) + '</td><td>' + sar(b.total) + '</td><td>' + sar(b.paid) + '</td><td>' + (b.left > 0 ? '<b style="color:#c0503f">' + sar(b.left) + '</b>' : '✓') + '</td></tr>'; }).join("") + '</table>' : '<p class="mut">ما فيه.</p>';
+    function detail(k) {
+      let h = "", body = "";
+      if (k === "in") { h = "كل الدخل"; body = entT(IN); }
+      else if (k === "out") { h = "كل المصروف"; body = entT(OUT); }
+      else if (k === "all") { h = "كل القيود"; body = entT(E); }
+      else if (k === "own") { h = "مسحوبات واحتياطي"; body = entT(OUT.filter(e => e.cat === "مسحوبات المالك" || e.cat === "تحويل للاحتياطي")); }
+      else if (k === "ord") { h = "طلبات الفترة"; body = ordT(O.slice().sort((a, b) => oDay(b).localeCompare(oDay(a)))); }
+      else if (k === "left") { h = "باقي عند العملاء (كل شخص وكم عليه)";
+        const P = {}; O.forEach(o => { const b = S().bill(o); if (b.left > 0) { const key = o.file || o.phone || o.name; (P[key] = P[key] || { name: o.name, file: o.file, phone: o.phone, sum: 0, L: [] }).sum += b.left; P[key].L.push(o); } });
+        const L = Object.values(P).sort((a, b) => b.sum - a.sum);
+        body = L.length ? '<table class="rtb"><tr><th>العميل</th><th>الجوال</th><th>الطلبات</th><th>المتبقي عليه</th></tr>' + L.map(p => '<tr><td><b>' + esc(p.name) + '</b>' + (p.file ? ' <small class="mut">· ملف ' + esc(p.file) + '</small>' : '') + '</td><td dir="ltr">' + esc(p.phone || "") + '</td><td>' + p.L.map(o => '#' + esc(o.id) + ' (' + sar(Math.max(0, S().bill(o).left)) + ')').join("<br>") + '</td><td><b style="color:#c0503f">' + sar(p.sum) + '</b></td></tr>').join("") + '</table>' : '<p class="mut">ما فيه مبالغ باقية.</p>'; }
+      else { const [t, v] = [k.slice(0, 2), k.slice(3)];
+        if (t === "ci") { h = "دخل: " + v; body = entT(IN.filter(e => (e.cat || "أخرى") === v)); }
+        if (t === "co") { h = "مصروف: " + v; body = entT(OUT.filter(e => (e.cat || "أخرى") === v)); }
+        if (t === "mi") { h = "دخل بطريقة: " + v; body = entT(IN.filter(e => (e.method || "أخرى") === v)); }
+        if (t === "dy") { h = "قيود يوم " + dAr(v); body = entT(E.filter(e => e.date === v)); } }
+      $("rfDet").innerHTML = '<div class="rdet"><div class="row" style="justify-content:space-between;margin-bottom:6px"><b>🔎 ' + esc(h) + '</b><button type="button" class="sm" id="rfDx">✕ إغلاق</button></div>' + body + '</div>';
+      $("rfDx").onclick = () => { $("rfDet").innerHTML = ""; };
+      $("rfDet").scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+    $("rfOut").onclick = e => { const t = e.target.closest("[data-dk]"); if (t) detail(t.dataset.dk); };
     $("rfPdf").onclick = () => X().printDoc('<div class="doc">' + X().docHead("تقرير الحركة المالية", "") + html + notesHTML(true) + '<p class="rft">تاريخ التقرير: ' + X().dstr() + '</p></div>', "الحركة المالية " + f + " " + t);
   }
   const NK = [["fin", "📝 ملاحظات مالية"], ["plan", "🛠 خطط تطويرية"], ["goal", "🎯 أهداف لازم تتحقق"]];

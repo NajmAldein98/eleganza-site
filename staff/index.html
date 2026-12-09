@@ -99,6 +99,8 @@ body.pdoc{background:#fff!important}body.pdoc>*:not(#prt){display:none!important
 .rrow{display:flex;width:100%;justify-content:space-between;gap:8px;margin-top:6px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:transparent;color:inherit;font:inherit;cursor:pointer;text-align:start}
 .rgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px}.rst{border:1px solid var(--line);border-radius:12px;padding:10px 12px}.rst span{display:block;font-size:12.5px;opacity:.7}.rst b{font-size:16px}
 .rtb{width:100%;border-collapse:collapse;font-size:13.5px;margin-top:6px}.rtb th{text-align:start;padding:7px 8px;background:rgba(182,154,102,.15);font-weight:700}.rtb td{padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+.rk{cursor:pointer}.rst.rk:hover,.rst.rk:active{border-color:#B69A66}.rtb tr.rk:hover td,.rtb tr.rk:active td{background:rgba(182,154,102,.12)}.rst small{color:#B69A66}
+.rdet{margin:12px 0;padding:12px;border:1px solid #B69A66;border-radius:14px;background:rgba(182,154,102,.06)}
 .rnl{list-style:none;padding:0;margin:6px 0}.rnl li{display:flex;gap:8px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line)}.rnl li span{flex:1;min-width:0}.rnl li input[type=checkbox]{width:22px!important;height:22px;min-height:0;flex:none;padding:0;margin:0;accent-color:#B69A66}.rnl li button{flex:none}.rnl li.dn span{text-decoration:line-through;opacity:.55}
 #prt .rgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}#prt .rst{border:1px solid #d9ccb4;border-radius:8px;padding:6px 8px}#prt .rst span{color:#8a7a5c;opacity:1;font-size:10.5px}#prt .rst b{font-size:13px}
 #prt .rtb{font-size:11px}#prt .rtb th{background:#1d1a15;color:#f3e7cf}#prt .rtb td{border-bottom:1px solid #e8dfcf}#prt .rnl li{border-bottom:1px solid #e8dfcf;font-size:12px}#prt .rft{margin-top:14px;font-size:10.5px;color:#8a7a5c}
@@ -774,8 +776,8 @@ if(tok)start();else show(false);
 </script>
 <script src="xlsx.min.js" defer></script>
 <script>/* تحديث تلقائي: لو فيه نسخة أحدث من الصفحة، تفتح الجديدة بدل النسخة المحفوظة في الجهاز */
-(function(){var V="2026-12-09a";function chk(){fetch("ver.txt?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(t){t=(t||"").trim();if(t&&t!==V){var u=location.pathname+"?v="+encodeURIComponent(t)+location.hash;if(sessionStorage.getItem("elg_v")!==t){sessionStorage.setItem("elg_v",t);location.replace(u)}}}).catch(function(){})}
+(function(){var V="2026-12-09b";function chk(){fetch("ver.txt?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(t){t=(t||"").trim();if(t&&t!==V){var u=location.pathname+"?v="+encodeURIComponent(t)+location.hash;if(sessionStorage.getItem("elg_v")!==t){sessionStorage.setItem("elg_v",t);location.replace(u)}}}).catch(function(){})}
 chk();document.addEventListener("visibilitychange",function(){if(!document.hidden)chk()})})();</script>
-<script src="../confirm.js?v=1"></script><script src="rules.js?v=7" defer></script><script src="acc.js?v=118" defer></script><script src="admin.js?v=3" defer></script><script src="report.js?v=1" defer></script>
+<script src="../confirm.js?v=1"></script><script src="rules.js?v=7" defer></script><script src="acc.js?v=118" defer></script><script src="admin.js?v=3" defer></script><script src="report.js?v=2" defer></script>
 </body>
 </html>
