@@ -205,7 +205,7 @@ body.pdoc{background:#fff!important}body.pdoc>*:not(#prt){display:none!important
     </form>
     <form class="card row" id="mlf" style="gap:8px"><b style="flex:none">📏 مقاسات ملف</b><input id="mlfn" inputmode="numeric" dir="ltr" placeholder="رقم الملف 10001" style="flex:1;min-width:120px"><button class="sm g" type="submit">افتح</button></form>
     <div class="card"><div class="row"><input id="oq" placeholder="ابحث بالاسم أو رقم الطلب أو الجوال" style="flex:1"><input type="checkbox" id="oDone" class="hide"></div></div>
-    <div id="lowBan"></div><div id="rdy"></div><div id="camp"></div>
+    <div id="lowBan"></div><div id="rdy"></div><div id="lost"></div><div id="camp"></div>
     <div class="card" id="oFlt" style="margin-top:12px;padding:12px 14px">
       <div class="fg"><span class="mut">الحالة</span><button type="button" data-f="st" data-v="all">الكل</button><button type="button" data-f="st" data-v="run" class="on">الجارية</button><button type="button" data-f="st" data-v="dlv">المسلّمة</button></div>
       <div class="fg"><span class="mut">المرحلة</span><button type="button" data-f="sg" data-v="all" class="on">الكل</button><span id="fStg" style="display:contents"></span></div>
@@ -321,7 +321,7 @@ function fltOk(o){if(FLT.st==="run"&&o.delivered)return false;if(FLT.st==="dlv"&
   if(FLT.py!=="all"&&ROLE!=="staff"){const b=billOf(o);if(!b.total)return FLT.py==="paid";if(FLT.py==="paid"&&b.left>0)return false;if(FLT.py==="due"&&b.left<=0)return false}return true}
 document.addEventListener("click",e=>{const b=e.target.closest("#oFlt [data-f]");if(!b)return;FLT[b.dataset.f]=b.dataset.v;
   document.querySelectorAll('#oFlt [data-f="'+b.dataset.f+'"]').forEach(x=>x.classList.toggle("on",x===b));drawOrders()});
-function drawOrders(){drawReady();const q=$("oq").value.trim();
+function drawOrders(){drawReady();drawLost();const q=$("oq").value.trim();
   $("fStg").innerHTML=STAGES.map((n,i)=>'<button type="button" data-f="sg" data-v="'+i+'"'+(FLT.sg===String(i)?' class="on"':'')+'>'+num(i+1)+'. '+esc(n)+'</button>').join("");
   const L=O.filter(o=>fltOk(o)&&(!q||[o.id,o.name,o.phone,o.item,o.file||""].join(" ").includes(q))).sort((a,b)=>dueMin(a).localeCompare(dueMin(b))||recvT(a)-recvT(b)||String(a.id).localeCompare(String(b.id)));
   $("fCnt").textContent=num(L.length)+" طلب";
@@ -383,6 +383,16 @@ function drawReady(){const R=O.filter(o=>o.stage>=5&&!o.delivered).map(o=>({o,d:
     const msg="هلا "+o.name.split(" ")[0]+"، ثوبك جاهز في إليغانزا من "+(d?d+" يوم":"اليوم")+" ✨ (طلب "+o.id+")"+(b.left>0?"\nالمتبقي: "+b.left+" ريال":"")+"\nننتظرك، ولو تبي نوصّله لك قول لنا.";
     return '<div class="row" style="border-bottom:1px solid var(--line);padding:8px 0;flex-wrap:wrap"><b style="flex:1;min-width:140px">#'+esc(o.id)+' · '+esc(o.name)+'</b><span class="pill '+(d>=3?"late":"")+'">'+(d?"من "+num(d)+" يوم":"اليوم")+'</span>'+(b.left>0?'<span class="pill late">باقي '+sar(b.left)+'</span>':'')+
     (ROLE!=="staff"?(b.left>0?'<button class="sm g" data-a="pay" data-id="'+o.id+'">💵 سداد</button>':'')+'<a class="sm g" target="_blank" rel="noopener" href="'+esc(waTo(o.phone,msg))+'">ذكّره واتساب</a>':'')+'<button class="sm" data-a="dlv" data-id="'+o.id+'">✓ تم التسليم</button></div>'}).join("")+'</div>':""}
+/* عملاء غابوا ٦ شهور أو أكثر: للمدير فقط، مع رسالة ترحيب واتساب جاهزة */
+const LOSTK="elg_lost_sent",LOSTD=182;
+function lostMsg(c){const n=String(c.name||"").trim().split(/\s+/)[0]||"";return "هلا والله "+n+" 🤍\nاشتقنا لك في إليجانزا! صار لنا فترة ما تشرّفنا بزيارتك، وحبينا نطمّن عليك ونسأل عن أخبارك.\nمقاساتك محفوظة عندنا، والخيّاط جاهز يفصّل لك ثوبك الجاي على ذوقك، وعندنا أقمشة جديدة نتمنى تشوفها.\nبابنا مفتوح لك دايم، وننتظرك بكل شوق ✨\n— إليجانزا للخياطة الرجالية"}
+function drawLost(){const el=$("lost");if(!el)return;if(ROLE!=="owner"||!CIDX){el.innerHTML="";return}
+  let sent={};try{sent=JSON.parse(localStorage.getItem(LOSTK)||"{}")}catch(e){}
+  const L=CIDX.filter(c=>c.last&&c.phone&&Date.now()-c.last>=LOSTD*864e5).map(c=>({c,m:Math.floor((Date.now()-c.last)/864e5/30),s:sent[c.file]&&sent[c.file]>c.last?sent[c.file]:0})).sort((a,b)=>(a.s?1:0)-(b.s?1:0)||b.m-a.m);
+  if(!L.length){el.innerHTML="";return}
+  el.innerHTML='<div class="card" style="margin-top:12px"><details><summary style="cursor:pointer"><h2 style="display:inline;margin:0">🔔 عملاء ما مرّونا من ٦ شهور ('+num(L.filter(x=>!x.s).length)+')</h2></summary><p class="mut" style="font-size:13px;margin:8px 0">اضغط واتساب وتنفتح المحادثة برسالة ترحيب باسمه، جاهزة للإرسال.</p>'+
+  L.map(({c,m,s})=>'<div class="row" style="border-bottom:1px solid var(--line);padding:8px 0;flex-wrap:wrap"><b style="flex:1;min-width:130px">'+esc(c.name)+'</b><span class="mut" style="font-size:13px">ملف '+esc(c.file)+' · آخر طلب من '+num(m)+' شهر</span>'+(s?'<span class="pill ok">راسلناه '+fmt(s)+'</span>':'')+'<a class="sm g" target="_blank" rel="noopener" data-lost="'+esc(c.file)+'" href="'+esc(waTo(c.phone,lostMsg(c)))+'">💬 واتساب</a></div>').join("")+'</details></div>'}
+document.addEventListener("click",e=>{const a=e.target.closest("[data-lost]");if(!a)return;try{const m=JSON.parse(localStorage.getItem(LOSTK)||"{}");m[a.dataset.lost]=Date.now();localStorage.setItem(LOSTK,JSON.stringify(m))}catch(x){}setTimeout(drawLost,500)});
 let EMODE="";
 function fillForm(o,mode){EMODE=o?(mode||"after"):"";$("o_id").value=o?o.id:"";["name","phone","item","fabric","tailor","due","note"].forEach(k=>$("o_"+k).value=o?o[k]||"":"");$("o_stage").value=o?o.stage:0;$("o_idate").value=o?(o.issued||new Date(o.created+108e5).toISOString().slice(0,10)):new Date(Date.now()+108e5).toISOString().slice(0,10);$("ofT").textContent=o?"تعديل طلب #"+o.id:"طلب جديد";$("o_tailorL").classList.toggle("hide",!o);$("o_billBox").classList.toggle("hide",EMODE==="after");$("o_costBox").classList.toggle("hide",EMODE!=="after");$("o_costBox").open=false;$("o_fee").value=o&&o.fee||"";$("o_pm").value=o&&o.pm||(o&&o.pays&&o.pays.length?({"نقد":"كاش"}[o.pays[o.pays.length-1].method]||o.pays[o.pays.length-1].method):"كاش");if(!$("o_pm").value)$("o_pm").value="كاش";$("ofX").classList.toggle("hide",!o)
   ITEMS=o?(o.items&&o.items.length?JSON.parse(JSON.stringify(o.items)):[{fabric:o.fabric||"",color:"",qty:o.qty||1,price:o.unit||"",meters:o.invM||"",opts:{}}]):[newItem()];$("o_pnote").value=o&&o.pnote||"";
@@ -398,7 +408,7 @@ $("o_meas").addEventListener("input",()=>{MDIRTY=true});$("o_meas").addEventList
 let CIDX=null,CIDXP=null;try{CIDX=JSON.parse(localStorage.getItem("elg_cidx")||"null")}catch{}
 const arN=t=>String(t||"").toLowerCase().replace(/[أإآا]/g,"ا").replace(/ى/g,"ي").replace(/ة/g,"ه").replace(/[\u064B-\u0652ـ]/g,"").replace(/\s+/g," ").trim();
 function cidxSt(){const st=$("cs_st");if(st)st.textContent=CIDX?num(CIDX.length)+" عميل جاهزين للبحث":"⏳ أجهّز قائمة العملاء… (أول مرة بس)"}
-function loadCidx(){cidxSt();return CIDXP||(CIDXP=api("clients-index",{}).then(r=>{if(r.partial){if(!CIDX||r.clients.length>CIDX.length)CIDX=r.clients;const st=$("cs_st");if(st)st.textContent="⏳ أجهّز قائمة العملاء… "+num(r.clients.length);CIDXP=null;setTimeout(loadCidx,200);csRun();return}CIDX=r.clients;cidxSt();try{localStorage.setItem("elg_cidx",JSON.stringify(CIDX))}catch{}CIDXP=null;csRun()}).catch(e=>{CIDXP=null;if(!CIDX)$("cs_r").innerHTML='<p class="msg bad">'+esc(e.message)+'</p>'}))}
+function loadCidx(){cidxSt();return CIDXP||(CIDXP=api("clients-index",{}).then(r=>{if(r.partial){if(!CIDX||r.clients.length>CIDX.length)CIDX=r.clients;const st=$("cs_st");if(st)st.textContent="⏳ أجهّز قائمة العملاء… "+num(r.clients.length);CIDXP=null;setTimeout(loadCidx,200);csRun();return}CIDX=r.clients;cidxSt();drawLost();try{localStorage.setItem("elg_cidx",JSON.stringify(CIDX))}catch{}CIDXP=null;csRun()}).catch(e=>{CIDXP=null;if(!CIDX)$("cs_r").innerHTML='<p class="msg bad">'+esc(e.message)+'</p>'}))}
 const tk=(nm,n)=>{const W=nm.split(" ");return n.split(" ").every(t=>W.some(w=>w.startsWith(t)))};
 function csFind(q){const d=q.replace(/\D/g,""),n=arN(q),R=[];
   for(const c of CIDX||[]){const nm=arN(c.name),ms=c.members.map(m=>arN(m.name));let sc=-1;
@@ -776,7 +786,7 @@ if(tok)start();else show(false);
 </script>
 <script src="xlsx.min.js" defer></script>
 <script>/* تحديث تلقائي: لو فيه نسخة أحدث من الصفحة، تفتح الجديدة بدل النسخة المحفوظة في الجهاز */
-(function(){var V="2026-12-09b";function chk(){fetch("ver.txt?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(t){t=(t||"").trim();if(t&&t!==V){var u=location.pathname+"?v="+encodeURIComponent(t)+location.hash;if(sessionStorage.getItem("elg_v")!==t){sessionStorage.setItem("elg_v",t);location.replace(u)}}}).catch(function(){})}
+(function(){var V="2026-12-09c";function chk(){fetch("ver.txt?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(t){t=(t||"").trim();if(t&&t!==V){var u=location.pathname+"?v="+encodeURIComponent(t)+location.hash;if(sessionStorage.getItem("elg_v")!==t){sessionStorage.setItem("elg_v",t);location.replace(u)}}}).catch(function(){})}
 chk();document.addEventListener("visibilitychange",function(){if(!document.hidden)chk()})})();</script>
 <script src="../confirm.js?v=1"></script><script src="rules.js?v=7" defer></script><script src="acc.js?v=118" defer></script><script src="admin.js?v=3" defer></script><script src="report.js?v=2" defer></script>
 </body>
