@@ -597,6 +597,16 @@ export default async (req: Request, context: Context) => {
     if (e.id) { const r = await update<any>("emp/" + str(e.id, 12), (x) => { Object.assign(x, base); }); return typeof r === "string" ? err(req, r) : json(req, { emp: r }); }
     const emp = { id: rid(8), ...base, created: Date.now() }; await s.setJSON("emp/" + emp.id, emp); return json(req, { emp });
   }
+  /* ===== التقارير ===== */
+  if (action === "empx-all") { // كل حركات الموظفين (كل الشهور)
+    const items = await Promise.all((await s.list({ prefix: "empx/" })).blobs.map(async (b) => ({ key: b.key, ...((await s.get(b.key, { type: "json" })) as any) })));
+    return json(req, { emps: await listJSON<any>("emp/"), items: items.sort((a, b) => a.t - b.t) });
+  }
+  if (action === "notes-get") return json(req, { notes: ((await s.get("config/acct-notes", { type: "json" })) as any[]) || [] });
+  if (action === "notes-save") { // ملاحظات المحاسب: مالية · خطط تطويرية · أهداف
+    const L = (Array.isArray(body.notes) ? body.notes : []).slice(0, 300).map((n: any) => ({ id: str(n.id, 12) || rid(6), k: ["fin", "plan", "goal"].includes(n.k) ? n.k : "fin", text: str(n.text, 500), done: !!n.done, t: Number(n.t) || Date.now(), due: /^20\d\d-\d\d-\d\d$/.test(String(n.due || "")) ? String(n.due) : "" })).filter((n: any) => n.text);
+    await s.setJSON("config/acct-notes", L); return json(req, { notes: L });
+  }
   if (action === "emp-del") { await s.delete("emp/" + str(body.id, 12)); return json(req, { ok: true }); }
   if (action === "empx-add") {
     const x = body.item || {}; const m = str(x.month, 7); if (!/^\d{4}-\d{2}$/.test(m)) return err(req, "الشهر غير صحيح");

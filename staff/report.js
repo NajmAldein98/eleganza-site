@@ -1,0 +1,159 @@
+/* ===== تبويب «التقرير»: تقرير العملاء · تقرير الموظفين · الحركة المالية + ملاحظات المحاسب ===== */
+(() => {
+  const S = () => window.STAFF, X = () => window.STAFF.x;
+  const $ = id => document.getElementById(id);
+  const esc = s => S().esc(s), sar = n => X().sar(n || 0), num = n => X().num(n);
+  const MAIN_EMP = [["عبيد الله", "خياط"], ["شفيق", "خياط"], ["إبراهيم", "قصاص"], ["أيمن", "تشييك"], ["عمرو", "مدير"], ["نجم", "محاسب"]];
+  const R = { mode: "cust", acc: null, empx: null, notes: null, range: "month", from: "", to: "" };
+  const today = () => new Date(Date.now() + 108e5).toISOString().slice(0, 10);
+  const addD = (d, n) => new Date(Date.parse(d + "T12:00:00Z") + n * 864e5).toISOString().slice(0, 10);
+  const dAr = d => d ? X().dstr(d + "T12:00:00Z") : "—";
+  const oDay = o => o.issued || new Date(o.created).toLocaleDateString("en-CA", { timeZone: "Asia/Riyadh" });
+  const norm = t => String(t || "").replace(/[أإآا]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه").replace(/\s+/g, " ").trim();
+  const card = (h, body) => '<div class="card" style="margin-top:12px">' + (h ? '<h2 style="margin-top:0">' + h + '</h2>' : '') + body + '</div>';
+  const stat = (l, v, c) => '<div class="rst"><span>' + l + '</span><b' + (c ? ' style="color:' + c + '"' : '') + '>' + v + '</b></div>';
+
+  function load() {
+    const root = $("repRoot");
+    root.innerHTML = '<div class="card"><div class="fg" id="repTabs">' +
+      [["cust", "👤 تقرير العملاء"], ["emp", "🧵 تقرير الموظفين"], ["fin", "💰 الحركة المالية"]].map(([k, l]) => '<button type="button" data-rm="' + k + '"' + (R.mode === k ? ' class="on"' : '') + '>' + l + '</button>').join("") +
+      '</div></div><div id="repBody"></div>';
+    draw();
+  }
+  function draw() {
+    document.querySelectorAll("#repTabs [data-rm]").forEach(b => b.classList.toggle("on", b.dataset.rm === R.mode));
+    if (R.mode === "cust") custView(); else if (R.mode === "emp") empView(); else finView();
+  }
+
+  /* ---------- ١) تقرير العملاء ---------- */
+  function custView() {
+    $("repBody").innerHTML = card("", '<input id="rcQ" type="search" placeholder="🔍 ابحث عن العميل: الاسم أو الجوال أو رقم الملف" autocomplete="off"><div id="rcR"></div>') + '<div id="rcOut"></div>';
+    X().loadCidx();
+    $("rcQ").oninput = () => {
+      const q = $("rcQ").value.trim(), box = $("rcR"); if (!q) { box.innerHTML = ""; return; }
+      const C = X().cidx() ? X().csFind(q).slice(0, 12) : [];
+      const d = q.replace(/\D/g, ""), O = S().orders();
+      // عميل مو مسجّل بملف: طلبات باسمه أو جواله بدون رقم ملف
+      const loose = O.filter(o => !o.file && ((d.length >= 4 && String(o.phone || "").replace(/\D/g, "").includes(d)) || (!d && norm(o.name).includes(norm(q)))));
+      box.innerHTML = C.map(c => '<button type="button" class="rrow" data-rc="' + esc(c.file) + '"><b>' + esc(c.name) + '</b><span class="mut" dir="ltr">' + esc(c.file) + ' · ' + esc(c.phone) + '</span></button>').join("") +
+        (loose.length ? '<button type="button" class="rrow" data-rcl="' + esc(q) + '"><b>' + esc(loose[0].name) + '</b><span class="mut">غير مسجّل بملف · ' + num(loose.length) + ' طلب</span></button>' : '') +
+        (!C.length && !loose.length ? '<p class="mut">ما لقيت عميل بهالبحث. <b>غير مسجّل بالبرنامج.</b></p>' : '');
+    };
+    $("rcR").onclick = e => {
+      const b = e.target.closest("[data-rc],[data-rcl]"); if (!b) return;
+      if (b.dataset.rc) { const c = X().cidx().find(x => x.file === b.dataset.rc); custReport(c, S().orders().filter(o => o.file === c.file)); }
+      else { const q = b.dataset.rcl, d = q.replace(/\D/g, ""); const L = S().orders().filter(o => !o.file && ((d.length >= 4 && String(o.phone || "").replace(/\D/g, "").includes(d)) || (!d && norm(o.name).includes(norm(q))))); custReport({ name: L[0].name, phone: L[0].phone, file: "", members: [] }, L); }
+      $("rcR").innerHTML = "";
+    };
+  }
+  function custData(c, L) {
+    L = L.slice().sort((a, b) => oDay(b).localeCompare(oDay(a)));
+    let tot = 0, paid = 0, left = 0, th = 0; const pays = [];
+    L.forEach(o => { const b = S().bill(o); tot += b.total; paid += b.paid; left += Math.max(0, b.left); th += (o.items && o.items.length ? o.items.reduce((a, x) => a + (x.qty || 1), 0) : (o.qty || 1));
+      (o.pays || []).forEach(p => pays.push({ ...p, order: o.id })); });
+    pays.sort((a, b) => b.t - a.t);
+    return { L, tot, paid, left, th, pays, first: L.length ? oDay(L[L.length - 1]) : "", last: L.length ? oDay(L[0]) : "" };
+  }
+  function custHTML(c, D, forPdf) {
+    const mem = (c.members || []).map(m => m.name);
+    const head = '<div class="rgrid">' + stat("الحالة", c.file ? "✓ مسجّل بالبرنامج · ملف " + esc(c.file) : "غير مسجّل بملف") + stat("الجوال", '<span dir="ltr">' + esc(c.phone || "—") + '</span>') +
+      stat("المقاسات", c.file ? (c.hasMeas ? "محفوظة ✓" : "ما فيه مقاسات") : "—") + stat("الأشخاص في الملف", mem.length ? esc(mem.join("، ")) : "—") +
+      stat("عدد الطلبات", num(D.L.length)) + stat("عدد الثياب", num(D.th)) + stat("أول طلب", dAr(D.first)) + stat("آخر طلب", dAr(D.last)) +
+      stat("إجمالي الفواتير", sar(D.tot)) + stat("المدفوع", sar(D.paid), "#3f9a6e") + stat("المتبقي", sar(D.left), D.left > 0 ? "#c0503f" : "") + stat("متوسط الطلب", sar(D.L.length ? D.tot / D.L.length : 0)) + '</div>';
+    const ords = D.L.length ? '<table class="rtb"><tr><th>الطلب</th><th>التاريخ</th><th>التفاصيل</th><th>المرحلة</th><th>الإجمالي</th><th>المتبقي</th></tr>' + D.L.map(o => { const b = S().bill(o);
+      return '<tr><td>#' + esc(o.id) + (o.member ? '<br><small>' + esc(((c.members || []).find(m => m.id === o.member) || {}).name || "") + '</small>' : '') + '</td><td>' + dAr(oDay(o)) + '</td><td>' + esc(o.ext ? "خارجي: " + (o.pnote || "") : (o.items && o.items.length ? o.items.map(x => (x.kind && x.kind !== "ثوب" ? x.kind + ": " : "") + (x.qty > 1 ? x.qty + "× " : "") + (x.fabric || "")).join(" | ") : o.item || "")) + '</td><td>' + (o.delivered ? "مستلم ✓" : esc(S().stages()[o.stage] || "")) + '</td><td>' + sar(b.total) + '</td><td>' + (b.left > 0 ? sar(b.left) : "✓") + '</td></tr>'; }).join("") + '</table>' : '<p class="mut">ما له طلبات.</p>';
+    const pays = D.pays.length ? '<table class="rtb"><tr><th>التاريخ</th><th>الطلب</th><th>الطريقة</th><th>المبلغ</th></tr>' + D.pays.map(p => '<tr><td>' + X().fmt(p.t) + '</td><td>#' + esc(p.order) + '</td><td>' + esc(p.method || "") + '</td><td>' + sar(p.amount) + '</td></tr>').join("") + '</table>' : '<p class="mut">ما فيه دفعات.</p>';
+    return head + '<h3 class="sh">الطلبات والفواتير</h3>' + ords + '<h3 class="sh">الدفعات</h3>' + pays;
+  }
+  function custReport(c, L) {
+    const D = custData(c, L);
+    $("rcOut").innerHTML = card('👤 ' + esc(c.name), '<div class="row" style="gap:8px;margin-bottom:8px"><button class="sm g" type="button" id="rcPdf">📄 طباعة التقرير PDF</button></div>' + custHTML(c, D));
+    $("rcPdf").onclick = () => X().printDoc('<div class="doc">' + X().docHead("تقرير عميل", c.file ? "ملف " + esc(c.file) : "") + '<h3 class="sh">' + esc(c.name) + '</h3>' + custHTML(c, D, true) + '<p class="rft">تاريخ التقرير: ' + X().dstr() + '</p></div>', "تقرير " + c.name);
+  }
+
+  /* ---------- ٢) تقرير الموظفين ---------- */
+  async function empView() {
+    $("repBody").innerHTML = card("", '<div class="fg">' + MAIN_EMP.map(([n, r]) => '<button type="button" data-re="' + esc(n) + '">' + esc(n) + ' <small class="mut">' + r + '</small></button>').join("") + '</div><input id="reQ" type="search" placeholder="🔍 أو اكتب اسم موظف" autocomplete="off" style="margin-top:8px">') + '<div id="reOut"><p class="mut" style="margin:12px 4px">اختر موظف.</p></div>';
+    $("repBody").querySelectorAll("[data-re]").forEach(b => b.onclick = () => { $("reQ").value = b.dataset.re; empReport(b.dataset.re); });
+    let t = 0; $("reQ").oninput = () => { clearTimeout(t); t = setTimeout(() => { const q = $("reQ").value.trim(); if (q.length >= 2) empReport(q); }, 350); };
+  }
+  async function needAll() {
+    if (!R.empx) R.empx = await S().api("empx-all", {});
+    if (!R.accAll) R.accAll = (await S().api("acc-list", {})).entries || [];
+  }
+  const TYP = { adv: "سلفة", bonus: "مكافأة", ded: "خصم", paid: "راتب مصروف" };
+  async function empReport(q) {
+    $("reOut").innerHTML = '<p class="mut" style="margin:12px 4px">لحظة…</p>';
+    try { await needAll(); } catch (e) { $("reOut").innerHTML = '<p class="msg bad">' + esc(e.message) + '</p>'; return; }
+    const nq = norm(q), E = R.empx.emps.filter(e => norm(e.name).includes(nq)), ids = new Set(E.map(e => e.id));
+    const items = R.empx.items.filter(x => ids.has(x.emp)), linked = new Set(items.map(x => x.accKey).filter(Boolean));
+    const acc = R.accAll.filter(a => a.type === "out" && !linked.has(a.key) && norm(a.note).includes(nq)).sort((a, b) => String(b.date).localeCompare(String(a.date)));
+    const sum = k => items.filter(x => x.type === k).reduce((a, x) => a + x.amount, 0);
+    const accT = acc.reduce((a, x) => a + x.amount, 0), out = sum("paid") + sum("adv") + accT;
+    const html = '<div class="rgrid">' + stat("الموظف", E.length ? esc(E.map(e => e.name + (e.role ? " (" + e.role + ")" : "")).join("، ")) : esc(q) + ' <small class="mut">— مو مسجّل في تبويب الموظفين</small>') +
+      stat("الراتب", E.length && E[0].salary ? sar(E[0].salary) : "—") + stat("رواتب مصروفة", sar(sum("paid"))) + stat("سلف", sar(sum("adv")), "#c0503f") + stat("مكافآت", sar(sum("bonus"))) + stat("خصومات", sar(sum("ded"))) +
+      stat("مصاريف ثانية باسمه", sar(accT)) + stat("إجمالي اللي انصرف له", sar(out), "#B69A66") + '</div>' +
+      '<h3 class="sh">حركات الموظف (رواتب · سلف · مكافآت · خصومات)</h3>' + (items.length ? '<table class="rtb"><tr><th>الشهر</th><th>النوع</th><th>المبلغ</th><th>ملاحظة</th></tr>' + items.slice().reverse().map(x => '<tr><td>' + esc(x.month) + '</td><td>' + (TYP[x.type] || x.type) + '</td><td>' + sar(x.amount) + '</td><td>' + esc(x.note || "") + '</td></tr>').join("") + '</table>' : '<p class="mut">ما فيه حركات مسجّلة له في تبويب الموظفين.</p>') +
+      '<h3 class="sh">مصاريف في الحسابات مكتوب فيها اسمه</h3>' + (acc.length ? '<table class="rtb"><tr><th>التاريخ</th><th>التصنيف</th><th>المبلغ</th><th>الوصف</th></tr>' + acc.map(a => '<tr><td>' + esc(a.date) + '</td><td>' + esc(a.cat) + '</td><td>' + sar(a.amount) + '</td><td>' + esc(a.note || "") + '</td></tr>').join("") + '</table>' : '<p class="mut">ما فيه.</p>');
+    $("reOut").innerHTML = card('🧵 ' + esc(q), '<div class="row" style="gap:8px;margin-bottom:8px"><button class="sm g" type="button" id="rePdf">📄 طباعة التقرير PDF</button><button class="sm" type="button" id="reRf">↻ تحديث</button></div>' + html);
+    $("rePdf").onclick = () => X().printDoc('<div class="doc">' + X().docHead("تقرير موظف", "") + '<h3 class="sh">' + esc(q) + '</h3>' + html + '<p class="rft">تاريخ التقرير: ' + X().dstr() + '</p></div>', "تقرير " + q);
+    $("reRf").onclick = () => { R.empx = null; R.accAll = null; empReport(q); };
+  }
+
+  /* ---------- ٣) الحركة المالية + ملاحظات المحاسب ---------- */
+  function rangeOf(k) {
+    const t = today(), m = t.slice(0, 7);
+    if (k === "day") return [t, t];
+    if (k === "week") return [addD(t, -6), t];
+    if (k === "month") return [m + "-01", t];
+    if (k === "last") { const d = new Date(Date.parse(m + "-01T12:00:00Z") - 864e5).toISOString().slice(0, 10); return [d.slice(0, 7) + "-01", d]; }
+    if (k === "year") return [t.slice(0, 4) + "-01-01", t];
+    return [R.from || m + "-01", R.to || t];
+  }
+  async function finView() {
+    const [f, t] = rangeOf(R.range);
+    $("repBody").innerHTML = card("", '<div class="fg">' + [["day", "اليوم"], ["week", "آخر ٧ أيام"], ["month", "هالشهر"], ["last", "الشهر الماضي"], ["year", "هالسنة"], ["custom", "من… إلى"]].map(([k, l]) => '<button type="button" data-rr="' + k + '"' + (R.range === k ? ' class="on"' : '') + '>' + l + '</button>').join("") + '</div>' +
+      '<div class="row" style="gap:8px;margin-top:8px' + (R.range === "custom" ? '' : ';display:none') + '"><label>من<input type="date" id="rfF" dir="ltr" value="' + f + '"></label><label>إلى<input type="date" id="rfT" dir="ltr" value="' + t + '"></label><button class="sm g" type="button" id="rfGo">اعرض</button></div>') +
+      '<div id="rfOut"><p class="mut" style="margin:12px 4px">لحظة…</p></div><div id="rnOut"></div>';
+    $("repBody").querySelectorAll("[data-rr]").forEach(b => b.onclick = () => { R.range = b.dataset.rr; finView(); });
+    if ($("rfGo")) $("rfGo").onclick = () => { R.from = $("rfF").value; R.to = $("rfT").value; finView(); };
+    notesView();
+    let E;
+    try { E = (await S().api("acc-list", { from: f, to: t })).entries || []; } catch (e) { $("rfOut").innerHTML = '<p class="msg bad">' + esc(e.message) + '</p>'; return; }
+    E = E.filter(e => e.date >= f && e.date <= t);
+    const IN = E.filter(e => e.type === "in"), OUT = E.filter(e => e.type === "out"), s = a => a.reduce((x, e) => x + (Number(e.amount) || 0), 0);
+    const grp = (a, k) => { const m = {}; a.forEach(e => { const g = e[k] || "أخرى"; m[g] = (m[g] || 0) + (Number(e.amount) || 0); }); return Object.entries(m).sort((x, y) => y[1] - x[1]); };
+    const days = {}; E.forEach(e => { const d = days[e.date] = days[e.date] || { i: 0, o: 0 }; d[e.type === "in" ? "i" : "o"] += Number(e.amount) || 0; });
+    const O = S().orders().filter(o => { const d = oDay(o); return d >= f && d <= t; });
+    let inv = 0, left = 0; O.forEach(o => { const b = S().bill(o); inv += b.total; left += Math.max(0, b.left); });
+    const ti = s(IN), to = s(OUT), own = s(OUT.filter(e => e.cat === "مسحوبات المالك" || e.cat === "تحويل للاحتياطي"));
+    const tbl = (rows, h) => rows.length ? '<table class="rtb"><tr>' + h.map(x => '<th>' + x + '</th>').join("") + '</tr>' + rows.map(r => '<tr>' + r.map(x => '<td>' + x + '</td>').join("") + '</tr>').join("") + '</table>' : '<p class="mut">ما فيه.</p>';
+    const html = '<p class="mut" style="margin:0 0 8px">الفترة: ' + dAr(f) + (f !== t ? ' ← ' + dAr(t) : '') + '</p><div class="rgrid">' +
+      stat("الدخل", sar(ti), "#3f9a6e") + stat("المصروف", sar(to), "#c0503f") + stat("الصافي", sar(ti - to), ti - to < 0 ? "#c0503f" : "#B69A66") + stat("منها مسحوبات واحتياطي", sar(own)) +
+      stat("طلبات الفترة", num(O.length)) + stat("قيمة فواتيرها", sar(inv)) + stat("باقي عند العملاء منها", sar(left), left > 0 ? "#c0503f" : "") + stat("عدد القيود", num(E.length)) + '</div>' +
+      '<h3 class="sh">الدخل حسب التصنيف</h3>' + tbl(grp(IN, "cat").map(([k, v]) => [esc(k), sar(v)]), ["التصنيف", "المبلغ"]) +
+      '<h3 class="sh">المصروف حسب التصنيف</h3>' + tbl(grp(OUT, "cat").map(([k, v]) => [esc(k), sar(v)]), ["التصنيف", "المبلغ"]) +
+      '<h3 class="sh">حسب طريقة الدفع (الدخل)</h3>' + tbl(grp(IN, "method").map(([k, v]) => [esc(k), sar(v)]), ["الطريقة", "المبلغ"]) +
+      '<h3 class="sh">يوم بيوم</h3>' + tbl(Object.keys(days).sort().map(d => [dAr(d), sar(days[d].i), sar(days[d].o), sar(days[d].i - days[d].o)]), ["اليوم", "دخل", "مصروف", "صافي"]);
+    $("rfOut").innerHTML = card("💰 الحركة المالية", '<div class="row" style="gap:8px;margin-bottom:8px"><button class="sm g" type="button" id="rfPdf">📄 طباعة التقرير PDF</button></div>' + html);
+    $("rfPdf").onclick = () => X().printDoc('<div class="doc">' + X().docHead("تقرير الحركة المالية", "") + html + notesHTML(true) + '<p class="rft">تاريخ التقرير: ' + X().dstr() + '</p></div>', "الحركة المالية " + f + " " + t);
+  }
+  const NK = [["fin", "📝 ملاحظات مالية"], ["plan", "🛠 خطط تطويرية"], ["goal", "🎯 أهداف لازم تتحقق"]];
+  function notesHTML(pdf) {
+    const N = R.notes || [];
+    return NK.map(([k, l]) => { const L = N.filter(n => n.k === k);
+      return '<h3 class="sh">' + l + '</h3>' + (L.length ? '<ul class="rnl">' + L.map(n => '<li' + (n.done ? ' class="dn"' : '') + '>' + (pdf ? (n.done ? "✓ " : "◻ ") : '<input type="checkbox" data-nd="' + n.id + '"' + (n.done ? ' checked' : '') + '> ') + '<span>' + esc(n.text) + (n.due ? ' <small class="mut">· قبل ' + dAr(n.due) + '</small>' : '') + '</span>' + (pdf ? '' : '<button type="button" class="sm r" data-nx="' + n.id + '">حذف</button>') + '</li>').join("") + '</ul>' : '<p class="mut">ما فيه.</p>'); }).join("");
+  }
+  async function notesView() {
+    if (!R.notes) { try { R.notes = (await S().api("notes-get", {})).notes; } catch (e) { R.notes = []; } }
+    const box = $("rnOut"); if (!box) return;
+    box.innerHTML = card("🗂 ملاحظات المحاسب", '<form id="rnF" class="row" style="gap:8px;flex-wrap:wrap"><select id="rnK" style="width:auto">' + NK.map(([k, l]) => '<option value="' + k + '">' + l + '</option>').join("") + '</select><input id="rnT" placeholder="اكتب الملاحظة أو الخطة أو الهدف…" style="flex:1;min-width:200px" maxlength="500"><label class="mut" style="font-size:13px">قبل تاريخ (اختياري)<input type="date" id="rnD" dir="ltr" style="width:auto"></label><button class="sm g">＋ إضافة</button></form><div id="rnL">' + notesHTML() + '</div><div class="msg" id="rnM"></div>');
+    const save = async () => { try { R.notes = (await S().api("notes-save", { notes: R.notes })).notes; $("rnL").innerHTML = notesHTML(); } catch (e) { S().say("rnM", e.message, true); } };
+    $("rnF").onsubmit = e => { e.preventDefault(); const t = $("rnT").value.trim(); if (!t) return; R.notes.unshift({ id: Math.random().toString(36).slice(2, 8), k: $("rnK").value, text: t, done: false, t: Date.now(), due: $("rnD").value }); $("rnT").value = ""; $("rnD").value = ""; save(); };
+    $("rnL").onclick = e => { const x = e.target.closest("[data-nx]"); if (x && confirm("حذف الملاحظة؟")) { R.notes = R.notes.filter(n => n.id !== x.dataset.nx); save(); } };
+    $("rnL").onchange = e => { const c = e.target.closest("[data-nd]"); if (c) { const n = R.notes.find(n => n.id === c.dataset.nd); if (n) { n.done = c.checked; save(); } } };
+  }
+
+  document.addEventListener("click", e => { const b = e.target.closest("#repTabs [data-rm]"); if (b) { R.mode = b.dataset.rm; draw(); } });
+  window.REPORT = { load: () => { R.acc = null; R.empx = null; R.accAll = null; load(); } };
+})();
