@@ -357,9 +357,10 @@ document.addEventListener("click",e=>{
  if(act==="book")sheet(`<div class="kick">${esc(S.seats.title||L("مقاعد الموسم","Season seats"))}</div><h2 class="h2">${L("كم ثوب تبغى؟","How many thobes?")}</h2><input class="in" id="bPcs" type="number" min="1" max="20" value="1" dir="ltr"><button class="btn" data-act="bookGo">${L("احجز","Book")}</button><div class="msg" id="bMsg"></div>`);
  if(act==="bookGo"){(async()=>{const m=$("bMsg");m.textContent=L("لحظة…","One moment…");m.classList.remove("bad");
   try{const r=await api("book",{token:S.tok,pieces:$("bPcs").value});S.seats.left=r.left;closeSheet();render();toast(L("حجزنا لك المقعد رقم "+num(r.n)+"، بنتواصل معك لموعد المقاس 🎉","Seat no. "+r.n+" is yours — we'll contact you for your fitting 🎉"))}catch(er){m.classList.add("bad");m.textContent=er.message}})()}
+ if(act==="pushLater"){try{sessionStorage.setItem("elg_push_later","1")}catch(e){}closeSheet();return}
  if(act==="pushNo"){LS.set("elg_push_no","1");render();return}
  if(act==="pushOn"){if(Notification.permission==="denied"){toast(L("الإشعارات مقفلة: افتح إعدادات الجوال ← الإشعارات ← إليجانزا","Notifications are blocked: open phone Settings → Notifications → Eleganza"));return}
-  pushSub(true).then(ok=>{toast(ok?L("تمام! بيوصلك كل جديد 🔔","Done! You'll get every update 🔔"):L("ما تفعّلت الإشعارات","Notifications weren't turned on"));render()}).catch(e=>toast(e.message||L("تعذّر التفعيل","Couldn't turn on")));return}
+  closeSheet();pushSub(true).then(ok=>{toast(ok?L("تمام! بيوصلك كل جديد 🔔","Done! You'll get every update 🔔"):L("ما تفعّلت الإشعارات","Notifications weren't turned on"));render()}).catch(e=>toast(e.message||L("تعذّر التفعيل","Couldn't turn on")));return}
  if(act==="pin")sheet(`<div class="kick">${L("الرقم السري","PIN")}</div><h2 class="h2">${L("اختر رقماً سرياً من ٤ إلى ٦ أرقام","Choose a 4–6 digit PIN")}</h2><input class="in" id="pin1" type="password" inputmode="numeric" maxlength="6" dir="ltr" placeholder="••••"><input class="in" id="pin2" type="password" inputmode="numeric" maxlength="6" dir="ltr" placeholder="${L("أعد كتابته","Repeat it")}"><button class="btn" data-act="pinGo">${L("احفظ","Save")}</button><div class="msg" id="pMsg"></div>`);
  if(act==="pinGo"){(async()=>{const m=$("pMsg"),p1=$("pin1").value,p2=$("pin2").value;m.classList.add("bad");
   if(!/^\d{4,6}$/.test(p1)){m.textContent=L("من ٤ إلى ٦ أرقام","4 to 6 digits");return}if(p1!==p2){m.textContent=L("الرقمين مو متطابقين","The two don't match");return}
@@ -383,6 +384,7 @@ window.addEventListener("hashchange",hashRoute);
    render();hashRoute()}).catch(()=>hashRoute());
  api("seats").then(s=>{S.seats=s;if(S.tab==="home")render()}).catch(()=>{});
  await loadMe();render();
+ setTimeout(()=>{try{if(S.me&&PUSH_OK()&&Notification.permission==="default"&&!sessionStorage.getItem("elg_push_later"))sheet(`<div style="text-align:center"><div style="font-size:54px">🔔</div><h2 class="h2">${L("فعّل الإشعارات","Turn on notifications")}</h2><p>${L("يوصلك خبر أول ما يجهز ثوبك، وأختام بطاقة الولاء، وعروضنا الخاصة، حتى لو التطبيق مقفل.","Get notified when your thobe is ready, plus loyalty stamps and special offers, even when the app is closed.")}</p><button class="btn" data-act="pushOn">${L("فعّلها الحين","Turn on now")}</button><button class="btn dark" data-act="pushLater" style="margin-top:10px">${L("لاحقاً","Later")}</button></div>`)}catch(e){}},1200);
  if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").then(()=>pushSub(false)).catch(()=>{});
 })();
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&S.tok)loadMe().then(render)});

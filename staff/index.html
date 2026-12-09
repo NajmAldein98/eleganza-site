@@ -415,6 +415,12 @@ async function pushSub(ask){if(!PUSH_OK()||!tok)return false;
 function drawPushBan(){const el=$("pushBan");if(!el)return;
   if(!PUSH_OK()){el.innerHTML=/iPhone|iPad/.test(navigator.userAgent)&&!navigator.standalone?'<div class="card mut" style="margin-top:12px;font-size:14px">🔔 عشان توصلك إشعارات الطلبات على هالجهاز: من سفاري اضغط زر المشاركة ← «إضافة إلى الشاشة الرئيسية»، وافتح البرنامج من الأيقونة.</div>':"";return}
   if(Notification.permission==="granted"){el.innerHTML="";pushSub(false).catch(()=>{});return}
+  if(Notification.permission==="default"&&!sessionStorage.getItem("elg_push_later")&&!$("pushPop")){const d=document.createElement("div");d.id="pushPop";
+    d.style.cssText="position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;padding:20px";
+    d.innerHTML='<div class="card" style="max-width:380px;width:100%;text-align:center;border-color:var(--g)"><div style="font-size:46px">🔔</div><h2 style="margin:6px 0">فعّل الإشعارات</h2><p class="mut" style="margin:0 0 14px">'+(ROLE==="staff"?"عشان يوصلك كل طلب جديد أو تعديل مستعجل أو موعد تسليم قريب، حتى لو البرنامج مقفل.":"عشان توصلك الطلبات الجديدة، وملخص اليوم، وتقدّم هدف الشهر، حتى لو البرنامج مقفل.")+'</p><button class="btn" type="button" id="pp_on" style="width:100%">فعّلها الحين</button><button class="sm" type="button" id="pp_no" style="margin-top:10px">لاحقاً</button></div>';
+    document.body.appendChild(d);
+    $("pp_no").onclick=()=>{sessionStorage.setItem("elg_push_later","1");d.remove()};
+    $("pp_on").onclick=async()=>{$("pp_on").disabled=true;try{const ok=await pushSub(true);d.remove();if(ok)drawPushBan();else drawPushBan()}catch(er){alert(er.message);d.remove()}}}
   el.innerHTML='<div class="card" style="margin-top:12px;border-color:var(--g)"><div class="row" style="flex-wrap:wrap;gap:8px"><b style="flex:1;min-width:180px">🔔 '+(ROLE==="staff"?"فعّل إشعارات الطلبات الجديدة والمستعجلة ومواعيد التسليم":"فعّل إشعارات الطلبات، وملخص اليوم، وهدف الشهر")+' على هالجهاز</b>'+(Notification.permission==="denied"?'<span class="mut" style="font-size:13px">الإشعارات مقفلة من إعدادات الجوال</span>':'<button class="sm g" type="button" id="pushOn">فعّلها</button>')+'</div></div>';
   const b=$("pushOn");if(b)b.onclick=async()=>{b.disabled=true;try{const ok=await pushSub(true);el.innerHTML=ok?'<div class="card" style="margin-top:12px">🔔 تفعّلت الإشعارات على هالجهاز ✓</div>':"";if(ok)setTimeout(()=>el.innerHTML="",4000)}catch(er){alert(er.message);b.disabled=false}}}
 const PT={offer:["🏷️ عرض خاص من إليجانزا","لفترة محدودة: … لا تفوّتها! حيّاك في المحل أو اطلب من التطبيق.","/offers/"],
@@ -821,7 +827,7 @@ if(tok)start();else show(false);
 </script>
 <script src="xlsx.min.js" defer></script>
 <script>/* تحديث تلقائي: لو فيه نسخة أحدث من الصفحة، تفتح الجديدة بدل النسخة المحفوظة في الجهاز */
-(function(){var V="2026-12-09d";function chk(){fetch("ver.txt?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(t){t=(t||"").trim();if(t&&t!==V){var u=location.pathname+"?v="+encodeURIComponent(t)+location.hash;if(sessionStorage.getItem("elg_v")!==t){sessionStorage.setItem("elg_v",t);location.replace(u)}}}).catch(function(){})}
+(function(){var V="2026-12-09e";function chk(){fetch("ver.txt?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(t){t=(t||"").trim();if(t&&t!==V){var u=location.pathname+"?v="+encodeURIComponent(t)+location.hash;if(sessionStorage.getItem("elg_v")!==t){sessionStorage.setItem("elg_v",t);location.replace(u)}}}).catch(function(){})}
 chk();document.addEventListener("visibilitychange",function(){if(!document.hidden)chk()})})();</script>
 <script src="../confirm.js?v=1"></script><script src="rules.js?v=7" defer></script><script src="acc.js?v=119" defer></script><script src="admin.js?v=3" defer></script><script src="report.js?v=3" defer></script>
 </body>
