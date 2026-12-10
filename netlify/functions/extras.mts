@@ -907,6 +907,27 @@ export default async (req: Request, context: Context) => {
     if (typeof r === "string") { await s.delete(key); return err(req, r); }
     return json(req, { order: r });
   }
+  /* ===== تعديل دفعة (المبلغ / الطريقة / التاريخ) بدون ما يتغير رقم الفاتورة، وتتعدل في الحسابات معها ===== */
+  if (action === "pay-edit") {
+    const id = str(body.id, 10), t = Number(body.t), amount = money2(body.amount), method = str(body.method, 20);
+    if (!(amount > 0)) return err(req, "اكتب المبلغ");
+    const o0 = (await s.get("order/" + id, { type: "json" })) as Order | null;
+    if (!o0) return err(req, "الطلب غير موجود", 404);
+    const p0 = (o0.pays || []).find((y) => y.t === t);
+    if (!p0) return err(req, "الدفعة غير موجودة", 404);
+    const dReq = String(body.date || "");
+    let key = p0.key || "";
+    if (key.startsWith("acc/")) {
+      const e = ((await s.get(key, { type: "json" })) as Record<string, unknown> | null) || { type: "in", cat: "تفصيل ثياب", note: "سداد طلب #" + id + " · " + o0.name, order: id, t: Date.now(), auto: true };
+      const oldDay = key.split("/")[1], day = /^20\d\d-\d\d-\d\d$/.test(dReq) && dReq <= today() ? dReq : oldDay;
+      const ne = { ...e, date: day, amount, method: method || String(e.method || p0.method || "نقد"), edited: Date.now() };
+      if (day !== oldDay) { const nk = "acc/" + day + "/" + key.split("/").pop(); await s.setJSON(nk, ne); await s.delete(key); key = nk; }
+      else await s.setJSON(key, ne);
+    }
+    const r = await update<Order>("order/" + id, (x) => { const p = (x.pays || []).find((y) => y.t === t); if (!p) return "الدفعة غير موجودة"; p.amount = amount; if (method) p.method = method; p.key = key; x.updated = Date.now(); });
+    if (typeof r === "string") return err(req, r);
+    return json(req, { order: r });
+  }
   if (action === "pay-del") {
     const t = Number(body.t); let accKey = "";
     const r = await update<Order>("order/" + str(body.id, 10), (x) => { const p = (x.pays || []).find((y) => y.t === t); if (p) accKey = p.key; x.pays = (x.pays || []).filter((y) => y.t !== t); });
