@@ -541,7 +541,7 @@ let OPTS=parseOpts(OPT_DEF);fetch("../content.json?t="+Date.now()).then(r=>r.jso
 let ITEMS=[];const newItem=()=>({fabric:"",color:"",qty:1,price:"",meters:"",opts:{"نوع الخياطة":"سعودي"}});
 const COLK="اللون";
 /* نوع التطريز ١–٩ وتكلفته على المحل (تنخصم من الربح لكل ثوب) */
-const EMBK="نوع التطريز",EMBC=[25,30,35,40,45,80,100,120,150],MODK="الموديل";
+const EMBK="نوع التطريز",EMBC=[25,30,35,40,45,80,100,120,150],MODK="الموديل";window.EMBC=EMBC;
 function embCost(items){return (items||[]).reduce((a,x)=>{const n=parseInt((x.opts||{})[EMBK]);return a+(x.opts&&x.opts["التطريز"]==="تطريز"&&n>=1&&n<=9?EMBC[n-1]*(x.qty||1):0)},0)}
 window.embCost=embCost;
 const KINDS=["ثوب","بروفا","سديري"],COLORS_I=["أبيض","سكري","كحلي","أسود","بيج","رصاصي","بني","أخضر","أزرق","بنفسجي","رمادي"];
@@ -845,8 +845,8 @@ if(tok)start();else show(false);
 </script>
 <script src="xlsx.min.js" defer></script>
 <script>/* تحديث تلقائي: لو فيه نسخة أحدث من الصفحة، تفتح الجديدة بدل النسخة المحفوظة في الجهاز */
-(function(){var V="2026-12-10e";function chk(){fetch("ver.txt?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(t){t=(t||"").trim();if(t&&t!==V){var u=location.pathname+"?v="+encodeURIComponent(t)+location.hash;if(sessionStorage.getItem("elg_v")!==t){sessionStorage.setItem("elg_v",t);location.replace(u)}}}).catch(function(){})}
+(function(){var V="2026-12-11a";function chk(){fetch("ver.txt?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(t){t=(t||"").trim();if(t&&t!==V){var u=location.pathname+"?v="+encodeURIComponent(t)+location.hash;if(sessionStorage.getItem("elg_v")!==t){sessionStorage.setItem("elg_v",t);location.replace(u)}}}).catch(function(){})}
 chk();document.addEventListener("visibilitychange",function(){if(!document.hidden)chk()})})();</script>
-<script src="../confirm.js?v=1"></script><script src="rules.js?v=7" defer></script><script src="acc.js?v=119" defer></script><script src="admin.js?v=3" defer></script><script src="report.js?v=4" defer></script>
+<script src="../confirm.js?v=1"></script><script src="rules.js?v=7" defer></script><script src="acc.js?v=120" defer></script><script src="admin.js?v=3" defer></script><script src="report.js?v=4" defer></script>
 </body>
 </html>

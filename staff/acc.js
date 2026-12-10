@@ -73,6 +73,17 @@ function profitCard(){const mk=A.day.slice(0,7),C=A.costs||{},ords=A.orders.filt
    <p class="mut" style="font-size:13px">أجرة الخياطة: لو الخيّاط براتب، اقسم راتبه على عدد الثياب اللي يخيطها في الشهر. تكلفة المتر تنحفظ لكل قماش في «المخزون».</p>
    ${calc.length?`<table><thead><tr><th>القماش</th><th class="n">تكلفة الثوب</th><th class="n">السعر المقترح</th></tr></thead><tbody>${calc.map(([n,b,p])=>`<tr><td>${esc(n)}</td><td class="n">${money(b)}</td><td class="n in">${money(Math.ceil(p/5)*5)}</td></tr>`).join("")}</tbody></table><p class="mut" style="font-size:13px">السعر المقترح يحقق هامش ${mt}%، ومقرّب لأقرب ٥ ريال.</p>`:'<p class="mut" style="font-size:13px">أضف تكلفة المتر للأقمشة في «المخزون» عشان تطلع لك الأسعار المقترحة.</p>'}
   </details></div>`}
+/* ===== الهامش الأساسي: المبيعات − (تكلفة الثوب الثابتة ×عدد الثياب) − تكلفة التطريز حسب نوعه (بدون القماش) ===== */
+function baseCard(){const mk=A.day.slice(0,7),C=A.costs||{},per=(C.items&&C.items.length?C.items.reduce((a,x)=>a+(Number(x.amount)||0),0):(C.labor||0)+(C.extras||0));
+  const ords=A.orders.filter(o=>billT(o)>0&&oDay(o).slice(0,7)===mk);let S=0,N=0,E=0;const ET={};
+  for(const o of ords){const t=billT(o),its=(o.items&&o.items.length)?o.items:null,q=its?its.reduce((a,x)=>a+(x.qty||1),0):(o.qty||1);S+=t;if(!o.mp)N+=q;
+    for(const x of its||[]){const n=parseInt((x.opts||{})["نوع التطريز"]);if(x.opts&&x.opts["التطريز"]==="تطريز"&&n>=1&&n<=9){const c=(window.EMBC?EMBC[n-1]:0)*(x.qty||1);E+=c;const k="تطريز "+n;ET[k]=ET[k]||{n:0,c:0};ET[k].n+=x.qty||1;ET[k].c+=c}}}
+  const fix=N*per,M=S-fix-E,pc=S?Math.round(M/S*100):0;
+  return `<div class="card" id="accBase"><h2>🧮 الهامش الأساسي (${mk})</h2>
+  ${ords.length?`<div class="kpis"><div class="kpi"><small>مبيعات الطلبات</small><b>${money(S)}</b><small>${N} ثوب</small></div><div class="kpi"><small>تكلفة الثياب (${money(per)} × ${N})</small><b class="outc">${money(fix)}</b></div><div class="kpi"><small>التطريز</small><b class="outc">${money(E)}</b></div></div>
+  <div class="kpi" style="margin-top:8px;text-align:center"><small>الهامش الأساسي</small><b class="${M<0?"outc":"in"}" style="font-size:26px">${money(M)}</b><small>${pc}% من المبيعات</small></div>
+  ${Object.keys(ET).length?`<table style="margin-top:10px"><thead><tr><th>نوع التطريز</th><th class="n">ثياب</th><th class="n">التكلفة</th></tr></thead><tbody>${Object.entries(ET).sort().map(([k,v])=>`<tr><td>${k}</td><td class="n">${v.n}</td><td class="n outc">${money(v.c)}</td></tr>`).join("")}</tbody></table>`:""}
+  <p class="mut" style="font-size:13px;margin-top:8px">الهامش الأساسي = مبيعات الشهر − ${money(per)} عن كل ثوب − تكلفة التطريز حسب نوعه. ما ينخصم منه القماش ولا الإيجار والرواتب. تعدّل الـ ${money(per)} من «⚙️ التكاليف وحاسبة السعر» تحت.</p>`:'<p class="mut">ما فيه طلبات بأسعار هذا الشهر.</p>'}</div>`}
 const billT=o=>Math.max(0,(o.sub!=null?o.sub:(o.qty||1)*(o.unit||0))-(o.disc||0)+(o.ship||0));
 const pct=(a,b)=>b?Math.round((a-b)/b*100):null;
 /* ===== ضريبة القيمة المضافة: دخل آخر ١٢ شهر (التطبيق + مبيعات ما قبل التطبيق) ===== */
@@ -223,6 +234,7 @@ function draw(){const dayL=A.month.filter(e=>e.date===A.day),d=sums(dayL),m=sums
     return `<div class="card" id="accRecv"><h2>مستحقات عند العملاء <span class="mut" style="font-size:15px">· ${money(R.reduce((a,x)=>a+x.left,0))} ريال</span></h2>${R.length?R.slice(0,30).map(x=>`<div class="ent" style="grid-template-columns:1fr auto"><span><b>${esc(x.o.name)}</b> <span class="mut">· طلب ${esc(x.o.id)}${x.o.stage>=5?" · جاهز":""}</span></span><span class="amt outc">${money(x.left)}</span></div>`).join(""):'<p class="mut">ما فيه مبالغ متبقية. كل الطلبات مسددة.</p>'}</div>`})()}
   ${reportCard(m)}
   ${vatCard()}
+  ${baseCard()}
   ${profitCard()}
   <div class="card"><h2>ملف Excel</h2><p class="mut" style="margin:0 0 10px">ملف مرتّب فيه: السجل التفصيلي، والملخص اليومي، والشهري، وحسب التصنيف، وطرق الدفع. والمجاميع فيه معادلات تحسب لحالها لو عدّلت.</p>
     <div class="xl"><button class="btn" type="button" data-xl="month">Excel هذا الشهر</button><button class="btn" type="button" data-xl="all" style="background:#2a2622;color:var(--g2)">Excel كل السجل</button></div>
