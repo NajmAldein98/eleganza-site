@@ -56,7 +56,7 @@ const isMP=o=>!!o.mp&&(!!o.ext||!(o.items&&o.items.length));
 /* تكلفة القماش: لكل ثوب = أمتاره × سعر متر قماشه من المخزون (القماش الخارجي ما له تكلفة) */
 function fabCost(o){const cost=n=>{const it=(A.inv||[]).find(i=>i.name===n);return it&&it.cost||0};
   if(o.items&&o.items.length&&o.items.some(x=>Number(x.meters)>0))return o.items.reduce((a,x)=>a+(Number(x.meters)||0)*cost(x.fabric),0);
-  return (o.invM||0)*cost(o.fabric)}
+  const fs=[...new Set((o.items||[]).map(x=>x.fabric).filter(Boolean))];return (o.invM||0)*cost(fs.length===1?fs[0]:o.fabric)}
 function oProfit(o){const t=billT(o),q=window.costQ?costQ(o.items,o.qty||1):(o.qty||1),em=window.embCost?embCost(o.items):0;let c=o.cost;if(isMP(o)){c={fab:0,lab:0,ext:em};const cost=(o.fee||0)+em;return{t,cost,p:t-cost,m:t?(t-cost)/t*100:0,c}}if(!c){c={fab:fabCost(o),lab:q*perThobe(),ext:0}}
   c={...c,ext:(c.ext||0)+em};const cost=c.fab+c.lab+c.ext+(o.fee||0);return{t,cost,p:t-cost,m:t?(t-cost)/t*100:0,c}}
 function costRow(x){return `<div class="row cr" style="gap:6px"><input class="cn" placeholder="اسم التكلفة (مثال: كي وتغليف)" value="${esc(x.name||"")}" style="flex:2;min-width:0"><input class="ca" inputmode="decimal" dir="ltr" placeholder="ريال" value="${x.amount||""}" style="flex:1;min-width:0"><button class="sm r" type="button" data-cdel style="min-height:40px">حذف</button></div>`}
