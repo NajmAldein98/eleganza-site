@@ -348,8 +348,8 @@ let COSTS={labor:0,extras:0};
 function fabCostI(o){const cost=n=>{const it=INVL.find(i=>i.name===n);return it&&it.cost||0},its=o.items||[];
   if(its.some(x=>Number(x.meters)>0))return its.reduce((a,x)=>a+(Number(x.meters)||0)*cost(x.fabric),0);
   const fs=[...new Set(its.map(x=>x.fabric).filter(Boolean))];return (o.invM||0)*cost(fs.length===1?fs[0]:o.fabric)}
-function costOf(o){if(o.cost)return{...o.cost,est:false};const em=embCost(o.items);if(o.mp&&(o.ext||!(o.items&&o.items.length)))return{fab:0,lab:0,ext:em+(o.fee||0),est:true};
-  const q=costQ(o.items,o.qty||1);return{fab:fabCostI(o),lab:q*((COSTS.labor||0)+(COSTS.extras||0)),ext:em+(o.fee||0),est:true}}
+function costOf(o){const em=embCost(o.items);if(o.mp&&(o.ext||!(o.items&&o.items.length)))return{fab:0,lab:0,ext:em+(o.fee||0),est:true};
+  const q=costQ(o.items,o.qty||1);return{fab:o.cost&&o.cost.fab!=null?o.cost.fab:fabCostI(o),lab:q*((COSTS.items&&COSTS.items.length)?COSTS.items.reduce((a,x)=>a+(Number(x.amount)||0),0):(COSTS.labor||0)+(COSTS.extras||0)),ext:em+(o.fee||0),est:true}}
 function profitOf(o){const b=billOf(o),c=costOf(o),cost=c.fab+c.lab+c.ext;return{total:b.total,cost,profit:Math.round((b.total-cost)*100)/100,margin:b.total?Math.round((b.total-cost)/b.total*100):0,c}}
 let SET={};
 async function loadOrders(){if(ROLE==="owner")setTimeout(loadCidx,300);try{const r=await api("orders");O=r.orders;if(r.costs)COSTS=r.costs;if(r.settings){SET=r.settings;fillSet()}drawOrders();if(ROLE==="owner"&&!window.__peeked&&window.ACC){window.__peeked=1;ACC.peek()}}catch(e){say("om",e.message,true)}
@@ -853,8 +853,8 @@ if(tok)start();else show(false);
 </script>
 <script src="xlsx.min.js" defer></script>
 <script>/* تحديث تلقائي: لو فيه نسخة أحدث من الصفحة، تفتح الجديدة بدل النسخة المحفوظة في الجهاز */
-(function(){var V="2026-12-11g";function chk(){fetch("ver.txt?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(t){t=(t||"").trim();if(t&&t!==V){var u=location.pathname+"?v="+encodeURIComponent(t)+location.hash;if(sessionStorage.getItem("elg_v")!==t){sessionStorage.setItem("elg_v",t);location.replace(u)}}}).catch(function(){})}
+(function(){var V="2026-12-11h";function chk(){fetch("ver.txt?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(t){t=(t||"").trim();if(t&&t!==V){var u=location.pathname+"?v="+encodeURIComponent(t)+location.hash;if(sessionStorage.getItem("elg_v")!==t){sessionStorage.setItem("elg_v",t);location.replace(u)}}}).catch(function(){})}
 chk();document.addEventListener("visibilitychange",function(){if(!document.hidden)chk()})})();</script>
-<script src="../confirm.js?v=1"></script><script src="rules.js?v=7" defer></script><script src="acc.js?v=126" defer></script><script src="admin.js?v=3" defer></script><script src="report.js?v=5" defer></script>
+<script src="../confirm.js?v=1"></script><script src="rules.js?v=7" defer></script><script src="acc.js?v=127" defer></script><script src="admin.js?v=3" defer></script><script src="report.js?v=5" defer></script>
 </body>
 </html>

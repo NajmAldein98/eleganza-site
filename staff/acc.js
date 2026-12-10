@@ -60,7 +60,7 @@ function fabCost(o){const cost=n=>{const it=(A.inv||[]).find(i=>i.name===n);retu
 const EMBP=()=>window.EMBC||[25,30,35,40,45,80,100,120,150];
 /* عدد الثياب اللي عليها تكاليف (القطع «بدون تكاليف» ما تنحسب) — محسوبة هنا مباشرة بدون الاعتماد على صفحة الطلبات */
 const cQ=o=>(o.items&&o.items.length)?o.items.reduce((a,x)=>a+(x.nocost?0:(x.qty||1)),0):(o.qty||1);
-function oProfit(o){const t=billT(o),q=cQ(o),em=embOf(o).c;let c=o.cost;if(isMP(o)){c={fab:0,lab:0,ext:em};const cost=(o.fee||0)+em;return{t,cost,p:t-cost,m:t?(t-cost)/t*100:0,c}}if(!c){c={fab:fabCost(o),lab:q*perThobe(),ext:0}}
+function oProfit(o){const t=billT(o),q=cQ(o),em=embOf(o).c;let c=o.cost;if(isMP(o)){c={fab:0,lab:0,ext:em};const cost=(o.fee||0)+em;return{t,cost,p:t-cost,m:t?(t-cost)/t*100:0,c}}c={fab:c&&c.fab!=null?c.fab:fabCost(o),lab:q*perThobe(),ext:0};
   c={...c,ext:(c.ext||0)+em};const cost=c.fab+c.lab+c.ext+(o.fee||0);return{t,cost,p:t-cost,m:t?(t-cost)/t*100:0,c}}
 function costRow(x){return `<div class="row cr" style="gap:6px"><input class="cn" placeholder="اسم التكلفة (مثال: كي وتغليف)" value="${esc(x.name||"")}" style="flex:2;min-width:0"><input class="ca" inputmode="decimal" dir="ltr" placeholder="ريال" value="${x.amount||""}" style="flex:1;min-width:0"><button class="sm r" type="button" data-cdel style="min-height:40px">حذف</button></div>`}
 function costTot(){const t=[...document.querySelectorAll("#cItems .ca")].reduce((a,i)=>a+(Number(String(i.value).replace(/[^\d.]/g,""))||0),0);if($("cTot"))$("cTot").textContent=money(t)}

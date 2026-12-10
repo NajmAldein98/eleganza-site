@@ -890,7 +890,7 @@ export default async (req: Request, context: Context) => {
         await s.setJSON(nk, { ...e, date: newDay }); await s.delete(p.key); moves[p.key] = nk;
       }
       const inv = await syncInv(str(o.id, 10));
-      const cost = await costOf(inv.invLines, bill.qty);
+      const cost = await costOf(inv.invLines, items.length ? items.reduce((n, x: any) => n + (x.nocost ? 0 : x.qty), 0) : bill.qty);
       const r = await update<Order>("order/" + str(o.id, 10), (x) => {
         Object.assign(x, fields, bill, inv, { cost }); x.file = file; for (const p of x.pays || []) if (p.key && moves[p.key]) p.key = moves[p.key]; if (pay) (x.pays = x.pays || []).push(pay);
         if (x.stage !== stage) { x.stage = stage; x.history.push({ t: Date.now(), stage }); if (stage === STAGES - 1 && !x.done) x.done = Date.now(); }
@@ -912,7 +912,7 @@ export default async (req: Request, context: Context) => {
     await s.set("cert/" + order.cert, order.id);
     const pay = await addPay(order.id);
     const inv = await syncInv(order.id);
-    const cost = await costOf(inv.invLines, bill.qty);
+    const cost = await costOf(inv.invLines, items.length ? items.reduce((n, x: any) => n + (x.nocost ? 0 : x.qty), 0) : bill.qty);
     { const r = await update<Order>("order/" + order.id, (x) => { if (pay) (x.pays = x.pays || []).push(pay); Object.assign(x, inv, { cost }); }); if (typeof r !== "string") order = r; }
     if (body.wa !== false) await notify(order, order.stage === STAGES - 1 ? "ready" : "received");
     if (order.stage === STAGES - 1) await pushReady(order); else await pushNewOrder(order);
