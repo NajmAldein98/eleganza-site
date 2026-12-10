@@ -19,7 +19,7 @@ const A={day:today(),type:"in",cat:"تفصيل ثياب",method:"نقد",catX:""
 
 const css=`<style>
 #accRoot .kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-#accRoot .kpi{background:#181715;border:1px solid var(--line);border-radius:16px;padding:10px;min-width:0}
+#accRoot .pk{cursor:pointer}#accRoot .kpi.pk:hover,#accRoot .kpi.pk:active{border-color:#B69A66}#accRoot tr.pk:active td{background:rgba(182,154,102,.12)}#accRoot .kpi{background:#181715;border:1px solid var(--line);border-radius:16px;padding:10px;min-width:0}
 #accRoot .kpi small{color:var(--mut);display:block;font-size:12px}
 #accRoot .kpi b{font:700 clamp(14px,4.3vw,20px) "IBM Plex Sans Arabic";font-variant-numeric:tabular-nums;white-space:nowrap}
 #accRoot .in{color:#8fd1ae}#accRoot .outc{color:#e88b7d}
@@ -61,9 +61,10 @@ function profitCard(){const mk=A.day.slice(0,7),C=A.costs||{},ords=A.orders.filt
   const low=ords.filter(x=>x.m<(C.margin||40)).sort((a,b)=>a.m-b.m).slice(0,5);
   const mpt=C.meters||4,mt=C.margin||40,calc=(A.inv||[]).filter(i=>i.cost).map(i=>{const base=i.cost*mpt+(C.labor||0)+(C.extras||0);return[i.name,base,base/(1-mt/100)]});
   return `<div class="card" id="accProfit"><h2>💹 ربحية الطلبات (${mk})</h2>
-  ${ords.length?`<div class="kpis"><div class="kpi"><small>مبيعات الطلبات</small><b>${money(T.t)}</b></div><div class="kpi"><small>تكلفتها</small><b class="outc">${money(T.c)}</b></div><div class="kpi"><small>الربح · الهامش</small><b class="${T.p<0?"outc":"in"}">${money(T.p)}</b><small>${mg}%</small></div></div>
-  <table style="margin-top:10px"><thead><tr><th>القماش</th><th class="n">ثياب</th><th class="n">ربح الثوب</th><th class="n">الهامش</th></tr></thead><tbody>${Object.entries(byF).sort((a,b)=>b[1].p-a[1].p).map(([k,f])=>`<tr><td>${esc(k)}</td><td class="n">${f.n}</td><td class="n ${f.p<0?"outc":"in"}">${money(f.p/f.n)}</td><td class="n">${f.t?Math.round(f.p/f.t*100):0}%</td></tr>`).join("")}</tbody></table>
-  ${low.length?`<p style="margin:10px 0 4px"><b class="outc">⚠️ طلبات هامشها أقل من ${mt}%:</b></p>${low.map(x=>`<div class="mut" style="font-size:14px">#${esc(x.o.id)} · ${esc(x.o.name)} · ${esc(x.o.fabric||"")} — ربح ${money(x.p)} (${Math.round(x.m)}%)</div>`).join("")}`:""}`:'<p class="mut">ما فيه طلبات بأسعار هذا الشهر. اكتب السعر في كل طلب عشان يحسب الربح.</p>'}
+  ${ords.length?`<div class="kpis"><div class="kpi pk" data-pk="p:sales"><small>مبيعات الطلبات ›</small><b>${money(T.t)}</b></div><div class="kpi pk" data-pk="p:cost"><small>تكلفتها ›</small><b class="outc">${money(T.c)}</b></div><div class="kpi pk" data-pk="p:p"><small>الربح · الهامش ›</small><b class="${T.p<0?"outc":"in"}">${money(T.p)}</b><small>${mg}%</small></div></div>
+  <table style="margin-top:10px"><thead><tr><th>القماش</th><th class="n">ثياب</th><th class="n">ربح الثوب</th><th class="n">الهامش</th></tr></thead><tbody>${Object.entries(byF).sort((a,b)=>b[1].p-a[1].p).map(([k,f])=>`<tr class="pk" data-pk="p:f:${esc(k)}"><td>${esc(k)} ›</td><td class="n">${f.n}</td><td class="n ${f.p<0?"outc":"in"}">${money(f.p/f.n)}</td><td class="n">${f.t?Math.round(f.p/f.t*100):0}%</td></tr>`).join("")}</tbody></table>
+  ${low.length?`<p style="margin:10px 0 4px"><b class="outc">⚠️ طلبات هامشها أقل من ${mt}%:</b></p>${low.map(x=>`<div class="mut pk" data-po="${esc(x.o.id)}" style="font-size:14px">#${esc(x.o.id)} · ${esc(x.o.name)} · ${esc(x.o.fabric||"")} — ربح ${money(x.p)} (${Math.round(x.m)}%)</div>`).join("")}`:""}`:'<p class="mut">ما فيه طلبات بأسعار هذا الشهر. اكتب السعر في كل طلب عشان يحسب الربح.</p>'}
+  <div class="pkOut" id="pkOut_p"></div>
   <details style="margin-top:12px"><summary style="cursor:pointer;font-weight:700">⚙️ التكاليف وحاسبة السعر</summary>
    <div style="margin-top:10px"><b>تكاليف الثوب الواحد</b> <span class="mut" style="font-size:13px">(غير القماش)</span>
    <div id="cItems" style="display:grid;gap:6px;margin-top:6px">${(C.items&&C.items.length?C.items:[{name:"أجرة الخياطة",amount:C.labor||""},{name:"إكسسوارات (أزرار، خيوط، تغليف)",amount:C.extras||""}]).map(costRow).join("")}</div>
@@ -80,10 +81,41 @@ function baseCard(){const mk=A.day.slice(0,7),C=A.costs||{},per=(C.items&&C.item
     for(const x of its||[]){const n=parseInt((x.opts||{})["نوع التطريز"]);if(x.opts&&x.opts["التطريز"]==="تطريز"&&n>=1&&n<=9){const c=(window.EMBC?EMBC[n-1]:0)*(x.qty||1);E+=c;const k="تطريز "+n;ET[k]=ET[k]||{n:0,c:0};ET[k].n+=x.qty||1;ET[k].c+=c}}}
   const fix=N*per,M=S-fix-E,pc=S?Math.round(M/S*100):0;
   return `<div class="card" id="accBase"><h2>🧮 الهامش الأساسي (${mk})</h2>
-  ${ords.length?`<div class="kpis"><div class="kpi"><small>مبيعات الطلبات</small><b>${money(S)}</b><small>${N} ثوب</small></div><div class="kpi"><small>تكلفة الثياب (${money(per)} × ${N})</small><b class="outc">${money(fix)}</b></div><div class="kpi"><small>التطريز</small><b class="outc">${money(E)}</b></div></div>
-  <div class="kpi" style="margin-top:8px;text-align:center"><small>الهامش الأساسي</small><b class="${M<0?"outc":"in"}" style="font-size:26px">${money(M)}</b><small>${pc}% من المبيعات</small></div>
-  ${Object.keys(ET).length?`<table style="margin-top:10px"><thead><tr><th>نوع التطريز</th><th class="n">ثياب</th><th class="n">التكلفة</th></tr></thead><tbody>${Object.entries(ET).sort().map(([k,v])=>`<tr><td>${k}</td><td class="n">${v.n}</td><td class="n outc">${money(v.c)}</td></tr>`).join("")}</tbody></table>`:""}
-  <p class="mut" style="font-size:13px;margin-top:8px">الهامش الأساسي = مبيعات الشهر − ${money(per)} عن كل ثوب − تكلفة التطريز حسب نوعه. ما ينخصم منه القماش ولا الإيجار والرواتب. تعدّل الـ ${money(per)} من «⚙️ التكاليف وحاسبة السعر» تحت.</p>`:'<p class="mut">ما فيه طلبات بأسعار هذا الشهر.</p>'}</div>`}
+  ${ords.length?`<div class="kpis"><div class="kpi pk" data-pk="b:sales"><small>مبيعات الطلبات ›</small><b>${money(S)}</b><small>${N} ثوب</small></div><div class="kpi pk" data-pk="b:fix"><small>تكلفة الثياب (${money(per)} × ${N}) ›</small><b class="outc">${money(fix)}</b></div><div class="kpi pk" data-pk="b:emb"><small>التطريز ›</small><b class="outc">${money(E)}</b></div></div>
+  <div class="kpi pk" data-pk="b:m" style="margin-top:8px;text-align:center"><small>الهامش الأساسي ›</small><b class="${M<0?"outc":"in"}" style="font-size:26px">${money(M)}</b><small>${pc}% من المبيعات</small></div>
+  ${Object.keys(ET).length?`<table style="margin-top:10px"><thead><tr><th>نوع التطريز</th><th class="n">ثياب</th><th class="n">التكلفة</th></tr></thead><tbody>${Object.entries(ET).sort().map(([k,v])=>`<tr class="pk" data-pk="b:e:${k.replace(/\D/g,"")}"><td>${k} ›</td><td class="n">${v.n}</td><td class="n outc">${money(v.c)}</td></tr>`).join("")}</tbody></table>`:""}
+  <p class="mut" style="font-size:13px;margin-top:8px">الهامش الأساسي = مبيعات الشهر − ${money(per)} عن كل ثوب − تكلفة التطريز حسب نوعه. ما ينخصم منه القماش ولا الإيجار والرواتب. تعدّل الـ ${money(per)} من «⚙️ التكاليف وحاسبة السعر» تحت.</p><div class="pkOut" id="pkOut_b"></div>`:'<p class="mut">ما فيه طلبات بأسعار هذا الشهر.</p>'}</div>`}
+/* ===== التفاصيل عند الضغط على أي خانة في «الهامش الأساسي» و«ربحية الطلبات» ===== */
+function perThobe(){const C=A.costs||{};return C.items&&C.items.length?C.items.reduce((a,x)=>a+(Number(x.amount)||0),0):(C.labor||0)+(C.extras||0)}
+function embOf(o,type){let c=0,n=0;for(const x of o.items||[]){const k=parseInt((x.opts||{})["نوع التطريز"]);if(x.opts&&x.opts["التطريز"]==="تطريز"&&k>=1&&k<=9&&(!type||k===type)){c+=(window.EMBC?EMBC[k-1]:0)*(x.qty||1);n+=x.qty||1}}return{c,n}}
+function mRows(){const mk=A.day.slice(0,7),per=perThobe();return A.orders.filter(o=>billT(o)>0&&oDay(o).slice(0,7)===mk).map(o=>{const t=billT(o),its=(o.items&&o.items.length)?o.items:null,q=its?its.reduce((a,x)=>a+(x.qty||1),0):(o.qty||1),fix=o.mp?0:q*per,em=embOf(o).c,P=oProfit(o);
+  return{o,t,q,fix,em,bm:t-fix-em,fab:P.c.fab||0,lab:(P.c.lab||0)+((P.c.ext||0)-em),fee:o.fee||0,cost:P.cost,p:P.p,m:P.m}})}
+function pkShow(k){const box=$(k[0]==="b"?"pkOut_b":"pkOut_p");if(!box)return;if(box.dataset.k===k){box.innerHTML="";box.dataset.k="";return}
+  let L=mRows(),h="",mode=k[0];const [,w,...r]=k.split(":"),v=r.join(":");
+  if(k==="b:sales"||k==="p:sales"){h="كل طلبات الشهر ومبيعاتها";}
+  else if(k==="b:fix"){h="تكلفة الثياب لكل طلب ("+money(perThobe())+" × عدد الثياب)";L=L.filter(x=>x.fix>0).sort((a,b)=>b.fix-a.fix)}
+  else if(k==="b:emb"){h="كل الطلبات اللي فيها تطريز";L=L.filter(x=>x.em>0).sort((a,b)=>b.em-a.em)}
+  else if(k==="b:m"){h="الهامش الأساسي لكل طلب (الأقل فوق)";L.sort((a,b)=>a.bm-b.bm)}
+  else if(w==="e"){const n=Number(v);h="طلبات تطريز "+n;L=L.filter(x=>embOf(x.o,n).n>0).map(x=>({...x,em:embOf(x.o,n).c,en:embOf(x.o,n).n}))}
+  else if(k==="p:cost"){h="تكلفة كل طلب (الأعلى فوق)";L.sort((a,b)=>b.cost-a.cost)}
+  else if(k==="p:p"){h="ربح كل طلب (الأقل فوق)";L.sort((a,b)=>a.p-b.p)}
+  else if(w==="f"){h="طلبات القماش: "+v;L=L.filter(x=>(x.o.fabric||"بدون قماش محدد")===v)}
+  if(k.endsWith("sales"))L.sort((a,b)=>oDay(b.o).localeCompare(oDay(a.o)));
+  const tot=f=>money(L.reduce((a,x)=>a+x[f],0)),btn=x=>`<button class="sm" type="button" data-po="${esc(x.o.id)}">فتح</button> <button class="sm" type="button" data-pp="${esc(x.o.id)}">📄</button>`;
+  const head=mode==="b"?["الطلب","التاريخ","ثياب","المبيعات","تكلفة الثياب","التطريز","الهامش الأساسي",""]:["الطلب","القماش","ثياب","المبيعات","القماش (تكلفة)","خياطة وإكسسوار","التطريز","رسوم","التكلفة","الربح · الهامش",""];
+  const row=x=>mode==="b"?[`#${esc(x.o.id)} · ${esc(x.o.name)}`,esc(oDay(x.o)),x.q+(x.en?` (تطريز ${x.en})`:""),money(x.t),money(x.fix),money(x.em),`<b class="${x.bm<0?"outc":"in"}">${money(x.bm)}</b>`,btn(x)]
+    :[`#${esc(x.o.id)} · ${esc(x.o.name)}<br><small class="mut">${esc(oDay(x.o))}</small>`,esc(x.o.fabric||"—"),x.q,money(x.t),money(x.fab),money(x.lab),money(x.em),money(x.fee),money(x.cost),`<b class="${x.p<0?"outc":"in"}">${money(x.p)}</b> <small>${Math.round(x.m)}%</small>`,btn(x)];
+  const foot=mode==="b"?["المجموع ("+L.length+" طلب)","",L.reduce((a,x)=>a+(x.en||x.q),0),tot("t"),tot("fix"),tot("em"),tot("bm"),""]:["المجموع ("+L.length+" طلب)","",L.reduce((a,x)=>a+x.q,0),tot("t"),tot("fab"),tot("lab"),tot("em"),tot("fee"),tot("cost"),tot("p"),""];
+  box.dataset.k=k;
+  box.innerHTML=`<div style="margin-top:12px;border-top:1px solid var(--line);padding-top:10px"><div class="row" style="justify-content:space-between"><b>${h}</b><button class="sm" type="button" data-pkx="1">✕ إغلاق</button></div>
+  ${L.length?`<div style="overflow-x:auto"><table style="margin-top:8px;min-width:${mode==="b"?620:860}px"><thead><tr>${head.map((x,i)=>`<th${i>1?' class="n"':''}>${x}</th>`).join("")}</tr></thead><tbody>${L.map(x=>`<tr>${row(x).map((c,i)=>`<td${i>1?' class="n"':''}>${c}</td>`).join("")}</tr>`).join("")}<tr>${foot.map((c,i)=>`<td${i>1?' class="n"':''}><b>${c}</b></td>`).join("")}</tr></tbody></table></div>`:'<p class="mut">ما فيه طلبات.</p>'}</div>`;
+  box.scrollIntoView({behavior:"smooth",block:"nearest"})}
+document.addEventListener("click",async e=>{const t=e.target.closest("#accRoot [data-pk],#accRoot [data-po],#accRoot [data-pp],#accRoot [data-pkx]");if(!t)return;e.stopPropagation();
+  if(t.dataset.pkx){const b=t.closest(".pkOut");b.innerHTML="";b.dataset.k="";return}
+  if(t.dataset.pk)return pkShow(t.dataset.pk);
+  const id=t.dataset.po||t.dataset.pp,o=A.orders.find(x=>x.id===id);if(!o)return;
+  if(t.dataset.pp)return ST().x.printOrder(o,"inv");
+  ST().x.openOrder(id)},true);
 const billT=o=>Math.max(0,(o.sub!=null?o.sub:(o.qty||1)*(o.unit||0))-(o.disc||0)+(o.ship||0));
 const pct=(a,b)=>b?Math.round((a-b)/b*100):null;
 /* ===== ضريبة القيمة المضافة: دخل آخر ١٢ شهر (التطبيق + مبيعات ما قبل التطبيق) ===== */

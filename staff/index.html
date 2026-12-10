@@ -836,7 +836,7 @@ async function printOrder(o,kind){let m=o.meas&&Object.keys(o.meas).length?o.mea
   printDoc((kind!=="meas"?invDoc(o,m):"")+(kind!=="inv"?measDoc({file:o.file,name:o.name},m,o):""),nm)}
 const LOAD={orders:loadOrders,prefs:loadPrefs,seats:loadSeats,gifts:loadGifts,acc:()=>window.ACC&&ACC.load(),inv:()=>window.ADM&&ADM.loadInv(),emp:()=>window.ADM&&ADM.loadEmp(),rep:()=>window.REPORT&&REPORT.load()};
 window.STAFF={api,esc,say,role:()=>ROLE,orders:()=>O,bill:o=>billOf(o),stages:()=>STAGES,
-  x:{sar,num,fmt,dstr,printDoc,docHead,printOrder,loadOrders,cidx:()=>CIDX,loadCidx,csFind}};
+  x:{sar,num,fmt,dstr,printDoc,docHead,printOrder,loadOrders,openOrder:async id=>{if(!O.some(z=>z.id===id))await loadOrders();const o=O.find(z=>z.id===id);if(!o)return alert("الطلب غير موجود");document.querySelector('.tab[data-v="orders"]').click();fillForm(o,"after");setTimeout(()=>$("of").scrollIntoView({behavior:"smooth"}),60)},cidx:()=>CIDX,loadCidx,csFind}};
 async function start(){show(true);setTimeout(drawPushBan,800);
   try{const j=await (await fetch("/content.json",{cache:"no-store"})).json();if(j&&j.journey){const s=j.journey.split("\n").map(l=>l.split("|")[0].trim()).filter(Boolean);if(s.length>=6)STAGES=s.slice(0,6)}}catch(e){}
   stageOpts();applyRole();loadOrders()}
@@ -845,8 +845,8 @@ if(tok)start();else show(false);
 </script>
 <script src="xlsx.min.js" defer></script>
 <script>/* تحديث تلقائي: لو فيه نسخة أحدث من الصفحة، تفتح الجديدة بدل النسخة المحفوظة في الجهاز */
-(function(){var V="2026-12-11a";function chk(){fetch("ver.txt?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(t){t=(t||"").trim();if(t&&t!==V){var u=location.pathname+"?v="+encodeURIComponent(t)+location.hash;if(sessionStorage.getItem("elg_v")!==t){sessionStorage.setItem("elg_v",t);location.replace(u)}}}).catch(function(){})}
+(function(){var V="2026-12-11b";function chk(){fetch("ver.txt?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(t){t=(t||"").trim();if(t&&t!==V){var u=location.pathname+"?v="+encodeURIComponent(t)+location.hash;if(sessionStorage.getItem("elg_v")!==t){sessionStorage.setItem("elg_v",t);location.replace(u)}}}).catch(function(){})}
 chk();document.addEventListener("visibilitychange",function(){if(!document.hidden)chk()})})();</script>
-<script src="../confirm.js?v=1"></script><script src="rules.js?v=7" defer></script><script src="acc.js?v=120" defer></script><script src="admin.js?v=3" defer></script><script src="report.js?v=4" defer></script>
+<script src="../confirm.js?v=1"></script><script src="rules.js?v=7" defer></script><script src="acc.js?v=121" defer></script><script src="admin.js?v=3" defer></script><script src="report.js?v=4" defer></script>
 </body>
 </html>
