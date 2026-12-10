@@ -125,6 +125,17 @@ document.addEventListener("click",async e=>{const t=e.target.closest("#accRoot [
   const id=t.dataset.po||t.dataset.pp,o=A.orders.find(x=>x.id===id);if(!o)return;
   if(t.dataset.pp)return ST().x.printOrder(o,"inv");
   ST().x.openOrder(id)},true);
+/* ===== مراجعة التطريز: طلبات فيها «تطريز» بدون نوع، أو كلمة تطريز مكتوبة بدل ما تنختار ===== */
+function embIssues(){const R=[];for(const o of A.orders){const its=o.items||[],why=[];
+  its.forEach((x,i)=>{const op=x.opts||{},tag=its.length>1?" (ثوب "+(i+1)+")":"";
+    if(op["التطريز"]==="تطريز"&&!(parseInt(op["نوع التطريز"])>=1))why.push("اختار «تطريز» بدون نوع"+tag);
+    for(const [f,l] of [["fabric","القماش"],["kind","النوع"],["note","ملاحظة الثوب"]])if(/تطريز|تطرير/.test(String(x[f]||""))&&!(op["التطريز"]==="تطريز"&&parseInt(op["نوع التطريز"])>=1))why.push("مكتوب «"+String(x[f]).slice(0,30)+"» في "+l+tag)});
+  if(!its.length&&/تطريز/.test([o.fabric,o.item,o.pnote].join(" ")))why.push("مكتوب تطريز في الطلب بدون اختيار");
+  if(why.length)R.push({o,why})}return R.sort((a,b)=>oDay(b.o).localeCompare(oDay(a.o)))}
+function embCheckCard(){const L=embIssues();
+  return `<div class="card" id="accEmbChk"><h2>🧵 مراجعة التطريز ${L.length?`<span class="outc" style="font-size:15px">(${L.length} طلب يحتاج تصليح)</span>`:""}</h2>
+  ${L.length?`<p class="mut" style="margin:0 0 8px;font-size:13px">هذي الطلبات ما تنحسب تكلفة تطريزها لأن نوعه مو مختار. افتح الطلب واختر من «التطريز ← تطريز ← نوع التطريز» (1–9)، واكتب القماش الصح في خانة القماش، واحفظ.</p>
+  <div style="overflow-x:auto"><table><thead><tr><th>الطلب</th><th>التاريخ</th><th>المشكلة</th><th></th></tr></thead><tbody>${L.map(x=>`<tr><td>#${esc(x.o.id)} · ${esc(x.o.name)}</td><td>${esc(oDay(x.o))}</td><td>${x.why.map(esc).join("<br>")}</td><td><button class="sm" type="button" data-po="${esc(x.o.id)}">فتح</button></td></tr>`).join("")}</tbody></table></div>`:'<p class="mut" style="margin:0">✓ كل طلبات التطريز محدد نوعها.</p>'}</div>`}
 const billT=o=>Math.max(0,(o.sub!=null?o.sub:(o.qty||1)*(o.unit||0))-(o.disc||0)+(o.ship||0));
 const pct=(a,b)=>b?Math.round((a-b)/b*100):null;
 /* ===== ضريبة القيمة المضافة: دخل آخر ١٢ شهر (التطبيق + مبيعات ما قبل التطبيق) ===== */
@@ -277,6 +288,7 @@ function draw(){const dayL=A.month.filter(e=>e.date===A.day),d=sums(dayL),m=sums
     return `<div class="card" id="accRecv"><h2>مستحقات عند العملاء <span class="mut" style="font-size:15px">· ${money(R.reduce((a,x)=>a+x.left,0))} ريال</span></h2>${R.length?R.slice(0,30).map(x=>`<div class="ent" style="grid-template-columns:1fr auto"><span><b>${esc(x.o.name)}</b> <span class="mut">· طلب ${esc(x.o.id)}${x.o.stage>=5?" · جاهز":""}</span></span><span class="amt outc">${money(x.left)}</span></div>`).join(""):'<p class="mut">ما فيه مبالغ متبقية. كل الطلبات مسددة.</p>'}</div>`})()}
   ${reportCard(m)}
   ${vatCard()}
+  ${embCheckCard()}
   ${baseCard()}
   ${profitCard()}
   <div class="card"><h2>ملف Excel</h2><p class="mut" style="margin:0 0 10px">ملف مرتّب فيه: السجل التفصيلي، والملخص اليومي، والشهري، وحسب التصنيف، وطرق الدفع. والمجاميع فيه معادلات تحسب لحالها لو عدّلت.</p>
