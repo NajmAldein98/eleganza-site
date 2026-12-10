@@ -16,13 +16,13 @@
   function load() {
     const root = $("repRoot");
     root.innerHTML = '<div class="card"><div class="fg" id="repTabs">' +
-      [["cust", "👤 تقرير العملاء"], ["emp", "🧵 تقرير الموظفين"], ["fin", "💰 الحركة المالية"]].map(([k, l]) => '<button type="button" data-rm="' + k + '"' + (R.mode === k ? ' class="on"' : '') + '>' + l + '</button>').join("") +
+      [["cust", "👤 تقرير العملاء"], ["emp", "🧵 تقرير الموظفين"], ["fin", "💰 الحركة المالية"], ["vch", "🧾 السندات"]].map(([k, l]) => '<button type="button" data-rm="' + k + '"' + (R.mode === k ? ' class="on"' : '') + '>' + l + '</button>').join("") +
       '</div></div><div id="repBody"></div>';
     draw();
   }
   function draw() {
     document.querySelectorAll("#repTabs [data-rm]").forEach(b => b.classList.toggle("on", b.dataset.rm === R.mode));
-    if (R.mode === "cust") custView(); else if (R.mode === "emp") empView(); else finView();
+    if (R.mode === "cust") custView(); else if (R.mode === "emp") empView(); else if (R.mode === "vch") vchView(); else finView();
   }
 
   /* ---------- ١) تقرير العملاء ---------- */
@@ -98,6 +98,86 @@
     $("reOut").innerHTML = card('🧵 ' + esc(q), '<div class="row" style="gap:8px;margin-bottom:8px"><button class="sm g" type="button" id="rePdf">📄 طباعة التقرير PDF</button><button class="sm" type="button" id="reRf">↻ تحديث</button></div>' + html);
     $("rePdf").onclick = () => X().printDoc('<div class="doc">' + X().docHead("تقرير موظف", "") + '<h3 class="sh">' + esc(q) + '</h3>' + html + '<p class="rft">تاريخ التقرير: ' + X().dstr() + '</p></div>', "تقرير " + q);
     $("reRf").onclick = () => { R.empx = null; R.accAll = null; empReport(q); };
+  }
+
+  /* ---------- ٤) السندات: كل دفعة على فاتورة = سند قبض برقم متسلسل ---------- */
+  const V = { by: "date", f: "", t: "", q: "" };
+  const ONES = ["", "واحد", "اثنان", "ثلاثة", "أربعة", "خمسة", "ستة", "سبعة", "ثمانية", "تسعة", "عشرة", "أحد عشر", "اثنا عشر", "ثلاثة عشر", "أربعة عشر", "خمسة عشر", "ستة عشر", "سبعة عشر", "ثمانية عشر", "تسعة عشر"];
+  const TENS = ["", "", "عشرون", "ثلاثون", "أربعون", "خمسون", "ستون", "سبعون", "ثمانون", "تسعون"];
+  const HUND = ["", "مائة", "مائتان", "ثلاثمائة", "أربعمائة", "خمسمائة", "ستمائة", "سبعمائة", "ثمانمائة", "تسعمائة"];
+  const w3 = n => { const h = Math.floor(n / 100), r = n % 100, P = []; if (h) P.push(HUND[h]); if (r) P.push(r < 20 ? ONES[r] : (r % 10 ? ONES[r % 10] + " و" + TENS[Math.floor(r / 10)] : TENS[r / 10])); return P.join(" و"); };
+  const grp = (n, one, two, few, many) => n === 1 ? one : n === 2 ? two : n <= 10 ? w3(n) + " " + few : w3(n) + " " + many;
+  function words(v) {
+    const x = Math.round((Number(v) || 0) * 100), n = Math.floor(x / 100), hl = x % 100; if (!n && !hl) return "صفر ريال";
+    const m = Math.floor(n / 1e6), k = Math.floor(n / 1000) % 1000, r = n % 1000, P = [];
+    if (m) P.push(grp(m, "مليون", "مليونان", "ملايين", "مليون")); if (k) P.push(grp(k, "ألف", "ألفان", "آلاف", "ألف")); if (r) P.push(w3(r));
+    return (n ? P.join(" و") + " ريال" : "") + (hl ? (n ? " و" : "") + w3(hl) + " هللة" : "") + " فقط لا غير";
+  }
+  const pDay = p => p.d || (/^acc\/20\d\d-\d\d-\d\d\//.test(p.key || "") ? p.key.slice(4, 14) : new Date(p.t + 108e5).toISOString().slice(0, 10));
+  const allV = () => S().orders().flatMap(o => (o.pays || []).map(p => ({ o, p, no: p.no || 0, d: pDay(p) }))).sort((a, b) => (b.no - a.no) || (b.p.t - a.p.t));
+  function vDoc(v) {
+    const { o, p } = v, b = S().bill(o), upto = (o.pays || []).filter(x => x.t <= p.t).reduce((a, x) => a + x.amount, 0);
+    return '<div class="doc">' + X().docHead("سند قبض", "رقم السند " + (v.no || "—")) +
+      '<div class="ig4"><div><span>تاريخ السند</span><b>' + dAr(v.d) + '</b></div><div><span>رقم الفاتورة</span><b dir="ltr">#' + esc(o.id) + '</b></div><div><span>رقم الملف</span><b dir="ltr">' + esc(o.file || "—") + '</b></div><div><span>الجوال</span><b dir="ltr">' + esc(o.phone || "—") + '</b></div></div>' +
+      '<table class="tb" style="margin-top:14px"><tbody>' +
+      '<tr><td style="width:150px">استلمنا من السيد</td><td><b>' + esc(o.name) + '</b></td></tr>' +
+      '<tr><td>مبلغ وقدره</td><td><b style="font-size:17px">' + sar(p.amount) + '</b><br><span>' + words(p.amount) + '</span></td></tr>' +
+      '<tr><td>طريقة الدفع</td><td>' + esc(p.method || "نقد") + '</td></tr>' +
+      '<tr><td>وذلك عن</td><td>سداد من قيمة الفاتورة رقم #' + esc(o.id) + '</td></tr></tbody></table>' +
+      '<div class="tot"><div class="tl"></div><table><tr><td>إجمالي الفاتورة</td><td class="n">' + sar(b.total) + '</td></tr><tr><td>المدفوع حتى هذا السند</td><td class="n">' + sar(upto) + '</td></tr><tr class="g"><td>المتبقي بعد هذا السند</td><td class="n">' + sar(Math.max(0, Math.round((b.total - upto) * 100) / 100)) + '</td></tr></table></div>' +
+      '<div class="ig4" style="margin-top:34px"><div><span>توقيع المستلم</span><b>.........................</b></div><div><span>توقيع العميل</span><b>.........................</b></div><div><span>الختم</span><b>&nbsp;</b></div></div></div>';
+  }
+  function vchView() {
+    const T = today(); if (!V.f && V.by === "date") { V.f = T.slice(0, 7) + "-01"; V.t = T; }
+    const L0 = allV(), nos = L0.map(v => v.no).filter(Boolean);
+    $("repBody").innerHTML = card("🧾 السندات", '<input id="vQ" type="search" placeholder="🔍 رقم الفاتورة أو اسم العميل أو رقم جواله" autocomplete="off" value="' + esc(V.q) + '">' +
+      '<details id="vD" style="margin-top:10px"' + (V.q ? '' : ' open') + '><summary style="cursor:pointer;font-weight:700">▾ اختيار السندات (من … إلى)</summary>' +
+      '<div class="fg" style="margin-top:8px"><span class="mut">حسب</span><button type="button" data-vb="date"' + (V.by === "date" ? ' class="on"' : '') + '>📅 التاريخ</button><button type="button" data-vb="no"' + (V.by === "no" ? ' class="on"' : '') + '>🔢 رقم السند</button></div>' +
+      (V.by === "date" ? '<div class="fg" style="margin-top:6px">' + [["d", "اليوم"], ["w", "آخر ٧ أيام"], ["m", "هالشهر"], ["l", "الشهر الماضي"], ["y", "هالسنة"], ["a", "الكل"]].map(([k, l]) => '<button type="button" data-vq="' + k + '">' + l + '</button>').join("") + '</div>' : '') +
+      '<div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap"><label>من<input id="vF" ' + (V.by === "date" ? 'type="date"' : 'inputmode="numeric" placeholder="' + (nos.length ? Math.min(...nos) : "") + '"') + ' dir="ltr" value="' + esc(V.f) + '"></label><label>إلى<input id="vT" ' + (V.by === "date" ? 'type="date"' : 'inputmode="numeric" placeholder="' + (nos.length ? Math.max(...nos) : "") + '"') + ' dir="ltr" value="' + esc(V.t) + '"></label><button class="sm g" type="button" id="vGo">عرض</button></div></details>') + '<div id="vOut"></div>';
+    const drawOut = () => {
+      const q = V.q.trim(), d = q.replace(/\D/g, ""); let L = L0, H = "", cust = null;
+      if (q) {
+        const ord = d && !/\D/.test(q.replace(/[#\s]/g, "")) ? S().orders().find(o => o.id === d) : null;
+        if (ord) L = L0.filter(v => v.o.id === ord.id);
+        else {
+          const hit = o => (d.length >= 4 && String(o.phone || "").replace(/\D/g, "").includes(d)) || (!d && norm(o.name).includes(norm(q)));
+          L = L0.filter(v => hit(v.o));
+          const OS = S().orders().filter(hit).sort((a, b) => oDay(b).localeCompare(oDay(a)));
+          if (OS.length) cust = OS;
+        }
+        if (ord) cust = [ord];
+        H = '<p class="mut" style="margin:8px 4px">البحث يشمل كل التواريخ.</p>';
+      } else if (V.by === "date") L = L0.filter(v => (!V.f || v.d >= V.f) && (!V.t || v.d <= V.t));
+      else { const a = Number(V.f) || 0, b = Number(V.t) || Infinity; L = L0.filter(v => v.no >= a && v.no <= b); }
+      L = L.slice().sort((a, b) => (a.no - b.no) || (a.p.t - b.p.t));
+      const tot = L.reduce((a, v) => a + v.p.amount, 0), M = {}; L.forEach(v => { const k = v.p.method || "نقد"; M[k] = (M[k] || 0) + v.p.amount; });
+      const per = q ? "بحث: " + esc(q) : V.by === "date" ? "الفترة: " + (V.f ? dAr(V.f) : "البداية") + " ← " + (V.t ? dAr(V.t) : "اليوم") : "السندات من رقم " + (V.f || "الأول") + " إلى " + (V.t || "الأخير");
+      const table = pdf => L.length ? '<table class="rtb"><tr><th>رقم السند</th><th>التاريخ</th><th>الفاتورة</th><th>العميل</th><th>الطريقة</th><th>المبلغ</th>' + (pdf ? '' : '<th></th>') + '</tr>' +
+        L.map(v => '<tr><td><b dir="ltr">' + (v.no || "—") + '</b></td><td>' + dAr(v.d) + '</td><td dir="ltr">#' + esc(v.o.id) + '</td><td>' + esc(v.o.name) + (v.o.phone ? '<br><small class="mut" dir="ltr">' + esc(v.o.phone) + '</small>' : '') + '</td><td>' + esc(v.p.method || "نقد") + '</td><td><b>' + sar(v.p.amount) + '</b></td>' + (pdf ? '' : '<td><button type="button" class="sm" data-vo="' + v.o.id + ':' + v.p.t + '">📄 فتح</button></td>') + '</tr>').join("") +
+        '<tr><td colspan="5"><b>المجموع (' + num(L.length) + ' سند)</b></td><td><b>' + sar(tot) + '</b></td>' + (pdf ? '' : '<td></td>') + '</tr></table>' : '<p class="mut">ما فيه سندات.</p>';
+      const sum = pdf => '<p class="mut" style="margin:0 0 8px">' + per + '</p><div class="rgrid">' + stat("عدد السندات", num(L.length)) + stat("مجموعها", sar(tot), "#3f9a6e") + Object.entries(M).sort((a, b) => b[1] - a[1]).map(([k, v]) => stat(esc(k), sar(v))).join("") + '</div>' + table(pdf);
+      const custH = cust ? '<h3 class="sh">🧾 فواتير ' + esc(cust[0].name) + ' (' + num(cust.length) + ')</h3><table class="rtb"><tr><th>الفاتورة</th><th>التاريخ</th><th>الإجمالي</th><th>المدفوع</th><th>المتبقي</th><th></th></tr>' +
+        cust.map(o => { const b = S().bill(o); return '<tr><td dir="ltr"><b>#' + esc(o.id) + '</b></td><td>' + dAr(oDay(o)) + '</td><td>' + sar(b.total) + '</td><td>' + sar(b.paid) + '</td><td>' + (b.left > 0 ? '<b style="color:#c0503f">' + sar(b.left) + '</b>' : '✓') + '</td><td><button type="button" class="sm" data-vi="' + o.id + '">📄 الفاتورة</button></td></tr>'; }).join("") + '</table>' : '';
+      $("vOut").innerHTML = card("", H + '<div class="row" style="gap:8px;margin-bottom:10px;flex-wrap:wrap"><button class="sm g" type="button" id="vPr"' + (L.length ? '' : ' disabled') + '>📄 تقرير السندات PDF</button><button class="sm g" type="button" id="vAll"' + (L.length ? '' : ' disabled') + '>🧾 طباعة كل السندات (' + num(L.length) + ')</button></div>' + custH + '<h3 class="sh">السندات</h3>' + sum(false));
+      $("vPr").onclick = () => X().printDoc('<div class="doc">' + X().docHead("تقرير السندات", per) + sum(true) + '<p class="rft">تاريخ التقرير: ' + X().dstr() + '</p></div>', "تقرير السندات");
+      $("vAll").onclick = () => { if (L.length > 60 && !confirm(num(L.length) + " سند، الملف بياخذ شوي وقت. أكمل؟")) return; X().printDoc(L.map(vDoc).join(""), "سندات " + (L[0].no || "") + (L.length > 1 ? "-" + (L[L.length - 1].no || "") : "")); };
+      $("vOut").onclick = e => {
+        const a = e.target.closest("[data-vo]"); if (a) { const [id, t] = a.dataset.vo.split(":"), v = L.find(x => x.o.id === id && x.p.t === Number(t)); if (v) X().printDoc(vDoc(v), "سند " + (v.no || "") + " فاتورة " + v.o.id); return; }
+        const i = e.target.closest("[data-vi]"); if (i) { const o = S().orders().find(x => x.id === i.dataset.vi); if (o) X().printOrder(o, "inv"); }
+      };
+    };
+    drawOut();
+    let tm; $("vQ").oninput = () => { clearTimeout(tm); tm = setTimeout(() => { V.q = $("vQ").value; drawOut(); }, 250); };
+    $("repBody").querySelectorAll("[data-vb]").forEach(b => b.onclick = () => { V.by = b.dataset.vb; V.f = ""; V.t = ""; V.q = ""; vchView(); });
+    $("repBody").querySelectorAll("[data-vq]").forEach(b => b.onclick = () => { const k = b.dataset.vq, m = T.slice(0, 7);
+      if (k === "d") { V.f = V.t = T; } else if (k === "w") { V.f = addD(T, -6); V.t = T; } else if (k === "m") { V.f = m + "-01"; V.t = T; }
+      else if (k === "l") { const d = new Date(Date.parse(m + "-01T12:00:00Z") - 864e5).toISOString().slice(0, 10); V.f = d.slice(0, 7) + "-01"; V.t = d; }
+      else if (k === "y") { V.f = T.slice(0, 4) + "-01-01"; V.t = T; } else { V.f = ""; V.t = ""; }
+      V.q = ""; vchView(); });
+    $("vGo").onclick = () => { V.f = $("vF").value.trim(); V.t = $("vT").value.trim(); if (V.by === "no") { V.f = V.f.replace(/\D/g, ""); V.t = V.t.replace(/\D/g, ""); } V.q = ""; vchView(); };
+    // لو فيه دفعات قديمة لسى بدون رقم سند: نحدّث الطلبات مرة عشان تاخذ أرقامها
+    if (L0.some(v => !v.no) && !V.re) { V.re = 1; Promise.resolve(X().loadOrders()).then(() => { if (R.mode === "vch") vchView(); }); }
   }
 
   /* ---------- ٣) الحركة المالية + ملاحظات المحاسب ---------- */

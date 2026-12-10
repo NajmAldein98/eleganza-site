@@ -64,7 +64,7 @@ const rid = (n: number) => { const A = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; const
 
 type Order = { id: string; cert: string; file?: string; name: string; phone: string; item: string; fabric: string; tailor: string; stage: number;
   due: string; note: string; created: number; updated: number; done?: number; history: { t: number; stage: number }[]; fails?: number; lockUntil?: number;
-  qty?: number; unit?: number; disc?: number; pays?: { t: number; amount: number; method: string; key: string }[];
+  qty?: number; unit?: number; disc?: number; pays?: { t: number; amount: number; method: string; key: string; no?: number; d?: string }[];
   delivered?: number; invName?: string; invM?: number; ref?: string; discWhy?: string; ship?: number; pnote?: string; member?: string; issued?: string; fee?: number; meas?: Record<string, string>; mp?: boolean; pm?: string; ext?: boolean;
   items?: { fabric: string; color: string; qty: number; price: number; meters: number; opts: Record<string, string> }[]; sub?: number;
   invLines?: { name: string; m: number }[]; cost?: { fab: number; lab: number; ext: number }; wa?: Record<string, any> };
@@ -133,6 +133,17 @@ async function invMove(name: string | undefined, delta: number, note: string): P
   await update<Inv>("inv/" + it.id, (x) => { x.meters = Math.round((x.meters + delta) * 100) / 100; });
   await db().setJSON("invlog/" + it.id + "/" + Date.now() + "-" + rid(3), { t: Date.now(), delta, note });
   return true;
+}
+/* أرقام السندات: عدّاد واحد متسلسل لكل دفعات الفواتير (يبدأ من 1001) */
+async function takeVno(n = 1): Promise<number> {
+  const s = db();
+  for (let i = 0; i < 10; i++) {
+    const r = await s.getWithMetadata("config/voucher-last", { type: "text" });
+    const cur = Number(r?.data) || 1000;
+    const res = r ? await s.set("config/voucher-last", String(cur + n), { onlyIfMatch: r.etag }) : await s.set("config/voucher-last", String(cur + n), { onlyIfNew: true });
+    if (res.modified) return cur + 1;
+  }
+  throw new Error("حاول مرة ثانية");
 }
 async function listJSON<T>(prefix: string): Promise<T[]> {
   const s = db(); const { blobs } = await s.list({ prefix });
@@ -679,6 +690,13 @@ export default async (req: Request, context: Context) => {
   if (action === "orders") {
     const list = await listJSON<Order>("order/");
     for (const o of list) if (!o.file) { o.file = await ensureFile(o.phone, o.name); await update<Order>("order/" + o.id, (x) => { x.file = o.file; }); }
+    // الدفعات القديمة بدون رقم سند: تاخذ أرقام بالترتيب حسب وقتها (مرة وحدة)
+    const miss = list.flatMap((o) => (o.pays || []).filter((p) => !p.no).map((p) => ({ o, p }))).sort((a, b) => a.p.t - b.p.t);
+    if (miss.length) {
+      let n = await takeVno(miss.length); const by: Record<string, Record<number, number>> = {};
+      for (const m of miss) { m.p.no = n; (by[m.o.id] = by[m.o.id] || {})[m.p.t] = n; n++; }
+      for (const id of Object.keys(by)) await update<Order>("order/" + id, (x) => { for (const p of x.pays || []) if (!p.no && by[id][p.t]) p.no = by[id][p.t]; });
+    }
     const costs = ((await s.get("config/costs", { type: "json" })) as any) || { labor: 0, extras: 0 };
     return json(req, { orders: list.sort((a, b) => b.created - a.created).map(({ fails, lockUntil, ...o }) => o), costs, settings: await settings() });
   }
@@ -850,7 +868,7 @@ export default async (req: Request, context: Context) => {
         key = "acc/" + accDay + "/" + Date.now() + "-" + rid(4);
         await s.setJSON(key, { date: accDay, type: "in", amount: payAmt, cat: "تفصيل ثياب", method: payMethod, note: "دفعة طلب #" + id + " · " + fields.name, order: id, t: Date.now(), auto: true });
       }
-      return { t: Date.now(), amount: payAmt, method: payMethod, key };
+      return { t: Date.now(), amount: payAmt, method: payMethod, key, no: await takeVno(), d: accDay };
     };
     if (o.id) {
       if (!old) return err(req, "الطلب غير موجود", 404);
@@ -903,7 +921,8 @@ export default async (req: Request, context: Context) => {
     const dReq = String(body.date || ""), day = /^20\d\d-\d\d-\d\d$/.test(dReq) && dReq <= today() ? dReq : today(); // تاريخ السداد اللي يختاره المدير
     const key = "acc/" + day + "/" + Date.now() + "-" + rid(4);
     await s.setJSON(key, { date: day, type: "in", amount, cat: "تفصيل ثياب", method, note: "سداد طلب #" + id + " · " + o0.name, order: id, t: Date.now(), auto: true });
-    const r = await update<Order>("order/" + id, (x) => { (x.pays = x.pays || []).push({ t: Date.now(), amount, method, key }); x.updated = Date.now(); });
+    const no = await takeVno();
+    const r = await update<Order>("order/" + id, (x) => { (x.pays = x.pays || []).push({ t: Date.now(), amount, method, key, no, d: day }); x.updated = Date.now(); });
     if (typeof r === "string") { await s.delete(key); return err(req, r); }
     return json(req, { order: r });
   }
@@ -924,7 +943,7 @@ export default async (req: Request, context: Context) => {
       if (day !== oldDay) { const nk = "acc/" + day + "/" + key.split("/").pop(); await s.setJSON(nk, ne); await s.delete(key); key = nk; }
       else await s.setJSON(key, ne);
     }
-    const r = await update<Order>("order/" + id, (x) => { const p = (x.pays || []).find((y) => y.t === t); if (!p) return "الدفعة غير موجودة"; p.amount = amount; if (method) p.method = method; p.key = key; x.updated = Date.now(); });
+    const r = await update<Order>("order/" + id, (x) => { const p = (x.pays || []).find((y) => y.t === t); if (!p) return "الدفعة غير موجودة"; p.amount = amount; if (method) p.method = method; p.key = key; if (key.startsWith("acc/")) p.d = key.split("/")[1]; else if (/^20\d\d-\d\d-\d\d$/.test(dReq) && dReq <= today()) p.d = dReq; x.updated = Date.now(); });
     if (typeof r === "string") return err(req, r);
     return json(req, { order: r });
   }
