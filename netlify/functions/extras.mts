@@ -516,22 +516,27 @@ export default async (req: Request, context: Context) => {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return err(req, "التاريخ غير صحيح");
     if (!type) return err(req, "اختر دخل أو مصروف");
     if (!(amount > 0 && amount < 10000000)) return err(req, "اكتب المبلغ");
-    const rec = { date, type, amount, cat: str(e.cat, 40) || "أخرى", method: str(e.method, 20) || "نقد", note: str(e.note, 200), order: str(e.order, 10), t: Date.now() };
-    let key = str(body.key, 80);
+    const rec: any = { date, type, amount, cat: str(e.cat, 40) || "أخرى", method: str(e.method, 20) || "نقد", note: str(e.note, 200), order: str(e.order, 10), t: Date.now() };
+    const party = str(e.party, 80);
+    let key = str(body.key, 80), old: any = null;
     if (action === "acc-update") {
       if (!key.startsWith("acc/") || !(await s.get(key))) return err(req, "القيد غير موجود", 404);
-      const old: any = await s.get(key, { type: "json" });
+      old = await s.get(key, { type: "json" });
       if (!key.startsWith("acc/" + date + "/")) { await s.delete(key); key = "acc/" + date + "/" + key.split("/").pop(); }
-      await s.setJSON(key, { ...rec, t: old.t, edited: Date.now() });
-    } else {
-      key = "acc/" + date + "/" + Date.now() + "-" + rid(4);
-      await s.setJSON(key, rec);
-    }
-    return json(req, { ok: true, key });
+    } else key = "acc/" + date + "/" + Date.now() + "-" + rid(4);
+    // سند للقيد: الافتراضي «بدون»، ولو اختار «سند» ياخذ رقم من نفس تسلسل السندات (ويبقى رقمه لو تعدّل القيد)
+    if (e.vch) { rec.vno = old?.vno || (await takeVno()); if (party) rec.party = party; }
+    if (old?.vno && !rec.vno) await s.delete("vch/" + old.vno);
+    if (action === "acc-update") await s.setJSON(key, { ...rec, t: old.t, edited: Date.now() });
+    else await s.setJSON(key, rec);
+    if (rec.vno) await s.setJSON("vch/" + rec.vno, { ...rec, key, t: old?.t || rec.t });
+    return json(req, { ok: true, key, vno: rec.vno || 0 });
   }
   if (action === "acc-del") {
     const key = str(body.key, 80);
     if (!key.startsWith("acc/")) return err(req, "القيد غير موجود", 404);
+    const old: any = await s.get(key, { type: "json" });
+    if (old?.vno) await s.delete("vch/" + old.vno);
     await s.delete(key); return json(req, { ok: true });
   }
   /* ===== إرسال إشعار للعملاء: عروض، مواسم، قماش جديد ===== */
@@ -552,6 +557,8 @@ export default async (req: Request, context: Context) => {
     const n = await pushFiles(files, { title, body: text, url, tag: "bc-" + Date.now() });
     return json(req, { sent: n, matched: files ? files.size : null });
   }
+  /* سندات القيود اليدوية (غير دفعات الفواتير) */
+  if (action === "vch-list") return json(req, { list: await listJSON<any>("vch/") });
   if (action === "acc-list") {
     const from = str(body.from, 10), to = str(body.to, 10);
     const ok = (d: string) => /^\d{4}-\d{2}-\d{2}$/.test(d);

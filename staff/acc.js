@@ -25,7 +25,7 @@ const css=`<style>
 #accRoot .in{color:#8fd1ae}#accRoot .outc{color:#e88b7d}
 #accRoot .seg{display:flex;background:#111;border:1px solid var(--line);border-radius:99px;padding:3px}
 #accRoot .seg button{flex:1;border:0;background:none;color:var(--mut);border-radius:99px;min-height:42px;font:600 15px "IBM Plex Sans Arabic"}
-#accRoot .seg button.on.in{background:#2f6b4f;color:#fff}#accRoot .seg button.on.out{background:#8e2f25;color:#fff}
+#accRoot .seg button.on:not(.in):not(.out){background:#B69A66;color:#111}#accRoot .seg button.on.in{background:#2f6b4f;color:#fff}#accRoot .seg button.on.out{background:#8e2f25;color:#fff}
 #accRoot .chs{display:flex;flex-wrap:wrap;gap:6px}
 #accRoot .ch{border:1px solid #3a362f;background:none;color:var(--iv);border-radius:99px;min-height:38px;padding:0 12px;font:500 14px "IBM Plex Sans Arabic"}
 #accRoot .ch.on{background:var(--g);border-color:var(--g);color:#111}
@@ -50,7 +50,7 @@ async function loadMonth(){const pm=prevMonth(A.day);ST().api("inv-list").then(x
   A.month=r.entries;A.closes=r.closes||[];A.targets=r.targets||{};A.orders=o.orders||[];A.costs=o.costs||{labor:0,extras:0};A.prev=p.entries||[];if(!A.inv)try{A.inv=(await ST().api("inv-list")).items}catch(e){A.inv=[]}}
 // يوم الطلب في الحسابات = تاريخ إصدار الفاتورة لو انكتب
 const oDay=o=>o.issued||new Date(o.created).toLocaleDateString("en-CA",{timeZone:"Asia/Riyadh"});
-const entHTML=e=>`<div class="ent"><span class="dotc" style="background:${e.type==="in"?"#2f6b4f":"#8e2f25"}"></span><span><b>${esc(e.cat)}</b>${e.auto?' <span class="mut" style="font-size:12px">· تلقائي من الطلب</span>':""} <span class="mut">· ${esc(e.method)}${e.order?" · طلب "+esc(e.order):""}</span>${e.note?'<br><span class="mut">'+esc(e.note)+'</span>':""}</span><span class="amt ${e.type==="in"?"in":"outc"}">${e.type==="in"?"+":"−"}${money(e.amount)}<br><button class="sm" type="button" data-ed="${esc(e.key)}" style="min-height:32px">تعديل</button> <button class="sm r" type="button" data-del="${esc(e.key)}" style="min-height:32px">حذف</button></span></div>`;
+const entHTML=e=>`<div class="ent"><span class="dotc" style="background:${e.type==="in"?"#2f6b4f":"#8e2f25"}"></span><span><b>${esc(e.cat)}</b>${e.auto?' <span class="mut" style="font-size:12px">· تلقائي من الطلب</span>':""} <span class="mut">· ${esc(e.method)}${e.order?" · طلب "+esc(e.order):""}</span>${e.note?'<br><span class="mut">'+esc(e.note)+'</span>':""}</span><span class="amt ${e.type==="in"?"in":"outc"}">${e.type==="in"?"+":"−"}${money(e.amount)}<br>${e.vno?`<button class="sm g" type="button" data-vp="${esc(e.key)}" style="min-height:32px">🧾 سند ${e.vno}</button> `:""}<button class="sm" type="button" data-ed="${esc(e.key)}" style="min-height:32px">تعديل</button> <button class="sm r" type="button" data-del="${esc(e.key)}" style="min-height:32px">حذف</button></span></div>`;
 function oProfit(o){const t=billT(o),q=o.qty||1,em=window.embCost?embCost(o.items):0;let c=o.cost;if(o.mp){c={fab:0,lab:0,ext:em};const cost=(o.fee||0)+em;return{t,cost,p:t-cost,m:t?(t-cost)/t*100:0,c}}if(!c){const it=(A.inv||[]).find(i=>i.name===o.fabric);c={fab:(o.invM||0)*(it&&it.cost||0),lab:q*(A.costs.labor||0),ext:q*(A.costs.extras||0)}}
   c={...c,ext:(c.ext||0)+em};const cost=c.fab+c.lab+c.ext+(o.fee||0);return{t,cost,p:t-cost,m:t?(t-cost)/t*100:0,c}}
 function costRow(x){return `<div class="row cr" style="gap:6px"><input class="cn" placeholder="اسم التكلفة (مثال: كي وتغليف)" value="${esc(x.name||"")}" style="flex:2;min-width:0"><input class="ca" inputmode="decimal" dir="ltr" placeholder="ريال" value="${x.amount||""}" style="flex:1;min-width:0"><button class="sm r" type="button" data-cdel style="min-height:40px">حذف</button></div>`}
@@ -251,6 +251,8 @@ function draw(){const dayL=A.month.filter(e=>e.date===A.day),d=sums(dayL),m=sums
     <div><div class="mut" style="margin-bottom:6px">طريقة الدفع</div><div class="chs">${METHODS.map(c=>`<button type="button" class="ch ${A.method===c?"on":""}" data-me="${esc(c)}">${esc(c)}</button>`).join("")}</div>${A.method==="أخرى"?`<input id="accMethX" maxlength="20" placeholder="اكتب طريقة الدفع" value="${esc(A.methX)}" style="margin-top:8px">`:""}</div>
     <div class="f"><label>رقم الطلب (اختياري)<input id="accOrd" inputmode="numeric" dir="ltr" value="${ed?esc(ed.order||""):""}"></label><label>الوصف<input id="accNote" maxlength="200" value="${ed?esc(ed.note||""):""}" placeholder="${NEEDNOTE.includes(A.cat)?"لازم: لمن أو لأي شيء (مثال: راتب أكرم نوفمبر)":"مثال: فاتورة كهرباء نوفمبر"}"></label></div>
     ${A.type==="out"?`<p class="mut" style="margin:0;font-size:13px">${A.cat==="إيجار"?"💡 لو دفعت الإيجار من صندوق الإيجار اختر «إيجار من الصندوق» عشان ما ينحسب مرتين. ":A.cat===RENTF?"💡 القسط الشهري للإيجار (٣,٩٥٨). حوّله لحساب منفصل وما تلمسه. ":""}🏠 مصاريف البيت والعائلة ما تنسجل هنا. اللي تاخذه لنفسك سجّله مرة وحدة «مسحوبات المالك».</p>`:""}
+    <div><div class="mut" style="margin-bottom:6px">🧾 السند</div><div class="seg"><button type="button" class="${A.vch?"":"on"}" data-vc="0">بدون</button><button type="button" class="${A.vch?"on":""}" data-vc="1">${A.type==="in"?"سند قبض":"سند صرف"}${ed&&ed.vno?" رقم "+ed.vno:""}</button></div>
+      ${A.vch?`<input id="accParty" maxlength="80" placeholder="${A.type==="in"?"استلمنا من (اسم الشخص)":"صرفنا إلى (اسم الشخص أو الجهة)"}" value="${esc(kept.party!=null?kept.party:(ed?ed.party||"":""))}" style="margin-top:8px"><p class="mut" style="margin:4px 0 0;font-size:13px">يطلع له سند برقم متسلسل، وتلقاه في «التقرير ← 🧾 السندات» وتقدر تطبعه.</p>`:""}</div>
     <div class="row"><button class="btn" type="submit" style="flex:1">${ed?"حفظ التعديل":"سجّل القيد"}</button>${ed?'<button class="sm" type="button" data-ac="cancel">إلغاء</button>':""}</div>
     <div class="msg" id="accMsg" role="status"></div>
   </form>
@@ -282,7 +284,8 @@ function bind(){const R=$("accRoot");
     if(t.dataset.ac==="prev")return setDay(addDays(A.day,-1));
     if(t.dataset.ac==="next")return setDay(addDays(A.day,1));
     if(t.dataset.ac==="today")return setDay(today());
-    if(t.dataset.ac==="cancel"){A.edit=null;draw();return}
+    if(t.dataset.ac==="cancel"){A.edit=null;A.vch=false;kept={};draw();return}
+    if(t.dataset.vc!=null){keep();A.vch=t.dataset.vc==="1";draw();restore();if(A.vch&&$("accParty"))$("accParty").focus();return}
     if(t.dataset.ac==="close"){const v=$("clCount").value;if(v===""){ST().say("clMsg","اكتب الكاش اللي عدّيته",true);return}
       const dayL=A.month.filter(e=>e.date===A.day&&e.method==="نقد"),op=Number($("clOpen").value)||0,exp=op+dayL.reduce((a,e)=>a+(e.type==="in"?e.amount:-e.amount),0);
       try{const r=await ST().api("close-set",{date:A.day,opening:op,expected:exp,counted:Number(String(v).replace(/[^\d.]/g,"")),note:$("clNote").value});A.closes=A.closes.filter(c=>c.date!==A.day).concat(r.close);draw()}catch(er){ST().say("clMsg",er.message,true)}return}
@@ -321,10 +324,11 @@ function bind(){const R=$("accRoot");
     if(t.dataset.ac==="target"){try{const r=await ST().api("target-set",{month:A.day.slice(0,7),amount:Number(String($("tgAmt").value).replace(/[^\d.]/g,""))});A.targets=r.targets;draw()}catch(er){alert(er.message)}return}
     if(t.dataset.dopen){A.openDay=A.openDay===t.dataset.dopen?"":t.dataset.dopen;const y=scrollY;draw();scrollTo(0,y);return}
     if(t.dataset.go)return setDay(t.dataset.go);
-    if(t.dataset.ed){const en=A.month.find(x=>x.key===t.dataset.ed);if(en){A.edit=en;A.type=en.type;
+    if(t.dataset.ed){const en=A.month.find(x=>x.key===t.dataset.ed);if(en){A.edit=en;A.type=en.type;A.vch=!!en.vno;kept={};
       if(CATS[en.type].includes(en.cat)){A.cat=en.cat;A.catX=""}else{A.cat="أخرى";A.catX=en.cat==="أخرى"?"":en.cat}
       if(METHODS.includes(en.method)){A.method=en.method;A.methX=""}else{A.method="أخرى";A.methX=en.method==="أخرى"?"":en.method}draw();scrollTo({top:$("accF").offsetTop-90,behavior:"smooth"})}return}
-    if(t.dataset.del){if(!confirm("حذف هذا القيد؟"))return;try{await ST().api("acc-del",{key:t.dataset.del});A.month=A.month.filter(x=>x.key!==t.dataset.del);draw()}catch(er){alert(er.message)}return}
+    if(t.dataset.vp){const en=A.month.find(x=>x.key===t.dataset.vp);if(en&&window.VCH)VCH.printAcc(en);return}
+    if(t.dataset.del){if(!confirm("حذف هذا القيد؟"+((A.month.find(x=>x.key===t.dataset.del)||{}).vno?" (وسنده بعد)":"")))return;try{await ST().api("acc-del",{key:t.dataset.del});A.month=A.month.filter(x=>x.key!==t.dataset.del);draw()}catch(er){alert(er.message)}return}
     if(t.dataset.xl)return exportXL(t.dataset.xl)};
   $("accDay").onchange=e=>{if(e.target.value){kept.date="";setDay(e.target.value)}};
   R.oninput=e=>{if(e.target.classList&&e.target.classList.contains("ca"))costTot()};
@@ -334,10 +338,10 @@ function bind(){const R=$("accRoot");
     if(NEEDNOTE.includes(A.cat)&&!$("accNote").value.trim()){ST().say("accMsg","اكتب في الوصف لمن أو لأي شيء",true);$("accNote").focus();return}
     A.busy=true;ST().say("accMsg","لحظة…");
     const cat=A.cat==="أخرى"?(($("accCatX")||{}).value||"").trim()||"أخرى":A.cat,method=A.method==="أخرى"?(($("accMethX")||{}).value||"").trim()||"أخرى":A.method;
-    const dt=($("accDate")||{}).value||A.day;const entry={date:/^\d{4}-\d{2}-\d{2}$/.test(dt)?dt:A.day,type:A.type,amount:amt,cat,method,order:$("accOrd").value.replace(/\D/g,""),note:$("accNote").value.trim()};
-    try{await ST().api(A.edit?"acc-update":"acc-add",{entry,key:A.edit?A.edit.key:undefined});A.edit=null;A.catX="";A.methX="";kept={};await loadMonth();draw();ST().say("accMsg","انحفظ القيد ✓"+(entry.date!==A.day?" بتاريخ "+entry.date+" (يطلع في يومه وشهره)":""))}
+    const dt=($("accDate")||{}).value||A.day;const entry={date:/^\d{4}-\d{2}-\d{2}$/.test(dt)?dt:A.day,type:A.type,amount:amt,cat,method,order:$("accOrd").value.replace(/\D/g,""),note:$("accNote").value.trim(),vch:!!A.vch,party:(($("accParty")||{}).value||"").trim()};
+    try{const rr=await ST().api(A.edit?"acc-update":"acc-add",{entry,key:A.edit?A.edit.key:undefined});A.edit=null;A.vch=false;A.catX="";A.methX="";kept={};if(window.VCH)VCH.reset();await loadMonth();draw();ST().say("accMsg","انحفظ القيد ✓"+(rr.vno?" · سند رقم "+rr.vno:"")+(entry.date!==A.day?" بتاريخ "+entry.date+" (يطلع في يومه وشهره)":""))}
     catch(er){ST().say("accMsg",er.message,true)}finally{A.busy=false}}}
-let kept={};function keep(){kept={amt:$("accAmt").value,ord:$("accOrd").value,note:$("accNote").value,date:($("accDate")||{}).value};if($("accCatX"))A.catX=$("accCatX").value;if($("accMethX"))A.methX=$("accMethX").value}
+let kept={};function keep(){kept={amt:$("accAmt").value,ord:$("accOrd").value,note:$("accNote").value,date:($("accDate")||{}).value,party:$("accParty")?$("accParty").value:kept.party};if($("accCatX"))A.catX=$("accCatX").value;if($("accMethX"))A.methX=$("accMethX").value}
 function restore(){if(kept.amt!=null){$("accAmt").value=kept.amt;$("accOrd").value=kept.ord;$("accNote").value=kept.note}}
 async function setDay(d){const sameMonth=d.slice(0,7)===A.day.slice(0,7);A.day=d;A.edit=null;if(!sameMonth){$("accRoot").insertAdjacentHTML("afterbegin",'<p class="mut">لحظة…</p>');await loadMonth()}draw()}
 

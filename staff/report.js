@@ -114,8 +114,21 @@
     return (n ? P.join(" و") + " ريال" : "") + (hl ? (n ? " و" : "") + w3(hl) + " هللة" : "") + " فقط لا غير";
   }
   const pDay = p => p.d || (/^acc\/20\d\d-\d\d-\d\d\//.test(p.key || "") ? p.key.slice(4, 14) : new Date(p.t + 108e5).toISOString().slice(0, 10));
-  const allV = () => S().orders().flatMap(o => (o.pays || []).map(p => ({ o, p, no: p.no || 0, d: pDay(p) }))).sort((a, b) => (b.no - a.no) || (b.p.t - a.p.t));
+  const accV = e => ({ acc: e, kind: e.type === "out" ? "out" : "in", uid: "a" + e.vno, o: { id: e.order || "", name: e.party || e.note || e.cat || "—", phone: "", file: "" }, p: { t: e.t, amount: e.amount, method: e.method, no: e.vno }, no: e.vno, d: e.date });
+  const allV = () => S().orders().flatMap(o => (o.pays || []).map(p => ({ o, p, kind: "in", uid: o.id + ":" + p.t, no: p.no || 0, d: pDay(p) }))).concat((V.acc || []).map(accV)).sort((a, b) => (b.no - a.no) || (b.p.t - a.p.t));
+  function accDoc(v) {
+    const e = v.acc, inn = v.kind === "in";
+    return '<div class="doc">' + X().docHead(inn ? "سند قبض" : "سند صرف", "رقم السند " + v.no) +
+      '<div class="ig4"><div><span>تاريخ السند</span><b>' + dAr(v.d) + '</b></div><div><span>التصنيف</span><b>' + esc(e.cat || "—") + '</b></div><div><span>طريقة الدفع</span><b>' + esc(e.method || "نقد") + '</b></div><div><span>رقم الطلب</span><b dir="ltr">' + (e.order ? "#" + esc(e.order) : "—") + '</b></div></div>' +
+      '<table class="tb" style="margin-top:14px"><tbody>' +
+      '<tr><td style="width:150px">' + (inn ? "استلمنا من السيد" : "صرفنا إلى") + '</td><td><b>' + esc(e.party || "—") + '</b></td></tr>' +
+      '<tr><td>مبلغ وقدره</td><td><b style="font-size:17px">' + sar(e.amount) + '</b><br><span>' + words(e.amount) + '</span></td></tr>' +
+      '<tr><td>وذلك عن</td><td>' + esc(e.note || e.cat || "") + '</td></tr></tbody></table>' +
+      '<div class="ig4" style="margin-top:34px"><div><span>' + (inn ? "توقيع المستلم" : "توقيع المستلم (اللي استلم المبلغ)") + '</span><b>.........................</b></div><div><span>' + (inn ? "توقيع الدافع" : "توقيع المحاسب") + '</span><b>.........................</b></div><div><span>الختم</span><b>&nbsp;</b></div></div></div>';
+  }
+  window.VCH = { reset: () => { V.acc = null; }, printAcc: e => X().printDoc(accDoc(accV(e)), (e.type === "out" ? "سند صرف " : "سند قبض ") + e.vno) };
   function vDoc(v) {
+    if (v.acc) return accDoc(v);
     const { o, p } = v, b = S().bill(o), upto = (o.pays || []).filter(x => x.t <= p.t).reduce((a, x) => a + x.amount, 0);
     return '<div class="doc">' + X().docHead("سند قبض", "رقم السند " + (v.no || "—")) +
       '<div class="ig4"><div><span>تاريخ السند</span><b>' + dAr(v.d) + '</b></div><div><span>رقم الفاتورة</span><b dir="ltr">#' + esc(o.id) + '</b></div><div><span>رقم الملف</span><b dir="ltr">' + esc(o.file || "—") + '</b></div><div><span>الجوال</span><b dir="ltr">' + esc(o.phone || "—") + '</b></div></div>' +
@@ -129,6 +142,7 @@
   }
   function vchView() {
     const T = today(); if (!V.f && V.by === "date") { V.f = T.slice(0, 7) + "-01"; V.t = T; }
+    if (V.acc == null) { V.acc = []; S().api("vch-list").then(r => { V.acc = r.list || []; if (R.mode === "vch") vchView(); }).catch(() => {}); }
     const L0 = allV(), nos = L0.map(v => v.no).filter(Boolean);
     $("repBody").innerHTML = card("🧾 السندات", '<input id="vQ" type="search" placeholder="🔍 رقم الفاتورة أو اسم العميل أو رقم جواله" autocomplete="off" value="' + esc(V.q) + '">' +
       '<details id="vD" style="margin-top:10px"' + (V.q ? '' : ' open') + '><summary style="cursor:pointer;font-weight:700">▾ اختيار السندات (من … إلى)</summary>' +
@@ -151,19 +165,20 @@
       } else if (V.by === "date") L = L0.filter(v => (!V.f || v.d >= V.f) && (!V.t || v.d <= V.t));
       else { const a = Number(V.f) || 0, b = Number(V.t) || Infinity; L = L0.filter(v => v.no >= a && v.no <= b); }
       L = L.slice().sort((a, b) => (a.no - b.no) || (a.p.t - b.p.t));
-      const tot = L.reduce((a, v) => a + v.p.amount, 0), M = {}; L.forEach(v => { const k = v.p.method || "نقد"; M[k] = (M[k] || 0) + v.p.amount; });
+      const LI = L.filter(v => v.kind === "in"), LO = L.filter(v => v.kind === "out");
+      const tot = LI.reduce((a, v) => a + v.p.amount, 0), totO = LO.reduce((a, v) => a + v.p.amount, 0), M = {}; LI.forEach(v => { const k = v.p.method || "نقد"; M[k] = (M[k] || 0) + v.p.amount; });
       const per = q ? "بحث: " + esc(q) : V.by === "date" ? "الفترة: " + (V.f ? dAr(V.f) : "البداية") + " ← " + (V.t ? dAr(V.t) : "اليوم") : "السندات من رقم " + (V.f || "الأول") + " إلى " + (V.t || "الأخير");
       const table = pdf => L.length ? '<table class="rtb"><tr><th>رقم السند</th><th>التاريخ</th><th>الفاتورة</th><th>العميل</th><th>الطريقة</th><th>المبلغ</th>' + (pdf ? '' : '<th></th>') + '</tr>' +
-        L.map(v => '<tr><td><b dir="ltr">' + (v.no || "—") + '</b></td><td>' + dAr(v.d) + '</td><td dir="ltr">#' + esc(v.o.id) + '</td><td>' + esc(v.o.name) + (v.o.phone ? '<br><small class="mut" dir="ltr">' + esc(v.o.phone) + '</small>' : '') + '</td><td>' + esc(v.p.method || "نقد") + '</td><td><b>' + sar(v.p.amount) + '</b></td>' + (pdf ? '' : '<td><button type="button" class="sm" data-vo="' + v.o.id + ':' + v.p.t + '">📄 فتح</button></td>') + '</tr>').join("") +
-        '<tr><td colspan="5"><b>المجموع (' + num(L.length) + ' سند)</b></td><td><b>' + sar(tot) + '</b></td>' + (pdf ? '' : '<td></td>') + '</tr></table>' : '<p class="mut">ما فيه سندات.</p>';
-      const sum = pdf => '<p class="mut" style="margin:0 0 8px">' + per + '</p><div class="rgrid">' + stat("عدد السندات", num(L.length)) + stat("مجموعها", sar(tot), "#3f9a6e") + Object.entries(M).sort((a, b) => b[1] - a[1]).map(([k, v]) => stat(esc(k), sar(v))).join("") + '</div>' + table(pdf);
+        L.map(v => '<tr><td><b dir="ltr">' + (v.no || "—") + '</b>' + (v.acc ? '<br><small class="mut">' + (v.kind === "out" ? "صرف" : "قبض") + ' · قيد</small>' : '') + '</td><td>' + dAr(v.d) + '</td><td dir="ltr">' + (v.o.id ? "#" + esc(v.o.id) : "—") + '</td><td>' + esc(v.o.name) + (v.o.phone ? '<br><small class="mut" dir="ltr">' + esc(v.o.phone) + '</small>' : '') + '</td><td>' + esc(v.p.method || "نقد") + '</td><td><b' + (v.kind === "out" ? ' style="color:#c0503f">−' : '>') + sar(v.p.amount) + '</b></td>' + (pdf ? '' : '<td><button type="button" class="sm" data-vo="' + esc(v.uid) + '">📄 فتح</button></td>') + '</tr>').join("") +
+        '<tr><td colspan="5"><b>مجموع سندات القبض (' + num(LI.length) + ')</b></td><td><b>' + sar(tot) + '</b></td>' + (pdf ? '' : '<td></td>') + '</tr>' + (LO.length ? '<tr><td colspan="5"><b>مجموع سندات الصرف (' + num(LO.length) + ')</b></td><td><b style="color:#c0503f">−' + sar(totO) + '</b></td>' + (pdf ? '' : '<td></td>') + '</tr>' : '') + '</table>' : '<p class="mut">ما فيه سندات.</p>';
+      const sum = pdf => '<p class="mut" style="margin:0 0 8px">' + per + '</p><div class="rgrid">' + stat("عدد السندات", num(L.length)) + stat("مجموع سندات القبض", sar(tot), "#3f9a6e") + (LO.length ? stat("سندات الصرف (" + num(LO.length) + ")", sar(totO), "#c0503f") : "") + Object.entries(M).sort((a, b) => b[1] - a[1]).map(([k, v]) => stat(esc(k), sar(v))).join("") + '</div>' + table(pdf);
       const custH = cust ? '<h3 class="sh">🧾 فواتير ' + esc(cust[0].name) + ' (' + num(cust.length) + ')</h3><table class="rtb"><tr><th>الفاتورة</th><th>التاريخ</th><th>الإجمالي</th><th>المدفوع</th><th>المتبقي</th><th></th></tr>' +
         cust.map(o => { const b = S().bill(o); return '<tr><td dir="ltr"><b>#' + esc(o.id) + '</b></td><td>' + dAr(oDay(o)) + '</td><td>' + sar(b.total) + '</td><td>' + sar(b.paid) + '</td><td>' + (b.left > 0 ? '<b style="color:#c0503f">' + sar(b.left) + '</b>' : '✓') + '</td><td><button type="button" class="sm" data-vi="' + o.id + '">📄 الفاتورة</button></td></tr>'; }).join("") + '</table>' : '';
       $("vOut").innerHTML = card("", H + '<div class="row" style="gap:8px;margin-bottom:10px;flex-wrap:wrap"><button class="sm g" type="button" id="vPr"' + (L.length ? '' : ' disabled') + '>📄 تقرير السندات PDF</button><button class="sm g" type="button" id="vAll"' + (L.length ? '' : ' disabled') + '>🧾 طباعة كل السندات (' + num(L.length) + ')</button></div>' + custH + '<h3 class="sh">السندات</h3>' + sum(false));
       $("vPr").onclick = () => X().printDoc('<div class="doc">' + X().docHead("تقرير السندات", per) + sum(true) + '<p class="rft">تاريخ التقرير: ' + X().dstr() + '</p></div>', "تقرير السندات");
       $("vAll").onclick = () => { if (L.length > 60 && !confirm(num(L.length) + " سند، الملف بياخذ شوي وقت. أكمل؟")) return; X().printDoc(L.map(vDoc).join(""), "سندات " + (L[0].no || "") + (L.length > 1 ? "-" + (L[L.length - 1].no || "") : "")); };
       $("vOut").onclick = e => {
-        const a = e.target.closest("[data-vo]"); if (a) { const [id, t] = a.dataset.vo.split(":"), v = L.find(x => x.o.id === id && x.p.t === Number(t)); if (v) X().printDoc(vDoc(v), "سند " + (v.no || "") + " فاتورة " + v.o.id); return; }
+        const a = e.target.closest("[data-vo]"); if (a) { const v = L.find(x => x.uid === a.dataset.vo); if (v) X().printDoc(vDoc(v), "سند " + (v.no || "") + " فاتورة " + v.o.id); return; }
         const i = e.target.closest("[data-vi]"); if (i) { const o = S().orders().find(x => x.id === i.dataset.vi); if (o) X().printOrder(o, "inv"); }
       };
     };
