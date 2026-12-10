@@ -320,6 +320,8 @@ function late(o){if(!o.due||o.stage>=5)return false;return Date.parse(o.due+"T23
 function custMsg(o){const n=o.name.split(" ")[0];
   if(o.stage>=5)return "هلا "+n+"، ثوبك جاهز في إليغانزا ✨ طلب رقم "+o.id+".\nوهذي شهادة ميلاد ثوبك: "+SITE+"/thobe/?c="+o.cert;
   return "هلا "+n+"، تم تسجيل طلبك في إليغانزا برقم "+o.id+".\n"+(o.file?"رقم ملفك: "+o.file+"\nتابع ثوبك خطوة بخطوة من تطبيق إليغانزا: "+SITE+"/app/\nادخل برقم ملفك، وكلمة المرور آخر ٤ أرقام من جوالك.":"تقدر تتابع مرحلة ثوبك من هنا: "+SITE+"/#track");}
+/* عميل مسجّل بملف بس ما سوّى طلب في النظام: نرسل له بيانات دخوله للتطبيق */
+function accMsg(c){return "هلا "+String(c.name||"").trim().split(/\s+/)[0]+"، أنت مسجّل عندنا في إليغانزا.\nرقم ملفك: "+c.file+"\nتابع ثيابك خطوة بخطوة من تطبيق إليغانزا: "+SITE+"/app/\nادخل برقم ملفك، وكلمة المرور آخر ٤ أرقام من جوالك."}
 /* تاريخ الاستلام = تاريخ إصدار الفاتورة لو انكتب، وإلا يوم تسجيل الطلب. الطلبات مرتبة عليه: الأقدم فوق */
 const SHOWP=new Set();
 const dueMin=o=>[o.due,...(o.items||[]).map(x=>x.due)].filter(Boolean).sort()[0]||"9999";
@@ -461,7 +463,7 @@ async function csSearch(){await loadCidx();csRun()}
 function csDraw(open){$("cs_r").innerHTML=CS.length?CS.map(c=>{const ppl=[{id:"",name:c.name,hasMeas:c.hasMeas,main:1}].concat(c.members);
   return '<div class="csr" data-f="'+esc(c.file)+'"><div class="row" style="flex-wrap:wrap;gap:6px"><b style="font-size:17px">'+esc(c.name)+'</b><span class="pill">ملف '+esc(c.file)+'</span><span class="mut" dir="ltr">'+esc(c.phone)+'</span><span class="mut" style="font-size:13px">'+(c.orders?num(c.orders)+" طلب · آخر طلب "+fmt(c.last):"ما له طلبات")+'</span></div>'+
   ppl.map(p=>'<div class="row csp"><span style="flex:1">'+(p.main?"👤 ":"👶 ")+esc(p.name)+(p.main?' <span class="mut" style="font-size:12px">(صاحب الملف)</span>':'')+(p.hasMeas?' <span class="pill ok" style="font-size:12px">مقاسات ✓</span>':'')+'</span><button class="sm g" type="button" data-cnew="'+esc(c.file)+'" data-cm="'+esc(p.id)+'">＋ طلب جديد</button><button class="sm" type="button" data-cedit="'+esc(c.file)+'" data-cm="'+esc(p.id)+'">✏️ تعديل</button>'+(p.main?'':'<button class="sm" type="button" data-csplit="'+esc(c.file)+'" data-cm="'+esc(p.id)+'" data-cn="'+esc(p.name)+'" title="يطلع بملف مستقل">📤 ملف مستقل</button><button class="sm r" type="button" data-cmdel="'+esc(c.file)+'" data-cm="'+esc(p.id)+'" data-cn="'+esc(p.name)+'" style="min-height:34px">×</button>')+'</div>').join("")+
-  '<div class="row" style="margin-top:8px;gap:6px;flex-wrap:wrap"><button class="sm" type="button" data-chist="'+esc(c.file)+'">📜 السجل السابق</button><button class="sm" type="button" data-cadd="'+esc(c.file)+'">👤＋ إضافة شخص للملف</button><button class="sm r" type="button" data-cfdel="'+esc(c.file)+'">🗑 حذف الملف</button></div><div class="csx"></div></div>'}).join(""):'<p class="mut" style="margin:8px 0 0">ما فيه عميل بهالبحث. لو جديد، عبّي نموذج «طلب جديد» تحت.</p>'}
+  '<div class="row" style="margin-top:8px;gap:6px;flex-wrap:wrap">'+(!c.orders&&c.phone&&ROLE!=="staff"?'<a class="sm g" target="_blank" rel="noopener" href="'+esc(waTo(c.phone,accMsg(c)))+'">💬 واتساب بيانات حسابه</a>':'')+'<button class="sm" type="button" data-chist="'+esc(c.file)+'">📜 السجل السابق</button><button class="sm" type="button" data-cadd="'+esc(c.file)+'">👤＋ إضافة شخص للملف</button><button class="sm r" type="button" data-cfdel="'+esc(c.file)+'">🗑 حذف الملف</button></div><div class="csx"></div></div>'}).join(""):'<p class="mut" style="margin:8px 0 0">ما فيه عميل بهالبحث. لو جديد، عبّي نموذج «طلب جديد» تحت.</p>'}
 $("cs_r").onclick=async e=>{const b=e.target.closest("button");if(!b)return;const box=b.closest(".csr"),c=CS.find(x=>x.file===box.dataset.f),x=box.querySelector(".csx");
   if(b.dataset.cnew!=null){const mem=b.dataset.cm,p=mem?c.members.find(m=>m.id===mem):{name:c.name};fillForm(null);CUR={file:c.file,member:mem};
     $("o_name").value=p.name;$("o_phone").value=c.phone;$("ofT").textContent="طلب جديد · "+p.name+" · ملف "+c.file;$("o_mbox").open=false;$("o_mhint").textContent="· لحظة…";
@@ -838,7 +840,7 @@ if(tok)start();else show(false);
 </script>
 <script src="xlsx.min.js" defer></script>
 <script>/* تحديث تلقائي: لو فيه نسخة أحدث من الصفحة، تفتح الجديدة بدل النسخة المحفوظة في الجهاز */
-(function(){var V="2026-12-10b";function chk(){fetch("ver.txt?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(t){t=(t||"").trim();if(t&&t!==V){var u=location.pathname+"?v="+encodeURIComponent(t)+location.hash;if(sessionStorage.getItem("elg_v")!==t){sessionStorage.setItem("elg_v",t);location.replace(u)}}}).catch(function(){})}
+(function(){var V="2026-12-10c";function chk(){fetch("ver.txt?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(t){t=(t||"").trim();if(t&&t!==V){var u=location.pathname+"?v="+encodeURIComponent(t)+location.hash;if(sessionStorage.getItem("elg_v")!==t){sessionStorage.setItem("elg_v",t);location.replace(u)}}}).catch(function(){})}
 chk();document.addEventListener("visibilitychange",function(){if(!document.hidden)chk()})})();</script>
 <script src="../confirm.js?v=1"></script><script src="rules.js?v=7" defer></script><script src="acc.js?v=119" defer></script><script src="admin.js?v=3" defer></script><script src="report.js?v=4" defer></script>
 </body>
