@@ -57,7 +57,10 @@ const isMP=o=>!!o.mp&&(!!o.ext||!(o.items&&o.items.length));
 function fabCost(o){const cost=n=>{const it=(A.inv||[]).find(i=>i.name===n);return it&&it.cost||0};
   if(o.items&&o.items.length&&o.items.some(x=>Number(x.meters)>0))return o.items.reduce((a,x)=>a+(Number(x.meters)||0)*cost(x.fabric),0);
   const fs=[...new Set((o.items||[]).map(x=>x.fabric).filter(Boolean))];return (o.invM||0)*cost(fs.length===1?fs[0]:o.fabric)}
-function oProfit(o){const t=billT(o),q=window.costQ?costQ(o.items,o.qty||1):(o.qty||1),em=window.embCost?embCost(o.items):0;let c=o.cost;if(isMP(o)){c={fab:0,lab:0,ext:em};const cost=(o.fee||0)+em;return{t,cost,p:t-cost,m:t?(t-cost)/t*100:0,c}}if(!c){c={fab:fabCost(o),lab:q*perThobe(),ext:0}}
+const EMBP=()=>window.EMBC||[25,30,35,40,45,80,100,120,150];
+/* عدد الثياب اللي عليها تكاليف (القطع «بدون تكاليف» ما تنحسب) — محسوبة هنا مباشرة بدون الاعتماد على صفحة الطلبات */
+const cQ=o=>(o.items&&o.items.length)?o.items.reduce((a,x)=>a+(x.nocost?0:(x.qty||1)),0):(o.qty||1);
+function oProfit(o){const t=billT(o),q=cQ(o),em=embOf(o).c;let c=o.cost;if(isMP(o)){c={fab:0,lab:0,ext:em};const cost=(o.fee||0)+em;return{t,cost,p:t-cost,m:t?(t-cost)/t*100:0,c}}if(!c){c={fab:fabCost(o),lab:q*perThobe(),ext:0}}
   c={...c,ext:(c.ext||0)+em};const cost=c.fab+c.lab+c.ext+(o.fee||0);return{t,cost,p:t-cost,m:t?(t-cost)/t*100:0,c}}
 function costRow(x){return `<div class="row cr" style="gap:6px"><input class="cn" placeholder="اسم التكلفة (مثال: كي وتغليف)" value="${esc(x.name||"")}" style="flex:2;min-width:0"><input class="ca" inputmode="decimal" dir="ltr" placeholder="ريال" value="${x.amount||""}" style="flex:1;min-width:0"><button class="sm r" type="button" data-cdel style="min-height:40px">حذف</button></div>`}
 function costTot(){const t=[...document.querySelectorAll("#cItems .ca")].reduce((a,i)=>a+(Number(String(i.value).replace(/[^\d.]/g,""))||0),0);if($("cTot"))$("cTot").textContent=money(t)}
@@ -84,7 +87,7 @@ function profitCard(){const mk=A.day.slice(0,7),C=A.costs||{},ords=A.orders.filt
 function baseCard(){const mk=A.day.slice(0,7),C=A.costs||{},per=(C.items&&C.items.length?C.items.reduce((a,x)=>a+(Number(x.amount)||0),0):(C.labor||0)+(C.extras||0));
   const ords=A.orders.filter(o=>billT(o)>0&&oDay(o).slice(0,7)===mk);let S=0,N=0,E=0;const ET={};
   for(const o of ords){const t=billT(o),its=(o.items&&o.items.length)?o.items:null,q=its?its.reduce((a,x)=>a+(x.nocost?0:(x.qty||1)),0):(o.qty||1);S+=t;if(!isMP(o))N+=q;
-    for(const x of its||[]){if(x.nocost)continue;const n=parseInt((x.opts||{})["نوع التطريز"]);if(x.opts&&x.opts["التطريز"]==="تطريز"&&n>=1&&n<=9){const c=(window.EMBC?EMBC[n-1]:0)*(x.qty||1);E+=c;const k="تطريز "+n;ET[k]=ET[k]||{n:0,c:0};ET[k].n+=x.qty||1;ET[k].c+=c}}}
+    for(const x of its||[]){if(x.nocost)continue;const n=parseInt((x.opts||{})["نوع التطريز"]);if(x.opts&&x.opts["التطريز"]==="تطريز"&&n>=1&&n<=9){const c=EMBP()[n-1]*(x.qty||1);E+=c;const k="تطريز "+n;ET[k]=ET[k]||{n:0,c:0};ET[k].n+=x.qty||1;ET[k].c+=c}}}
   const fix=N*per,M=S-fix-E,pc=S?Math.round(M/S*100):0;
   return `<div class="card" id="accBase"><h2>🧮 الهامش الأساسي (${mk})</h2>
   ${ords.length?`<div class="kpis"><div class="kpi pk" data-pk="b:sales"><small>مبيعات الطلبات ›</small><b>${money(S)}</b><small>${N} ثوب</small></div><div class="kpi pk" data-pk="b:fix"><small>تكلفة الثياب (${money(per)} × ${N}) ›</small><b class="outc">${money(fix)}</b></div><div class="kpi pk" data-pk="b:emb"><small>التطريز ›</small><b class="outc">${money(E)}</b></div></div>
@@ -93,7 +96,7 @@ function baseCard(){const mk=A.day.slice(0,7),C=A.costs||{},per=(C.items&&C.item
   <p class="mut" style="font-size:13px;margin-top:8px">الهامش الأساسي = مبيعات الشهر − ${money(per)} عن كل ثوب − تكلفة التطريز حسب نوعه. ما ينخصم منه القماش ولا الإيجار والرواتب. تعدّل الـ ${money(per)} من «⚙️ التكاليف وحاسبة السعر» تحت.</p><div class="pkOut" id="pkOut_b"></div>`:'<p class="mut">ما فيه طلبات بأسعار هذا الشهر.</p>'}</div>`}
 /* ===== التفاصيل عند الضغط على أي خانة في «الهامش الأساسي» و«ربحية الطلبات» ===== */
 function perThobe(){const C=A.costs||{};return C.items&&C.items.length?C.items.reduce((a,x)=>a+(Number(x.amount)||0),0):(C.labor||0)+(C.extras||0)}
-function embOf(o,type){let c=0,n=0;for(const x of o.items||[]){if(x.nocost)continue;const k=parseInt((x.opts||{})["نوع التطريز"]);if(x.opts&&x.opts["التطريز"]==="تطريز"&&k>=1&&k<=9&&(!type||k===type)){c+=(window.EMBC?EMBC[k-1]:0)*(x.qty||1);n+=x.qty||1}}return{c,n}}
+function embOf(o,type){let c=0,n=0;for(const x of o.items||[]){if(x.nocost)continue;const k=parseInt((x.opts||{})["نوع التطريز"]);if(x.opts&&x.opts["التطريز"]==="تطريز"&&k>=1&&k<=9&&(!type||k===type)){c+=EMBP()[k-1]*(x.qty||1);n+=x.qty||1}}return{c,n}}
 function mRows(){const mk=A.day.slice(0,7),per=perThobe();return A.orders.filter(o=>billT(o)>0&&oDay(o).slice(0,7)===mk).map(o=>{const t=billT(o),its=(o.items&&o.items.length)?o.items:null,q=its?its.reduce((a,x)=>a+(x.nocost?0:(x.qty||1)),0):(o.qty||1),fix=isMP(o)?0:q*per,em=embOf(o).c,P=oProfit(o);
   return{o,t,q,fix,em,bm:t-fix-em,fab:P.c.fab||0,lab:(P.c.lab||0)+((P.c.ext||0)-em),fee:o.fee||0,cost:P.cost,p:P.p,m:P.m}})}
 function pkShow(k){const box=$(k[0]==="b"?"pkOut_b":"pkOut_p");if(!box)return;if(box.dataset.k===k){box.innerHTML="";box.dataset.k="";return}
