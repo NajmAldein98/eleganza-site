@@ -106,3 +106,11 @@ textarea.xin{min-height:96px;padding:12px 16px;resize:vertical}
 .tvid span{position:absolute;inset-inline:0;bottom:0;padding:30px 14px 14px;background:linear-gradient(transparent,#000c);color:var(--iv);font-size:14px}
 
 .jcap{position:absolute;top:12px;inset-inline:10px;z-index:1;font-style:normal;font-weight:700;font-size:14px;line-height:1.4;color:#111;text-align:center;padding:8px 10px;border-radius:12px;background:#ffffffb3;border:1px solid #ffffffcc;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);box-shadow:0 6px 18px #0004}
+
+.ep .epv{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:0;transition:transform 1.2s cubic-bezier(.2,.7,.2,1)}
+.ep:hover .epv,.ep:focus-visible .epv{transform:scale(1.06)}
+.ep .epsh{position:absolute;inset:0;z-index:0;background:linear-gradient(to top,#000000eb 0%,#000000a6 34%,transparent 60%),linear-gradient(to bottom,#000000a0,transparent 22%)}
+.ep.hasv .big,.ep.hasv svg.thr{display:none}
+.ep.hasv .no{z-index:1;background:#0009;padding:3px 10px;border-radius:999px;top:14px;inset-inline-start:14px;backdrop-filter:blur(4px)}
+.ep.hasv .play{position:relative;z-index:1}
+.ep.hasv h3,.ep.hasv p,.ep.hasv .soon{z-index:1}

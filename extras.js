@@ -64,11 +64,16 @@ function pick(store,b){const q=b.dataset.q,i=+b.dataset.i,m=b.dataset.m==="1";le
 function stories(){const C=E().C;const box=$("eps");if(!box)return;
   const eps=E().lines(C.stories||"");$("stories").hidden=!eps.length;
   const ig=/^https:\/\//.test(C.instagram||"")?C.instagram:"";
-  box.innerHTML=eps.map(([t,d,u],i)=>{const link=/^https:\/\//.test(u||"")?u:"";const href=link||ig;
-    const inner='<span class="no">'+x("ep")+' '+num(i+1)+'</span><span class="big" aria-hidden="true">'+num(i+1)+'</span>'+
+  box.innerHTML=eps.map(([t,d,u,v],i)=>{const link=/^https:\/\//.test(u||"")?u:"";const href=link||ig;const vid=/^[a-z0-9-]+$/.test(v||"")?v:"";
+    const inner=(vid?'<video class="epv" src="media/'+vid+'.mp4" poster="media/'+vid+'.jpg" muted loop playsinline preload="none" aria-hidden="true"></video><span class="epsh" aria-hidden="true"></span>':'')+'<span class="no">'+x("ep")+' '+num(i+1)+'</span><span class="big" aria-hidden="true">'+num(i+1)+'</span>'+
     '<svg class="thr" viewBox="0 0 100 178" preserveAspectRatio="none" aria-hidden="true"><path d="M'+(20+i*17%60)+' -5 C 90 40, 0 70, '+(60+i*11%30)+' 110 S 30 170, 80 190" fill="none" stroke="#b69a66" stroke-width=".6" stroke-dasharray="2 2"/></svg>'+
     '<span class="play"><svg viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></svg></span><h3>'+esc(t)+'</h3><p>'+esc(d||"")+'</p>'+(link?"":'<span class="soon">'+x("soon")+'</span>');
-    return href?'<a class="ep" href="'+esc(href)+'" target="_blank" rel="noopener" aria-label="'+esc(x("watch")+": "+t)+'">'+inner+'</a>':'<div class="ep">'+inner+'</div>'}).join("");
+    const cls=vid?"ep hasv":"ep";
+    return href?'<a class="'+cls+'" href="'+esc(href)+'" target="_blank" rel="noopener" aria-label="'+esc(x("watch")+": "+t)+'">'+inner+'</a>':'<div class="'+cls+'">'+inner+'</div>'}).join("");
+  const vs=box.querySelectorAll("video.epv");
+  if(!("IntersectionObserver" in window)){vs.forEach(v=>{v.preload="auto";v.play().catch(()=>{})});return}
+  const eio=new IntersectionObserver(es=>es.forEach(e=>{const v=e.target;if(e.isIntersecting){if(v.preload!=="auto")v.preload="auto";v.play().catch(()=>{})}else v.pause()}),{threshold:.35});
+  vs.forEach(v=>eio.observe(v));
 }
 const step=d=>{const b=$("eps");const w=(b.querySelector(".ep")||{}).offsetWidth||240;b.scrollBy({left:d*(w+18)*(document.documentElement.dir==="rtl"?-1:1),behavior:"smooth"})};
 $("epNext").addEventListener("click",()=>step(1));$("epPrev").addEventListener("click",()=>step(-1));
