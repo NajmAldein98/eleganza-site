@@ -3,7 +3,8 @@
   publish = "dist"
   # Netlify يُستخدم لخادم بطاقة الولاء فقط (الموقع نفسه على GitHub Pages).
   # تخطَّ النشر إذا ما تغيّر الخادم، عشان ما تنصرف نقاط Netlify على كل تعديل في الموقع.
-  ignore = "git diff --quiet $CACHED_COMMIT_REF $COMMIT_REF -- netlify/functions/ netlify/lib/ package.json"
+  # نفس النسخة انطلبت مرة ثانية (Trigger deploy بعد تغيير رمز)؟ انشر ولا تتخطَّ.
+  ignore = "[ \"$CACHED_COMMIT_REF\" != \"$COMMIT_REF\" ] && git diff --quiet $CACHED_COMMIT_REF $COMMIT_REF -- netlify/functions/ netlify/lib/ package.json"
 
 [functions]
   directory = "netlify/functions"
