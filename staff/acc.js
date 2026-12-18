@@ -436,5 +436,5 @@ async function exportXL(kind){const msg=t=>ST().say("xlMsg",t);if(!window.XLSX){
   X.writeFile(wb,"Eleganza-حسابات-"+label+".xlsx");msg("نزل الملف ✓")}
 
 async function peek(){if(ST().role()!=="owner")return;try{await loadMonth();alertCard(alerts())}catch(e){}}
-window.ACC={load,peek};
+window.ACC={load,peek,loadMonth,A,alerts,today,addDays,monthStart,monthEnd,billT,oDay,oProfit,isOwn,DRAW,CATS,METHODS};
 })();
