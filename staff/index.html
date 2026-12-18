@@ -267,7 +267,7 @@ body.pdoc{background:#fff!important}body.pdoc>*:not(#prt){display:none!important
       <details id="waC" style="margin-top:14px"><summary style="cursor:pointer;font-weight:700">📲 رسائل الواتساب التلقائية</summary>
         <p class="mut" style="font-size:13px;margin:8px 0">ترسل للعميل لحالها عن طريق Kapso: تأكيد استلام الطلب، «ثوبك جاهز» أول ما تصير المرحلة جاهز، تذكير لو ما استلمه خلال ٣ أيام، وشكر مع رابط التقييم بعد الاستلام. كل رسالة تنرسل مرة وحدة بس لكل طلب.</p>
         <div id="wa_st" class="mut">لحظة…</div>
-        <div class="row" style="flex-wrap:wrap;margin-top:8px"><button class="sm g" type="button" id="wa_setup">إرسال القوالب لموافقة واتساب</button></div>
+        <div class="row" style="flex-wrap:wrap;margin-top:8px"><button class="sm g" type="button" id="wa_setup">إرسال القوالب لموافقة واتساب</button><span class="mut">الاسم الجديد يشتغل لحاله بعد الموافقة، ولين ذاك الوقت ترسل الرسائل القديمة.</span></div>
         <div class="f" style="margin-top:8px"><label>رسالة تجربة لجوالك<input id="wa_tp" inputmode="tel" dir="ltr" placeholder="05xxxxxxxx"></label></div>
         <button class="sm" type="button" id="wa_test">أرسل تجربة</button><div class="msg" id="wa_msg"></div>
       </details>
@@ -917,7 +917,7 @@ if(tok)start();else show(false);
 </script>
 <script src="../fx/ready.js?v=1" defer></script><script src="xlsx.min.js" defer></script>
 <script>/* تحديث تلقائي: لو فيه نسخة أحدث من الصفحة، تفتح الجديدة بدل النسخة المحفوظة في الجهاز */
-(function(){var V="2026-12-18b";function chk(){fetch("ver.txt?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(t){t=(t||"").trim();if(t&&t!==V){var u=location.pathname+"?v="+encodeURIComponent(t)+location.hash;if(sessionStorage.getItem("elg_v")!==t){sessionStorage.setItem("elg_v",t);location.replace(u)}}}).catch(function(){})}
+(function(){var V="2026-12-18c";function chk(){fetch("ver.txt?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(t){t=(t||"").trim();if(t&&t!==V){var u=location.pathname+"?v="+encodeURIComponent(t)+location.hash;if(sessionStorage.getItem("elg_v")!==t){sessionStorage.setItem("elg_v",t);location.replace(u)}}}).catch(function(){})}
 chk();document.addEventListener("visibilitychange",function(){if(!document.hidden)chk()})})();</script>
 <script src="../confirm.js?v=1"></script><script src="rules.js?v=7" defer></script><script src="acc.js?v=129" defer></script><script src="room.js?v=1" defer></script><script src="admin.js?v=3" defer></script><script src="report.js?v=5" defer></script>
 </body>

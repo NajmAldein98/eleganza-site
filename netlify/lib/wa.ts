@@ -9,27 +9,28 @@ export const STAGE_READY = 5;
 
 export type WaKind = "received" | "ready" | "remind" | "thanks";
 
+// _v2 = الاسم الصحيح «إليغانزا». old = القالب القديم المعتمد، نستخدمه لين توافق Meta على الجديد.
 // القوالب: Meta لازم توافق عليها قبل الإرسال. {{1}} وغيرها تتعبّى من بيانات الطلب.
-export const TEMPLATES: Record<WaKind, { name: string; text: string; example: string[] }> = {
+export const TEMPLATES: Record<WaKind, { name: string; old: string; text: string; example: string[] }> = {
   received: {
-    name: "elg_order_received",
-    text: "أهلاً {{1}} 🤍\nاستلمنا طلبك رقم {{2}} في إليجانزا، وبدأ الخيّاط شغله عليه.\nموعد التسليم المتوقع: {{3}}\nتقدر تتابع مراحل ثوبك من تطبيق إليجانزا برقم ملفك {{4}}، وبنبلغك هنا أول ما يجهز.",
+    name: "elg_order_received_v2", old: "elg_order_received",
+    text: "أهلاً {{1}} 🤍\nاستلمنا طلبك رقم {{2}} في إليغانزا، وبدأ الخيّاط شغله عليه.\nموعد التسليم المتوقع: {{3}}\nتقدر تتابع مراحل ثوبك من تطبيق إليغانزا برقم ملفك {{4}}، وبنبلغك هنا أول ما يجهز.",
     example: ["محمد", "1750", "15 ديسمبر", "1023"],
   },
   ready: {
-    name: "elg_order_ready",
-    text: "{{1}}، ثوبك جاهز ✨\nطلبك رقم {{2}} خلص من الكي والتغليف وينتظرك في إليجانزا.\nحيّاك في أي وقت يناسبك، ولو تبي توصيل ردّ علينا هنا.",
+    name: "elg_order_ready_v2", old: "elg_order_ready",
+    text: "{{1}}، ثوبك جاهز ✨\nطلبك رقم {{2}} خلص من الكي والتغليف وينتظرك في إليغانزا.\nحيّاك في أي وقت يناسبك، ولو تبي توصيل ردّ علينا هنا.",
     example: ["محمد", "1750"],
   },
   remind: {
-    name: "elg_pickup_reminder",
-    text: "مرحباً {{1}} 🤍\nثوبك (طلب رقم {{2}}) جاهز من {{3}} أيام وما زال ينتظرك في إليجانزا.\nمرّنا متى ما ناسبك، ولو تبي توصيل ردّ علينا هنا.",
+    name: "elg_pickup_reminder_v2", old: "elg_pickup_reminder",
+    text: "مرحباً {{1}} 🤍\nثوبك (طلب رقم {{2}}) جاهز من {{3}} أيام وما زال ينتظرك في إليغانزا.\nمرّنا متى ما ناسبك، ولو تبي توصيل ردّ علينا هنا.",
     example: ["محمد", "1750", "4"],
   },
   thanks: {
-    name: "elg_thank_you",
-    text: "شكراً {{1}} على ثقتك في إليجانزا 🤍\nنتمنى الثوب يعجبك ويلبس عليك بالعافية.\nرأيك يهمنا ويساعد غيرك يعرفنا، قيّمنا من هنا: {{2}}\nوأي ملاحظة على المقاس، ردّ علينا هنا ونضبطها لك.",
-    example: ["محمد", "https://maps.app.goo.gl/hA5cTmBiFtg6ndQj8"],
+    name: "elg_thank_you_v2", old: "elg_thank_you",
+    text: "شكراً {{1}} على ثقتك في إليغانزا 🤍\nنتمنى الثوب يعجبك ويلبس عليك بالعافية.\nرأيك يهمنا ويساعد غيرك يعرفنا، قيّمنا من هنا: {{2}}\nوأي ملاحظة على المقاس، ردّ علينا هنا ونضبطها لك.",
+    example: ["محمد", "https://maps.app.goo.gl/9LafRiz9AbYE6GYRA"],
   },
 };
 
@@ -53,20 +54,27 @@ const dueText = (due: string) => {
 async function call(path: string, init: RequestInit = {}) {
   const r = await fetch(BASE + path, { ...init, headers: headers(), signal: AbortSignal.timeout(8000) });
   const j: any = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(j?.error?.message || j?.error || "خطأ " + r.status);
+  if (!r.ok) throw Object.assign(new Error(j?.error?.message || j?.error || "خطأ " + r.status), { status: r.status, code: Number(j?.error?.code) || 0 });
   return j;
 }
 
 export async function sendTemplate(phone: string, kind: WaKind, params: string[]) {
   const t = TEMPLATES[kind];
-  return call("/" + env("KAPSO_PHONE_ID") + "/messages", {
+  const send = (name: string) => call("/" + env("KAPSO_PHONE_ID") + "/messages", {
     method: "POST",
     body: JSON.stringify({
       messaging_product: "whatsapp", to: toIntl(phone), type: "template",
-      template: { name: t.name, language: { code: "ar" },
+      template: { name, language: { code: "ar" },
         components: [{ type: "body", parameters: params.map((x) => ({ type: "text", text: String(x).slice(0, 300) || "-" })) }] },
     }),
   });
+  try { return await send(t.name); }
+  catch (e: any) {
+    // نرجع للقديم بس إذا واتساب رفض القالب نفسه (يعني ما انرسل شي). انقطاع الاتصال ما نعيده عشان ما توصل مرتين.
+    const tpl = (e.code >= 132000 && e.code < 133000) || (e.status >= 400 && e.status < 500 && /template/i.test(e.message));
+    if (!tpl) throw e;
+    return send(t.old);
+  }
 }
 
 function paramsFor(kind: WaKind, o: any, extra: { review?: string } = {}) {
@@ -112,8 +120,9 @@ async function wabaId(): Promise<string> {
 export async function listTemplates() {
   const w = await wabaId();
   const j = await call("/" + w + "/message_templates?limit=100");
-  const mine = new Set(Object.values(TEMPLATES).map((t) => t.name));
-  return (j.data || []).filter((t: any) => mine.has(t.name)).map((t: any) => ({ name: t.name, status: t.status, category: t.category }));
+  const mine = new Set(Object.values(TEMPLATES).flatMap((t) => [t.name, t.old]));
+  return (j.data || []).filter((t: any) => mine.has(t.name)).map((t: any) => ({ name: t.name, status: t.status, category: t.category }))
+    .sort((a: any, b: any) => Number(b.name.endsWith("_v2")) - Number(a.name.endsWith("_v2")));
 }
 
 export async function createTemplates() {
@@ -132,6 +141,5 @@ export async function createTemplates() {
   return out;
 }
 
-export const LABELS: Record<string, string> = {
-  elg_order_received: "تأكيد استلام الطلب", elg_order_ready: "ثوبك جاهز", elg_pickup_reminder: "تذكير بالاستلام", elg_thank_you: "شكر وطلب تقييم",
-};
+const L: [string, string][] = [["elg_order_received", "تأكيد استلام الطلب"], ["elg_order_ready", "ثوبك جاهز"], ["elg_pickup_reminder", "تذكير بالاستلام"], ["elg_thank_you", "شكر وطلب تقييم"]];
+export const LABELS: Record<string, string> = Object.fromEntries(L.flatMap(([n, t]) => [[n + "_v2", t + " · إليغانزا"], [n, t + " · القديم"]]));
