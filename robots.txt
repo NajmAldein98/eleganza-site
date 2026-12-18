@@ -1,0 +1,4 @@
+User-agent: *
+Disallow: /staff/
+Disallow: /card/owner/
+Sitemap: https://eleganza-tailor.com/sitemap.xml

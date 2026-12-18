@@ -1,0 +1,26 @@
+/* تحسينات ديسمبر ٢٠٢٦ */
+.ivs .fab-card{background:#fff}.ivs .fab-card h3{color:#111}.ivs .fab-card p,.ivs .note,.ivs .lead{color:#5f5b54}.fgrid .cmpbtn{min-height:44px;align-items:center}
+/* الواتساب في الزاوية */
+.wa-float{left:auto;margin:0;inset-inline-end:16px;width:54px;height:54px}
+/* الرأس: زر الحجز هو الأوضح */
+#hdrC{display:inline-flex!important;padding:0 16px!important}
+@media(max-width:1319px){.socT{display:grid;width:44px;height:44px;padding:0;background:#ffffff08;border-color:#b69a6666}.socT span{display:none}.socT svg{stroke:var(--g2)}.socT::after{border-radius:50%}}
+.lang{min-width:44px;min-height:44px}
+@media(max-width:360px){#hdrC{padding:0 11px!important;font-size:13px!important}}
+/* قصتنا + رحلة الثوب: قسم واحد */
+#chaps,#journey .jr,#journey .kick,#journey h2,#journey .lead{display:none}
+#story{padding-bottom:0}#journey{background:var(--bk2);padding-top:28px}
+/* خدمات تنفتح عند الحاجة */
+.svc{background:var(--iv);color:#111}.svc .sl{list-style:none;margin:26px 0 0;padding:0;border-top:1px solid #d9d1bf}
+.svc ul.sl>li{border-bottom:1px solid #d9d1bf}
+.svc .sl>li>button{width:100%;display:grid;grid-template-columns:1fr 44px;align-items:center;gap:12px;background:none;border:0;padding:20px 0;font:inherit;color:inherit;text-align:start;cursor:pointer}
+.svc .sl>li>button b{display:block;font:700 22px/1.35 "IBM Plex Sans Arabic",sans-serif}.svc .sl>li>button small{font-size:15px;color:#5f5b54}
+.svc .sl>li>button i{width:44px;height:44px;border-radius:50%;border:1.5px solid #111;position:relative;transition:transform .45s cubic-bezier(.22,1,.36,1),background .3s}
+.svc .sl i::before,.svc .sl i::after{content:"";position:absolute;inset:50% auto auto 50%;width:16px;height:2px;background:#111;transform:translate(-50%,-50%)}.svc .sl i::after{transform:translate(-50%,-50%) rotate(90deg)}
+.svc [aria-expanded=true] i{transform:rotate(135deg);background:var(--g)}
+.svc .bdy{display:none}.svc .bdy.open{display:block;animation:svcIn .5s cubic-bezier(.22,1,.36,1)}
+@keyframes svcIn{from{opacity:0;clip-path:inset(0 0 100% 0)}to{opacity:1;clip-path:inset(0)}}
+.svc .bdy>.band{padding:6px 0 36px;background:none!important}.svc .bdy>.band .wrap>.kick,.svc .bdy>.band .wrap>h2{display:none}
+.svc .bdy>.prefs{background:#111!important;border-radius:24px;padding:24px 18px;margin-bottom:28px;color:var(--iv)}
+.svc #policy{display:none}
+@media(prefers-reduced-motion:reduce){.svc .bdy.open{animation:none}}
