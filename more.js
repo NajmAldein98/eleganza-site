@@ -13,3 +13,7 @@ const st=$("story"),jn=$("journey");if(st&&jn)st.after(jn);
 txt();new MutationObserver(txt).observe(document.documentElement,{attributes:true,attributeFilter:["lang"]});
 const h=()=>{const k=location.hash.slice(1);if(T[k]&&k!=="k")open(k,true,true)};addEventListener("hashchange",h);document.addEventListener("click",e=>{const a=e.target.closest('a[href^="#"]');if(a&&T[a.hash.slice(1)])setTimeout(()=>open(a.hash.slice(1),true,true),0)});h();
 })();
+
+/* فيديو الواجهة: ينتظر نهاية الافتتاحية، ويتوقف خارج الشاشة */
+(()=>{const v=document.getElementById("hv");if(!v)return;if(matchMedia("(prefers-reduced-motion: reduce)").matches||(navigator.connection&&navigator.connection.saveData))return;let on=false;const go=()=>{on&&!document.getElementById("intro")?v.play().catch(()=>{}):v.pause()};
+new IntersectionObserver(e=>{on=e[0].isIntersecting;go()},{threshold:.1}).observe(v);new MutationObserver(go).observe(document.body,{childList:true});document.addEventListener("visibilitychange",()=>document.hidden?v.pause():go())})();

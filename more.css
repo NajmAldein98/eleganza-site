@@ -37,3 +37,9 @@
 .tsc svg{height:100%;width:100%;max-width:640px;overflow:visible}.tcap{margin:0 0 8px;min-height:2.7em;text-align:center;max-width:12em;font:700 clamp(27px,7.4vw,52px)/1.3 "IBM Plex Sans Arabic",sans-serif;color:var(--iv);text-wrap:balance}.tcap.in{animation:tcap .6s cubic-bezier(.22,1,.36,1)}@keyframes tcap{from{clip-path:inset(0 0 100% 0);transform:translateY(22px)}to{clip-path:inset(-10% -10% -20% -10%);transform:none}}
 .tsc .gr path{stroke:#b69a66;stroke-opacity:.14;stroke-width:1}.tsc .sd{fill:#000}.tsc .fo{fill:url(#tF)}.tsc .ch{fill:none;stroke:#F7E9C4;stroke-width:2.2;stroke-linecap:round;stroke-dasharray:1 1;stroke-dashoffset:1}.tsc .sm{fill:none;stroke:#B8892F;stroke-width:2.4;stroke-linecap:round;stroke-dasharray:6 5}.tsc .mk{fill:none;stroke:#fff;stroke-width:9;stroke-dasharray:1 1;stroke-dashoffset:1}.tsc .bt circle:first-child{fill:#E9D7A6;stroke:#8a6c36;stroke-width:1}
 .tsc.rm{height:auto}.tsc.rm .tst{position:static}
+
+/* ===== الواجهة: زر وخيط ===== */
+.hero{background:#0a0a0a}.hero .bg video{position:absolute;display:block;object-fit:cover}
+@media(max-width:700px){.hero .bg video{left:0;top:-128px;width:100%;height:auto;aspect-ratio:9/16;object-position:50% 50%}.hero::after,html[dir=ltr] .hero::after{background:linear-gradient(to top,#0a0a0a 0%,#0a0a0af2 42%,#0a0a0a8c 54%,transparent 68%)}}
+@media(min-width:701px){.hero .bg video{left:0;top:0;width:50%;height:100%;object-position:50% 46%;-webkit-mask:linear-gradient(to left,transparent,#000 24%);mask:linear-gradient(to left,transparent,#000 24%)}.hero .txt{max-width:min(600px,44vw)}.hero::after,html[dir=ltr] .hero::after{background:linear-gradient(to top,#0a0a0a 0%,transparent 26%)}}
+#intro{background:#1d1c1a;transition:opacity .9s ease,visibility .9s}#intro video{mix-blend-mode:normal}#intro.on video{opacity:1}#intro.see:not(.out){opacity:.5}

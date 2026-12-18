@@ -416,7 +416,7 @@ nav{display:none}.cfg,.story-grid{grid-template-columns:minmax(0,1fr)}.stage{pos
 @media(prefers-reduced-motion:reduce){.gem::before{animation:none;opacity:.6}.gem::after{animation:none;opacity:0}}
 </style>
 <link rel="stylesheet" href="extras.css?v=9">
-<link rel="stylesheet" href="more.css?v=1">
+<link rel="stylesheet" href="more.css?v=2">
 </head>
 <body>
 <div id="intro"><video id="iv" playsinline muted preload="none" aria-hidden="true"></video><div class="ibtns"><button id="snd" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg><span data-t="snd">تشغيل الصوت</span></button><button id="skip" type="button" data-t="skip">تخطي</button></div></div>
@@ -441,7 +441,7 @@ nav{display:none}.cfg,.story-grid{grid-template-columns:minmax(0,1fr)}.stage{pos
 
 <main id="top">
 <section class="hero">
-  <div class="bg"><img src="img/fabric.webp" alt=""><img class="halo" src="img/glow.webp" alt="" aria-hidden="true"><img class="glow" src="img/glow.webp" alt="" aria-hidden="true"></div>
+  <div class="bg"><video id="hv" src="media/button.mp4" poster="media/button.jpg" muted loop playsinline preload="metadata" aria-hidden="true"></video></div>
   <canvas id="dust" aria-hidden="true"></canvas>
   <div class="hin"><div class="txt">
     <span class="gw lgw rv"><img class="lg" src="img/logo-crown.png" alt="إليغانزا للخياطة"><i class="gem" style="left:78.9%;top:23.3%;--gs:15%;--d:1.2s"></i></span>
@@ -871,15 +871,19 @@ let ended=false;
 const endIntro=()=>{if(ended)return;ended=true;intro.classList.add("out");try{sessionStorage.setItem("elg_intro","1")}catch(e){}setTimeout(()=>{try{iv.pause()}catch(e){}intro.remove()},1000)};
 if(seen||matchMedia("(prefers-reduced-motion: reduce)").matches){intro.remove()}else{
   let guard=setTimeout(endIntro,8000);
-  iv.addEventListener("playing",()=>{intro.classList.add("on");setTimeout(endIntro,2000)},{once:true});
+  iv.addEventListener("playing",()=>{intro.classList.add("on");setTimeout(endIntro,4700)},{once:true});
   iv.addEventListener("ended",()=>setTimeout(endIntro,700));
   iv.addEventListener("error",endIntro);
-  iv.src="img/intro.mp4";iv.preload="auto";
+  iv.src="img/intro3d.mp4";iv.preload="auto";
   iv.volume=.5;iv.muted=false;
   // الصوت يشتغل لحاله بنص القوة. إذا منعه المتصفح، يشتغل الفيديو بدون صوت ويرجع الصوت مع أول لمسة أو تمرير
-  iv.play().catch(()=>{iv.muted=true;iv.play().catch(endIntro);
-    const unmute=()=>{if(!ended){iv.muted=false;iv.volume=.5}["pointerdown","touchstart","keydown","wheel","scroll"].forEach(ev=>removeEventListener(ev,unmute,true))};
-    ["pointerdown","touchstart","keydown","wheel","scroll"].forEach(ev=>addEventListener(ev,unmute,{capture:true,passive:true}))});
+  // ننتظر لحظة قبل الإعادة: المتصفح يوقف الفيديو بعد رفض الصوت، ولو أعدنا فوراً تختفي الافتتاحية
+  const quiet=n=>setTimeout(()=>{if(ended)return;iv.muted=true;iv.play().catch(()=>n?quiet(n-1):endIntro())},120);
+  iv.play().catch(()=>{quiet(3);
+    const EV=["click","keydown","touchend"],unmute=()=>{EV.forEach(ev=>removeEventListener(ev,unmute,true));if(ended)return;iv.muted=false;iv.volume=.5;if(iv.paused){iv.muted=true;iv.play().catch(()=>{})}};
+    EV.forEach(ev=>addEventListener(ev,unmute,{capture:true,passive:true}))});
+  // الصفحة تنزل عادي والافتتاحية شغالة، وتشف مع أول نزول
+  addEventListener("scroll",()=>{if(scrollY>12)intro.classList.add("see")},{passive:true});
   $("snd").remove();
   $("skip").addEventListener("click",endIntro);
 }
@@ -1247,6 +1251,6 @@ $("reset").addEventListener("click",()=>{CD={...DEF};fillForm();$("msg").textCon
 <script src="extras.js?v=9" defer></script>
 <script src="confirm.js?v=1"></script><script>ELGCONFIRM.add(["#save","حفظ ونشر التعديلات على الموقع؟\nتطلع للزوار خلال دقايق."],["#reset","استرجاع المحتوى الأصلي؟\nتضيع التعديلات اللي ما انحفظت.",{danger:true}]);</script>
 <!-- مساعد MyChatBot موقوف (30 نوفمبر 2026). للإرجاع: widget_id "eleganza-site"، assistant 46224 -->
-<script src="more.js?v=1" defer></script><script src="fx/tailor.js?v=1" defer></script><script src="fx/cloth.js?v=1" defer></script><script src="fx/thread.js?v=1" defer></script>
+<script src="more.js?v=2" defer></script><script src="fx/tailor.js?v=1" defer></script><script src="fx/cloth.js?v=1" defer></script><script src="fx/thread.js?v=1" defer></script>
 </body>
 </html>
