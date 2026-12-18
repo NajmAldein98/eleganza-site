@@ -73,7 +73,7 @@
   </section>
 </div>
 
-<script src="loyalty-common.js?v=3"></script>
+<script src="../fx/crown.js?v=1"></script><script src="loyalty-common.js?v=4"></script>
 <script>
 const TOKEN_KEY = 'eleganza_card_token';
 let token = null; try { token = localStorage.getItem(TOKEN_KEY); } catch (e) {}
@@ -189,6 +189,7 @@ $('oCode').addEventListener('keydown', ev => { if (ev.key === 'Enter') $('oBtn')
 
 function showCard(c, stay) {
   currentCard = c;
+  if (!ownerMode) { try { const o = localStorage.getItem('elg_stamps'); localStorage.setItem('elg_stamps', String(c.stamps)); if (o !== null && c.stamps > Number(o)) setTimeout(() => crownStamp({ n: c.stamps, total: c.total }), 500); } catch (x) {} }
   if (!stay) go('vCard');
   $('ownerBar').classList.toggle('hidden', !ownerMode);
   ['refresh', 'logout'].forEach(id => $(id).classList.toggle('hidden', ownerMode));

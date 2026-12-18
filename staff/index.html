@@ -727,7 +727,7 @@ $("ol").onclick=async e=>{const b=e.target.closest("[data-a]");if(!b)return;cons
     F.am.focus();F.onsubmit=async ev=>{ev.preventDefault();const am=Number(String(F.am.value).replace(/[^\d.]/g,""));if(!(am>0))return;F.querySelector("button").disabled=true;
       try{const r=await api("order-pay",{id:o.id,amount:am,method:F.me.value,date:F.dt.value});Object.assign(o,r.order);drawOrders();say("om","✓ انسجل سداد "+sar(am)+" على طلب #"+o.id+" وانقيد في الحسابات بتاريخ "+F.dt.value)}catch(er){alert(er.message);F.querySelector("button").disabled=false}};return}
   if(b.dataset.a==="next"||b.dataset.a==="prev"){const to=o.stage+(b.dataset.a==="next"?1:-1);b.disabled=true;
-    try{const r=ROLE==="staff"?await api("order-stage",{id:o.id,stage:to}):await api("order-save",{order:{...o,stage:to}});Object.assign(o,r.order);drawOrders()}catch(er){alert(er.message);b.disabled=false}}
+    try{const r=ROLE==="staff"?await api("order-stage",{id:o.id,stage:to}):await api("order-save",{order:{...o,stage:to}});Object.assign(o,r.order);drawOrders();if(b.dataset.a==="next"&&o.stage===5&&window.readyMoment)readyMoment({id:o.id,name:o.name})}catch(er){alert(er.message);b.disabled=false}}
   if(b.dataset.a==="del"){const np=(o.pays||[]).filter(p=>p.key).length;if(!confirm("حذف الطلب #"+o.id+" ("+o.name+") نهائياً؟"+(np?"\n• تنحذف دفعاته من الحسابات ("+np+")":"")+(o.invM?"\n• يرجع "+o.invM+" م من القماش للمخزون":"")))return;try{await api("order-delete",{id:o.id});O=O.filter(x=>x!==o);drawOrders()}catch(er){alert(er.message)}}
   if(b.dataset.a==="qr"){const u=SITE+"/thobe/?c="+o.cert;let svg="";if(window.qrcode){const q=qrcode(0,"M");q.addData(u);q.make();svg=q.createSvgTag({cellSize:5,margin:1,scalable:true})}
     $("lbl").innerHTML=svg+'<b>إليغانزا · شهادة ميلاد الثوب</b><span>طلب #'+esc(o.id)+' · '+esc(o.name)+'</span><div class="row" style="justify-content:center"><button class="btn" type="button" id="pr">اطبع</button><button class="sm" type="button" id="cl" style="color:#111;border-color:#ccc">إغلاق</button></div>';
@@ -912,7 +912,7 @@ async function start(){show(true);setTimeout(drawPushBan,800);
 if(tok)start();else show(false);
 }
 </script>
-<script src="xlsx.min.js" defer></script>
+<script src="../fx/ready.js?v=1" defer></script><script src="xlsx.min.js" defer></script>
 <script>/* تحديث تلقائي: لو فيه نسخة أحدث من الصفحة، تفتح الجديدة بدل النسخة المحفوظة في الجهاز */
 (function(){var V="2026-12-18a";function chk(){fetch("ver.txt?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(t){t=(t||"").trim();if(t&&t!==V){var u=location.pathname+"?v="+encodeURIComponent(t)+location.hash;if(sessionStorage.getItem("elg_v")!==t){sessionStorage.setItem("elg_v",t);location.replace(u)}}}).catch(function(){})}
 chk();document.addEventListener("visibilitychange",function(){if(!document.hidden)chk()})})();</script>

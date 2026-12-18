@@ -24,3 +24,16 @@
 .svc .bdy>.prefs{background:#111!important;border-radius:24px;padding:24px 18px;margin-bottom:28px;color:var(--iv)}
 .svc #policy{display:none}
 @media(prefers-reduced-motion:reduce){.svc .bdy.open{animation:none}}
+/* ===== الخيط الحي ===== */
+.thr{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:6}
+.cend{background:var(--bk);display:grid;place-items:center;padding:70px 0 84px}.cbox{position:relative;width:min(230px,52vw);aspect-ratio:256/251}
+.cbox img{width:100%;height:100%;opacity:0;transform:scale(.94);transition:opacity 1.1s .1s,transform 1.1s .1s cubic-bezier(.22,1,.36,1)}.cend.done img{opacity:1;transform:none}
+.cbox i{position:absolute;left:51.4%;top:14.4%;width:120px;height:120px;margin:-60px;opacity:0;background:radial-gradient(circle,#fff 0,#fff6d0 8%,transparent 60%);clip-path:polygon(50% 0,53% 47%,100% 50%,53% 53%,50% 100%,47% 53%,0 50%,47% 47%)}.cend.done i{animation:cgem 1.5s .75s ease-out}
+@keyframes cgem{0%{opacity:0;transform:scale(.1) rotate(-40deg)}35%{opacity:1;transform:scale(1.15)}100%{opacity:0;transform:scale(.4) rotate(50deg)}}
+/* ===== القماش الحي ===== */
+.tex{position:relative;overflow:hidden;touch-action:pan-y}.clo{position:absolute;inset:0;width:100%;height:100%;display:block}
+/* ===== الثوب يتفصّل ===== */
+.tsc{height:290vh;background:#16130f;position:relative}.tst{position:sticky;top:0;height:100vh;height:100svh;display:grid;grid-template-rows:auto minmax(0,1fr);justify-items:center;padding:calc(66px + 5vh) 24px 3vh;overflow:hidden;background:radial-gradient(70% 55% at 50% 55%,#2c261c,#16130f)}
+.tsc svg{height:100%;width:100%;max-width:640px;overflow:visible}.tcap{margin:0 0 8px;min-height:2.7em;text-align:center;max-width:12em;font:700 clamp(27px,7.4vw,52px)/1.3 "IBM Plex Sans Arabic",sans-serif;color:var(--iv);text-wrap:balance}.tcap.in{animation:tcap .6s cubic-bezier(.22,1,.36,1)}@keyframes tcap{from{clip-path:inset(0 0 100% 0);transform:translateY(22px)}to{clip-path:inset(-10% -10% -20% -10%);transform:none}}
+.tsc .gr path{stroke:#b69a66;stroke-opacity:.14;stroke-width:1}.tsc .sd{fill:#000}.tsc .fo{fill:url(#tF)}.tsc .ch{fill:none;stroke:#F7E9C4;stroke-width:2.2;stroke-linecap:round;stroke-dasharray:1 1;stroke-dashoffset:1}.tsc .sm{fill:none;stroke:#B8892F;stroke-width:2.4;stroke-linecap:round;stroke-dasharray:6 5}.tsc .mk{fill:none;stroke:#fff;stroke-width:9;stroke-dasharray:1 1;stroke-dashoffset:1}.tsc .bt circle:first-child{fill:#E9D7A6;stroke:#8a6c36;stroke-width:1}
+.tsc.rm{height:auto}.tsc.rm .tst{position:static}
