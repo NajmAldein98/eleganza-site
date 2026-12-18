@@ -6,6 +6,7 @@ import { getStore } from "@netlify/blobs";
 import { createHmac, randomBytes, timingSafeEqual, scryptSync } from "node:crypto";
 import { notify, waReady, listTemplates, createTemplates, sendTemplate, LABELS } from "../lib/wa.ts";
 import { vapid, saveSub, dropSub, allSubs, pushFile, pushTeam, pushFiles, once, first } from "../lib/push.ts";
+import { take, clear, ipKey, ownerCheck, ownerReady, ownerStamp, ownerWeak, MIN } from "../lib/guard.ts";
 
 const ALLOWED_ORIGINS = ["https://eleganza-tailor.com", "https://www.eleganza-tailor.com", "https://eleganza-tailor.netlify.app"];
 const STAGES = 6; // تم الاستلام، تجهيز القماش، الخياطة، الفحص، الكي والتغليف، جاهز
@@ -43,7 +44,7 @@ function verify(token: unknown): any {
   if (!s || s.length !== good.length || !timingSafeEqual(Buffer.from(s), Buffer.from(good))) return null;
   try { const d = JSON.parse(Buffer.from(p, "base64url").toString()); return d.exp && Date.now() > d.exp ? null : d; } catch { return null; }
 }
-const ownerOk = (t: unknown) => { const d = verify(t); return d && d.role === "owner"; };
+const ownerOk = (t: unknown) => { const d = verify(t); return d && d.role === "owner" && d.v === ownerStamp(SECRET); };
 const normPhone = (p: unknown) => {
   // السعودي: 05xxxxxxxx. غير السعودي: لازم مع مفتاح الدولة (+ أو 00) وينحفظ بصيغة +<الأرقام>
   const raw = String(p || "").trim();
@@ -186,7 +187,7 @@ async function seatsInfo() {
 
 export default async (req: Request, context: Context) => {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors(req) });
-  if (!/^(\d{4}|\d{7})$/.test(Netlify.env.get("OWNER_CODE") || "")) return err(req, "الخادم غير مُعد بعد", 500);
+  if (!ownerReady()) return err(req, "الخادم غير مُعد بعد", 500);
   await loadSecret();
   const action = context.params.action;
   const body: any = req.method === "POST" ? await req.json().catch(() => ({})) : {};
@@ -250,13 +251,11 @@ export default async (req: Request, context: Context) => {
   if (action === "track") {
     const id = str(body.id, 10).replace(/\D/g, ""); const last4 = str(body.last4, 4);
     if (!id || !/^\d{4}$/.test(last4)) return err(req, "اكتب رقم الطلب وآخر ٤ أرقام من جوالك");
+    const kI = "track/ip/" + ipKey(context.ip), kO = "track/id/" + id;
+    if (!(await take([{ key: kI, max: 12, ms: 15 * MIN }, { key: kO, max: MAX_FAILS, ms: LOCK_MS }, { key: "track/all", max: 400, ms: 60 * MIN }]))) return err(req, "محاولات كثيرة، جرّب بعد ربع ساعة", 429);
     const o = (await s.get("order/" + id, { type: "json" })) as Order | null;
-    if (!o) return err(req, "ما لقينا طلب بهذا الرقم", 404);
-    if ((o.lockUntil || 0) > Date.now()) return err(req, "محاولات كثيرة، جرّب بعد ربع ساعة", 429);
-    if (o.phone.slice(-4) !== last4) {
-      await update<Order>("order/" + id, (x) => { x.fails = (x.fails || 0) + 1; if (x.fails >= MAX_FAILS) { x.fails = 0; x.lockUntil = Date.now() + LOCK_MS; } });
-      return err(req, "الرقم ما يطابق الطلب", 401);
-    }
+    if (!o || o.phone.slice(-4) !== last4) return err(req, "الرقم ما يطابق الطلب", 401);
+    await clear([kI, kO]);
     return json(req, { id: o.id, item: o.item, stage: o.stage, due: o.due, history: o.history.slice(-10), cert: o.stage >= STAGES - 1 ? o.cert : null });
   }
   if (action === "cert") {
@@ -284,16 +283,13 @@ export default async (req: Request, context: Context) => {
   if (action === "app-login") {
     const file = str(body.file, 8).replace(/\D/g, ""); const pass = str(body.pass, 8).replace(/\D/g, "");
     if (!file || !pass) return err(req, "اكتب رقم الملف وكلمة المرور");
+    const kI = "cust/ip/" + ipKey(context.ip), kF = "cust/file/" + file;
+    if (!(await take([{ key: kI, max: 10, ms: 15 * MIN }, { key: kF, max: MAX_FAILS, ms: LOCK_MS }, { key: "cust/all", max: 400, ms: 60 * MIN }]))) return err(req, "محاولات كثيرة، جرّب بعد ربع ساعة", 429);
     const f = (await s.get("file/" + file, { type: "json" })) as CFile | null;
-    if (!f) return err(req, "رقم الملف غير صحيح أو كلمة المرور غلط", 401);
-    if ((f.lockUntil || 0) > Date.now()) return err(req, "محاولات كثيرة، جرّب بعد ربع ساعة", 429);
-    const ok = f.pin && f.salt ? pinHash(pass, f.salt) === f.pin : pass === f.phone.slice(-4);
-    if (!ok) {
-      await update<CFile>("file/" + file, (x) => { x.fails = (x.fails || 0) + 1; if (x.fails >= MAX_FAILS) { x.fails = 0; x.lockUntil = Date.now() + LOCK_MS; } });
-      return err(req, "رقم الملف غير صحيح أو كلمة المرور غلط", 401);
-    }
-    if (f.fails) await update<CFile>("file/" + file, (x) => { x.fails = 0; });
-    return json(req, { token: sign({ role: "cust", file, exp: Date.now() + 180 * 24 * 3600 * 1000 }), name: f.name });
+    const ok = !!f && (f.pin && f.salt ? pinHash(pass, f.salt) === f.pin : pass === f.phone.slice(-4));
+    if (!f || !ok) return err(req, "رقم الملف غير صحيح أو كلمة المرور غلط", 401);
+    await clear([kI, kF]);
+    return json(req, { needPin: !f.pin, token: sign({ role: "cust", file, exp: Date.now() + 180 * 24 * 3600 * 1000 }), name: f.name });
   }
   if (action === "app-me" || action === "app-pin") {
     const d = verify(body.token);
@@ -303,6 +299,7 @@ export default async (req: Request, context: Context) => {
     if (action === "app-pin") {
       const pin = str(body.pin, 8);
       if (!/^\d{4,6}$/.test(pin)) return err(req, "الرقم السري من ٤ إلى ٦ أرقام");
+      if (pin === f.phone.slice(-4) || /^(\d)\1+$/.test(pin) || "0123456789".includes(pin)) return err(req, "اختر رقم أصعب: مو آخر ٤ أرقام من جوالك ولا أرقام مكررة أو متسلسلة");
       const salt = randomBytes(12).toString("hex");
       await update<CFile>("file/" + d.file, (x) => { x.salt = salt; x.pin = pinHash(pin, salt); });
       return json(req, { ok: true });
@@ -349,22 +346,15 @@ export default async (req: Request, context: Context) => {
   }
 
   if (action === "owner-login") {
-    const want = Netlify.env.get("OWNER_CODE") as string;
-    const lock: any = (await s.get("owner-lock", { type: "json" })) || { fails: 0, until: 0 };
-    if (lock.until > Date.now()) return err(req, "محاولات كثيرة، جرّب بعد ربع ساعة", 429);
+    const r = await ownerCheck(body.code, context.ip); // نفس العدّاد يحسب محاولات رمز الموظفين كمان
+    if (r === "locked") return err(req, "محاولات كثيرة، جرّب بعد ربع ساعة", 429);
+    if (r === "ok") return json(req, { role: "owner", weak: ownerWeak(), token: sign({ role: "owner", v: ownerStamp(SECRET), exp: Date.now() + 30 * 24 * 3600 * 1000 }) });
     const code = String(body.code || "");
-    if (code.length === want.length && timingSafeEqual(Buffer.from(code), Buffer.from(want))) {
-      await s.setJSON("owner-lock", { fails: 0, until: 0 });
-      return json(req, { role: "owner", token: sign({ role: "owner", exp: Date.now() + 30 * 24 * 3600 * 1000 }) });
-    }
-    // رمز الموظفين: يحدده المدير من صفحة الفريق، وينحفظ مشفّراً
     const sc: any = await s.get("config/staff-code", { type: "json" });
-    if (sc && /^\d{4}$/.test(code) && pinHash(code, sc.salt) === sc.hash) {
-      await s.setJSON("owner-lock", { fails: 0, until: 0 });
+    if (sc && /^\d{4,10}$/.test(code) && pinHash(code, sc.salt) === sc.hash) {
+      await clear(["owner/ip/" + ipKey(context.ip)]);
       return json(req, { role: "staff", token: sign({ role: "staff", exp: Date.now() + 30 * 24 * 3600 * 1000 }) });
     }
-    lock.fails += 1; if (lock.fails >= MAX_FAILS) { lock.fails = 0; lock.until = Date.now() + LOCK_MS; }
-    await s.setJSON("owner-lock", lock);
     return err(req, "الرمز غير صحيح", 401);
   }
 
@@ -432,6 +422,14 @@ export default async (req: Request, context: Context) => {
     return json(req, { clients: hit.slice(0, 20).map((f) => { const os = orders.filter((o) => o.file === f.file);
       return { file: f.file, name: f.name, phone: f.phone, hasMeas: !!(f.meas && Object.keys(f.meas).length), members: (f.members || []).map((m) => ({ id: m.id, name: m.name, hasMeas: !!(m.meas && Object.keys(m.meas).length) })),
         orders: os.length, last: os.reduce((a, o) => Math.max(a, o.created), 0) || null }; }) });
+  }
+  /* ===== العميل نسي رقمه السري: يرجع الدخول بآخر ٤ أرقام، ويختار رقم جديد ===== */
+  if (action === "pin-reset") {
+    const fn = str(body.file, 8).replace(/\D/g, "");
+    const r = await update<CFile>("file/" + fn, (x) => { delete x.salt; delete x.pin; });
+    if (typeof r === "string") return err(req, r);
+    await clear(["cust/file/" + fn]);
+    return json(req, { ok: true });
   }
   if (action === "member-add") {
     const name = str(body.name, 40).trim(); if (name.length < 2) return err(req, "اكتب اسم الشخص");
@@ -686,8 +684,8 @@ export default async (req: Request, context: Context) => {
   }
 
   if (action === "staff-code-set") {
-    const c = str(body.code, 8);
-    if (!/^\d{4}$/.test(c)) return err(req, "رمز الموظفين لازم يكون ٤ أرقام");
+    const c = str(body.code, 12);
+    if (!/^\d{6,10}$/.test(c)) return err(req, "رمز الموظفين لازم يكون من ٦ إلى ١٠ أرقام");
     if (c === Netlify.env.get("OWNER_CODE")) return err(req, "اختر رمزاً غير رمز المدير");
     const salt = randomBytes(12).toString("hex");
     await s.setJSON("config/staff-code", { salt, hash: pinHash(c, salt), t: Date.now() });
@@ -750,15 +748,9 @@ export default async (req: Request, context: Context) => {
   }
   /* ===== حذف ملف عميل (للتجارب): رمز المالك، وما ينحذف لو له طلبات ===== */
   if (action === "file-delete") {
-    const want = Netlify.env.get("OWNER_CODE") as string;
-    const lock: any = (await s.get("owner-lock", { type: "json" })) || { fails: 0, until: 0 };
-    if (lock.until > Date.now()) return err(req, "محاولات كثيرة، جرّب بعد ربع ساعة", 429);
-    const code = String(body.code || "");
-    if (!(want && code.length === want.length && timingSafeEqual(Buffer.from(code), Buffer.from(want)))) {
-      lock.fails += 1; if (lock.fails >= MAX_FAILS) { lock.fails = 0; lock.until = Date.now() + LOCK_MS; }
-      await s.setJSON("owner-lock", lock); return err(req, "رمز المالك غير صحيح", 401);
-    }
-    await s.setJSON("owner-lock", { fails: 0, until: 0 });
+    const oc = await ownerCheck(body.code, context.ip);
+    if (oc === "locked") return err(req, "محاولات كثيرة، جرّب بعد ربع ساعة", 429);
+    if (oc !== "ok") return err(req, "رمز المالك غير صحيح", 401);
     const fn = str(body.file, 8);
     const f = (await s.get("file/" + fn, { type: "json" })) as CFile | null; if (!f) return err(req, "الملف غير موجود", 404);
     const n = (await listJSON<Order>("order/")).filter((o) => o.file === fn).length;

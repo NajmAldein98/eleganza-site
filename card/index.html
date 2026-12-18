@@ -48,7 +48,7 @@
 
   <section id="vOpen" class="view hidden">
     <h2 id="oLabel"></h2>
-    <div><label for="oCode" data-i="cardCode"></label><input id="oCode" type="password" inputmode="numeric" maxlength="7" autocomplete="current-password" dir="ltr"></div>
+    <div><label for="oCode" data-i="cardCode"></label><input id="oCode" type="password" inputmode="numeric" maxlength="12" autocomplete="current-password" dir="ltr"></div>
     <div class="err" id="oErr" role="alert"></div>
     <button class="btn" id="oBtn" data-i="open"></button>
     <button class="btn ghost" data-back data-i="back"></button>
@@ -178,7 +178,7 @@ $('oBtn').onclick = async () => {
   const e = $('oErr'); e.textContent = '';
   busy('oBtn', true);
   try {
-    const r = await api('open', { id: openId, code: digits($('oCode').value) });
+    const r = await api('open', { id: openId, code: digits($('oCode').value), ownerToken: (() => { try { return localStorage.getItem('eleganza_owner_token') || undefined; } catch (x) {} })() });
     if (r.owner) { ownerMode = true; try { localStorage.setItem('eleganza_owner_token', r.ownerToken); } catch (x) {} ownerTok = r.ownerToken; showCard(r.card); }
     else { ownerMode = false; saveToken(r.token); showCard(r.card); }
   }
