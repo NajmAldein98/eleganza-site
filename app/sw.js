@@ -17,8 +17,8 @@ self.addEventListener("fetch", (e) => {
 
 // إشعارات الجوال
 self.addEventListener("push", (e) => {
-  let d = {}; try { d = e.data ? e.data.json() : {}; } catch (x) { d = { title: "إليجانزا", body: e.data ? e.data.text() : "" }; }
-  e.waitUntil(self.registration.showNotification(d.title || "إليجانزا", { body: d.body || "", icon: "/app/icon-192.png", badge: "/app/icon-192.png", dir: "rtl", lang: "ar", tag: d.tag || undefined, data: { url: d.url || "/app/" } }));
+  let d = {}; try { d = e.data ? e.data.json() : {}; } catch (x) { d = { title: "إليغانزا", body: e.data ? e.data.text() : "" }; }
+  e.waitUntil(self.registration.showNotification(d.title || "إليغانزا", { body: d.body || "", icon: "/app/icon-192.png", badge: "/app/icon-192.png", dir: "rtl", lang: "ar", tag: d.tag || undefined, data: { url: d.url || "/app/" } }));
 });
 self.addEventListener("notificationclick", (e) => {
   e.notification.close();

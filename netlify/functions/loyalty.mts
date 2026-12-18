@@ -1,10 +1,11 @@
-// خادم بطاقة ولاء إليجانزا — Netlify Functions + Netlify Blobs
+// خادم بطاقة ولاء إليغانزا — Netlify Functions + Netlify Blobs
 // المسارات: /api/loyalty/<action>
-// المتغير المطلوب في Netlify: OWNER_CODE (رمز المالك ٤ أرقام، والقديم ٧ أرقام يشتغل بعد)
+// المتغير المطلوب في Netlify: OWNER_CODE (رمز المالك، الأفضل ٨ أرقام أو أكثر)
 import type { Config, Context } from "@netlify/functions";
 import { getStore } from "@netlify/blobs";
 import { createHmac, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import { pushPhone } from "../lib/push.ts";
+import { take, clear, ipKey, ownerCheck, ownerReady, ownerStamp, MIN } from "../lib/guard.ts";
 
 const TOTAL = 10;          // عدد الأختام في البطاقة
 const DISCOUNT_AT = 5;     // الختم الخامس = خصم على السادس
@@ -90,7 +91,8 @@ async function putCard(c: Card, etag?: string) {
   const r = await store().setJSON("card/" + c.id, c, etag ? { onlyIfMatch: etag } : { onlyIfNew: true });
   return r.modified;
 }
-function ownerOk(token: unknown) { const d = verify(token); return d && d.role === "owner"; }
+const ownerToken = () => sign({ role: "owner", v: ownerStamp(secret()), exp: Date.now() + 30 * 24 * 3600 * 1000 });
+function ownerOk(token: unknown) { const d = verify(token); return d && d.role === "owner" && d.v === ownerStamp(secret()); }
 
 async function updateCard(id: string, fn: (c: Card) => string | void): Promise<Card | string> {
   for (let i = 0; i < 5; i++) {
@@ -107,7 +109,7 @@ async function updateCard(id: string, fn: (c: Card) => string | void): Promise<C
 async function stampPush(c: Card) {
   const n = c.stamps.length, url = "/card/";
   if (!c.phone) return;
-  if (n === 0 && c.freePending) { await pushPhone(c.phone, { title: "🎁 ثوبك الجاي مجاني!", body: "اكتملت بطاقة الولاء، والثوب الجاي علينا. شكراً لوفائك لإليجانزا 🤍", url, tag: "loyal" }); return; }
+  if (n === 0 && c.freePending) { await pushPhone(c.phone, { title: "🎁 ثوبك الجاي مجاني!", body: "اكتملت بطاقة الولاء، والثوب الجاي علينا. شكراً لوفائك لإليغانزا 🤍", url, tag: "loyal" }); return; }
   if (n === DISCOUNT_AT) { await pushPhone(c.phone, { title: "🎉 استحقيت خصم ٥٠٪", body: "وصلت " + n + " أختام! ثوبك الجاي بنص السعر.", url, tag: "loyal" }); return; }
   const left = n < DISCOUNT_AT ? DISCOUNT_AT - n : TOTAL - n;
   await pushPhone(c.phone, { title: "✨ ختم جديد في بطاقتك (" + n + "/" + TOTAL + ")", body: n < DISCOUNT_AT ? "باقي لك " + left + (left === 1 ? " ثوب" : " ثياب") + " وتاخذ خصم ٥٠٪." : "باقي لك " + left + (left === 1 ? " ثوب" : " ثياب") + " والثوب اللي بعدها مجاني.", url, tag: "loyal" });
@@ -128,7 +130,7 @@ function applyStamp(c: Card, force: boolean): string | void {
 
 export default async (req: Request, context: Context) => {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors(req) });
-  if (!/^(\d{4}|\d{7})$/.test(Netlify.env.get("OWNER_CODE") || "")) return err(req, "الخادم غير مُعد بعد", 500);
+  if (!ownerReady()) return err(req, "الخادم غير مُعد بعد", 500);
   await loadSecret();
   const action = context.params.action;
   const body: any = req.method === "POST" ? await req.json().catch(() => ({})) : {};
@@ -152,6 +154,7 @@ export default async (req: Request, context: Context) => {
     const phone = normPhone(body.phone);
     if (!phone) return err(req, "رقم الجوال غير صحيح. السعودي يبدأ بـ 05، وغير السعودي اكتبه مع مفتاح الدولة مثل +971");
     if (!validNew(body.code)) return err(req, "الرمز لازم يكون ٤ أرقام");
+    if (!(await take([{ key: "reg/ip/" + ipKey(context.ip), max: 12, ms: 60 * MIN }]))) return err(req, "محاولات كثيرة، جرّب بعد ربع ساعة", 429);
     const anonymous = !!body.anonymous;
     const name = String(body.name || "").trim().slice(0, 40);
     if (!anonymous && name.length < 2) return err(req, "اكتب اسمك أو اختر «مجهول»");
@@ -177,17 +180,21 @@ export default async (req: Request, context: Context) => {
     if (!got) return err(req, "البطاقة غير موجودة", 404);
     const c = got.card;
     // رمز المالك يفتح أي بطاقة (بدون ربطها بجوال المالك كصاحب بطاقة)
-    const want = Netlify.env.get("OWNER_CODE") as string;
+    // جهاز المالك المسجّل يفتح البطاقة بجلسته. والرمز الطويل (مو ٤ ولا ٧ مثل رموز العملاء) يمر بنفس قفل دخول المالك
+    if (ownerOk(body.ownerToken)) return json(req, { owner: true, ownerToken: body.ownerToken, card: full(c) });
     const code = String(body.code || "");
-    if (code.length === want.length && timingSafeEqual(Buffer.from(code), Buffer.from(want))) {
-      return json(req, { owner: true, ownerToken: sign({ role: "owner", exp: Date.now() + 30 * 24 * 3600 * 1000 }), card: full(c) });
+    if (/^\d{6,12}$/.test(code) && code.length !== 7) {
+      const r = await ownerCheck(code, context.ip);
+      if (r === "locked") return err(req, "محاولات كثيرة، جرّب بعد ربع ساعة", 429);
+      if (r === "ok") return json(req, { owner: true, ownerToken: ownerToken(), card: full(c) });
+      return err(req, "الرمز غير صحيح", 401);
     }
-    if (c.lockUntil > Date.now()) return err(req, "محاولات كثيرة، جرّب بعد ربع ساعة", 429);
+    const kI = "card/ip/" + ipKey(context.ip), kC = "card/id/" + c.id;
+    if (!(await take([{ key: kI, max: 10, ms: 15 * MIN }, { key: kC, max: MAX_FAILS, ms: LOCK_MS }]))) return err(req, "محاولات كثيرة، جرّب بعد ربع ساعة", 429);
     if (validCode(body.code) && timingSafeEqual(Buffer.from(hashCode(body.code, c.salt)), Buffer.from(c.hash))) {
-      if (c.fails) await updateCard(c.id, (x) => { x.fails = 0; });
+      await clear([kI, kC]);
       return json(req, { token: sign({ role: "card", id: c.id }), card: full(c) });
     }
-    await updateCard(c.id, (x) => { x.fails += 1; if (x.fails >= MAX_FAILS) { x.fails = 0; x.lockUntil = Date.now() + LOCK_MS; } });
     return err(req, "الرمز غير صحيح", 401);
   }
 
@@ -199,18 +206,9 @@ export default async (req: Request, context: Context) => {
   }
 
   if (action === "owner-login") {
-    const want = Netlify.env.get("OWNER_CODE") as string;
-    const lockKey = "owner-lock";
-    const lock: any = (await s.get(lockKey, { type: "json" })) || { fails: 0, until: 0 };
-    if (lock.until > Date.now()) return err(req, "محاولات كثيرة، جرّب بعد ربع ساعة", 429);
-    const code = String(body.code || "");
-    if (code.length === want.length && timingSafeEqual(Buffer.from(code), Buffer.from(want))) {
-      await s.setJSON(lockKey, { fails: 0, until: 0 });
-      return json(req, { token: sign({ role: "owner", exp: Date.now() + 30 * 24 * 3600 * 1000 }) });
-    }
-    lock.fails += 1; if (lock.fails >= MAX_FAILS) { lock.fails = 0; lock.until = Date.now() + LOCK_MS; }
-    await s.setJSON(lockKey, lock);
-    return err(req, "الرمز غير صحيح", 401);
+    const r = await ownerCheck(body.code, context.ip);
+    if (r === "locked") return err(req, "محاولات كثيرة، جرّب بعد ربع ساعة", 429);
+    return r === "ok" ? json(req, { token: ownerToken() }) : err(req, "الرمز غير صحيح", 401);
   }
 
   // كل ما تحت للمالك فقط
@@ -257,7 +255,7 @@ export default async (req: Request, context: Context) => {
   }
   if (action === "reset-code") { // العميل نسي رمزه: المالك يحدد له رمز جديد
     if (!validNew(body.code)) return err(req, "الرمز لازم يكون ٤ أرقام");
-    const r = await updateCard(String(body.id), (c) => { c.salt = randomBytes(16).toString("hex"); c.hash = hashCode(body.code, c.salt); c.fails = 0; c.lockUntil = 0; c.history.push({ t: Date.now(), what: "تغيير رمز البطاقة" }); });
+    const r = await updateCard(String(body.id), (c) => { c.salt = randomBytes(16).toString("hex"); c.hash = hashCode(body.code, c.salt); c.history.push({ t: Date.now(), what: "تغيير رمز البطاقة" }); });
     return typeof r === "string" ? err(req, r) : json(req, { ok: true });
   }
   return err(req, "طلب غير معروف", 404);

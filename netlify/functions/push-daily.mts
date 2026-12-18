@@ -22,7 +22,7 @@ async function morning() {
   const custFiles = new Set(subs.filter((x) => x.role === "cust").map((x) => x.file));
   const orders = await list<any>("order/");
   const set: any = (await st().get("config/settings", { type: "json" })) || {};
-  const review = set.review || "https://maps.app.goo.gl/hA5cTmBiFtg6ndQj8";
+  const review = set.review || "https://maps.app.goo.gl/9LafRiz9AbYE6GYRA";
   const now = Date.now();
 
   for (const o of orders) {
@@ -33,7 +33,7 @@ async function morning() {
       await once("remind/" + o.id, () => pushFile(o.file, { title: "ثوبك ينتظرك 🤍", body: "هلا " + first(o.name) + "، ثوبك (طلب " + o.id + ") جاهز من " + Math.floor((now - since) / DAY) + " أيام. مرّنا متى ما ناسبك، ولو تبي توصيل كلمنا.", url: "/app/", tag: "ord-" + o.id }));
     // بعد الاستلام بأسبوع: رأيك
     if (o.delivered && now - o.delivered >= 7 * DAY && now - o.delivered < 14 * DAY)
-      await once("rate/" + o.id, () => pushFile(o.file, { title: "وش رأيك بالثوب؟ ⭐", body: "صار لك أسبوع مع ثوبك من إليجانزا. رأيك يهمنا، وتقييمك في قوقل يفرق معنا كثير.", url: review, tag: "rate-" + o.id }));
+      await once("rate/" + o.id, () => pushFile(o.file, { title: "وش رأيك بالثوب؟ ⭐", body: "صار لك أسبوع مع ثوبك من إليغانزا. رأيك يهمنا، وتقييمك في قوقل يفرق معنا كثير.", url: review, tag: "rate-" + o.id }));
   }
 
   // تذكير التجديد: ٣ شهور من آخر طلب، وما عنده طلب مفتوح
