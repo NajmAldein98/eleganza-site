@@ -336,6 +336,7 @@ async function api(a,b={}){let r;try{r=await fetch(API+a,{method:"POST",headers:
   const j=await r.json().catch(()=>({}));if(r.status===401&&a!=="owner-login"){logout();throw new Error("انتهت الجلسة، ادخل من جديد")}if(!r.ok)throw new Error(j.error||"خطأ");return j}
 const say=(id,t,bad)=>{$(id).textContent=t||"";$(id).classList.toggle("bad",!!bad)};
 const intl=p=>{p=String(p);return p.startsWith("+")?p.slice(1):"966"+p.replace(/^0/,"")};
+const fullN=s=>String(s||"").trim().replace(/\s+/g," ");
 const waTo=(p,m)=>"https://wa.me/"+intl(p)+"?text="+encodeURIComponent(m);
 const fmt=t=>new Date(t).toLocaleDateString("ar-SA-u-ca-gregory",{day:"numeric",month:"short"});
 function show(on){$("vLogin").classList.toggle("hide",on);$("vApp").classList.toggle("hide",!on);$("logout").classList.toggle("hide",!on)}
@@ -348,11 +349,11 @@ document.querySelectorAll(".tab").forEach(b=>b.onclick=()=>{document.querySelect
 let O=[];
 function stageOpts(){$("o_stage").innerHTML=STAGES.map((s,i)=>'<option value="'+i+'">'+num(i+1)+'. '+esc(s)+'</option>').join("")}
 function late(o){if(!o.due||o.stage>=5)return false;return Date.parse(o.due+"T23:59:59+03:00")-Date.now()<36e5*30}
-function custMsg(o){const n=o.name.split(" ")[0];
+function custMsg(o){const n=fullN(o.name);
   if(o.stage>=5)return "هلا "+n+"، ثوبك جاهز في إليغانزا ✨ طلب رقم "+o.id+".\nوهذي شهادة ميلاد ثوبك: "+SITE+"/thobe/?c="+o.cert;
   return "هلا "+n+"، تم تسجيل طلبك في إليغانزا برقم "+o.id+".\n"+(o.file?"رقم ملفك: "+o.file+"\nتابع ثوبك خطوة بخطوة من تطبيق إليغانزا: "+SITE+"/app/\nادخل برقم ملفك، وكلمة المرور آخر ٤ أرقام من جوالك.":"تقدر تتابع مرحلة ثوبك من هنا: "+SITE+"/#track");}
 /* عميل مسجّل بملف بس ما سوّى طلب في النظام: نرسل له بيانات دخوله للتطبيق */
-function accMsg(c){return "هلا "+String(c.name||"").trim().split(/\s+/)[0]+"، أنت مسجّل عندنا في إليغانزا.\nرقم ملفك: "+c.file+"\nتابع ثيابك خطوة بخطوة من تطبيق إليغانزا: "+SITE+"/app/\nادخل برقم ملفك، وكلمة المرور آخر ٤ أرقام من جوالك."}
+function accMsg(c){return "هلا "+fullN(c.name)+"، أنت مسجّل عندنا في إليغانزا.\nرقم ملفك: "+c.file+"\nتابع ثيابك خطوة بخطوة من تطبيق إليغانزا: "+SITE+"/app/\nادخل برقم ملفك، وكلمة المرور آخر ٤ أرقام من جوالك."}
 /* تاريخ الاستلام = تاريخ إصدار الفاتورة لو انكتب، وإلا يوم تسجيل الطلب. الطلبات مرتبة عليه: الأقدم فوق */
 const SHOWP=new Set();
 const dueMin=o=>[o.due,...(o.items||[]).map(x=>x.due)].filter(Boolean).sort()[0]||"9999";
@@ -403,7 +404,7 @@ async function loadReqs(){try{RQ=(await api("reqs")).reqs;drawReqs()}catch(e){}}
 function drawReqs(){const open=RQ.filter(r=>r.status==="new"||r.status==="confirmed"),nw=RQ.filter(r=>r.status==="new").length;
   const t=document.querySelector('.tab[data-v="orders"]');t.textContent="الطلبات"+(nw?" ("+nw+" جديد)":"");
   $("appReq").innerHTML=open.length?'<div class="card" style="border-color:var(--g)"><h2 style="margin-top:0">📲 طلبات من التطبيق</h2>'+open.map(r=>{
-    const msg="هلا "+r.name.split(" ")[0]+"، وصلنا طلبك من تطبيق إليغانزا ("+r.id+"): "+r.qty+" ثوب"+(r.fabric?" قماش "+r.fabric:"")+".\nالسعر: … ريال، والتسليم المتوقع: …\nنعتمد ونبدأ؟";
+    const msg="هلا "+fullN(r.name)+"، وصلنا طلبك من تطبيق إليغانزا ("+r.id+"): "+r.qty+" ثوب"+(r.fabric?" قماش "+r.fabric:"")+".\nالسعر: … ريال، والتسليم المتوقع: …\nنعتمد ونبدأ؟";
     return '<div style="border-bottom:1px solid var(--line);padding:10px 0"><div class="row" style="flex-wrap:wrap"><b>'+esc(r.id)+' · '+esc(r.name)+'</b><span class="pill">ملف '+esc(r.file)+'</span><span class="pill '+(r.status==="new"?"late":"ok")+'">'+RQS[r.status]+'</span><span class="mut" style="font-size:13px">'+fmt(r.t)+'</span></div>'+
     '<div style="margin:6px 0"><b>'+num(r.qty)+' ثوب</b> · '+(r.fabric?esc(r.fabric):'<span class="mut">يبي مساعدة في القماش</span>')+' · '+(r.delivery==="delivery"?'🚚 توصيل: '+esc(r.address):'🏪 يستلم من المحل')+(r.when?' · يبيه قبل '+esc(r.when):'')+'</div>'+
     '<div class="mut" style="font-size:14px">'+(r.design||[]).map(d=>esc(d[0])+": "+esc(d[1])).join(" · ")+'</div>'+
@@ -429,7 +430,7 @@ function campBody(){let sent={};try{sent=JSON.parse(localStorage.getItem(CKEY)||
   $("campT").oninput=()=>localStorage.setItem(CKEY+"_tpl",$("campT").value);
   $("campR").onclick=()=>{localStorage.removeItem(CKEY);campBody()};
   $("campB").onclick=e=>{const a=e.target.closest("[data-cf]");if(!a)return;const c=CL.find(x=>x.file===a.dataset.cf);
-    const m=$("campT").value.replace(/{الاسم}/g,c.name.split(" ")[0]).replace(/{الملف}/g,c.file).replace(/{الرابط}/g,SITE+"/app/");a.href=waTo(c.phone,m);
+    const m=$("campT").value.replace(/{الاسم}/g,fullN(c.name)).replace(/{الملف}/g,c.file).replace(/{الرابط}/g,SITE+"/app/");a.href=waTo(c.phone,m);
     try{const s2=JSON.parse(localStorage.getItem(CKEY)||"{}");s2[c.file]=Date.now();localStorage.setItem(CKEY,JSON.stringify(s2))}catch(x){}setTimeout(campBody,400)}}
 let INVL=[];
 window.ELGINV=items=>{INVL=items||[];$("fabList").innerHTML=INVL.map(i=>'<option value="'+esc(i.name)+'">'+esc(i.name)+' — '+i.meters+' م</option>').join("");
@@ -437,16 +438,16 @@ window.ELGINV=items=>{INVL=items||[];$("fabList").innerHTML=INVL.map(i=>'<option
 function stockHint(){const i=INVL.find(x=>x.name===$("o_fabric").value.trim());$("o_stock").textContent=i?"المتوفر في المخزون: "+i.meters+" م":($("o_fabric").value&&INVL.length?"مو موجود في المخزون (ما راح ينخصم)":"")}
 $("o_fabric").addEventListener("input",stockHint);
 const RVK="elg_rv_asked";function asked(id){try{return !!JSON.parse(localStorage.getItem(RVK)||"{}")[id]}catch(e){return false}}
-function reviewMsg(o){const n=o.name.split(" ")[0];return "شكراً "+n+" على ثقتك بإليغانزا 🤍 نتمنى ثوبك يعجبك.\n\nلو عجبتك تجربتك، تقييمك في قوقل يفرق معنا كثير ⭐:\n"+(SET.review||"")+(o.file?"\n\n🎁 كود دعوتك: "+o.file+"\nأي صديق يذكره عند طلبه ياخذ "+(SET.refFriend||"")+"، وأنت لك "+(SET.refReward||"")+".":"")}
+function reviewMsg(o){const n=fullN(o.name);return "شكراً "+n+" على ثقتك بإليغانزا 🤍 نتمنى ثوبك يعجبك.\n\nلو عجبتك تجربتك، تقييمك في قوقل يفرق معنا كثير ⭐:\n"+(SET.review||"")+(o.file?"\n\n🎁 كود دعوتك: "+o.file+"\nأي صديق يذكره عند طلبه ياخذ "+(SET.refFriend||"")+"، وأنت لك "+(SET.refReward||"")+".":"")}
 document.addEventListener("click",e=>{const a=e.target.closest("[data-rv]");if(!a)return;try{const m=JSON.parse(localStorage.getItem(RVK)||"{}");m[a.dataset.rv]=Date.now();localStorage.setItem(RVK,JSON.stringify(m))}catch(x){}setTimeout(drawOrders,500)});
 function drawReady(){const R=O.filter(o=>o.stage>=5&&!o.delivered).map(o=>({o,d:Math.floor((Date.now()-(o.done||o.updated||o.created))/864e5)})).sort((a,b)=>b.d-a.d);
   $("rdy").innerHTML=R.length?'<div class="card" style="margin-top:12px"><h2 style="margin-top:0">📦 جاهزة ولم تُستلم ('+num(R.length)+')</h2>'+R.map(({o,d})=>{const b=ROLE!=="staff"?billOf(o):{left:0};
-    const msg="هلا "+o.name.split(" ")[0]+"، ثوبك جاهز في إليغانزا من "+(d?d+" يوم":"اليوم")+" ✨ (طلب "+o.id+")"+(b.left>0?"\nالمتبقي: "+b.left+" ريال":"")+"\nننتظرك، ولو تبي نوصّله لك قول لنا.";
+    const msg="هلا "+fullN(o.name)+"، ثوبك جاهز في إليغانزا من "+(d?d+" يوم":"اليوم")+" ✨ (طلب "+o.id+")"+(b.left>0?"\nالمتبقي: "+b.left+" ريال":"")+"\nننتظرك، ولو تبي نوصّله لك قول لنا.";
     return '<div class="row" style="border-bottom:1px solid var(--line);padding:8px 0;flex-wrap:wrap"><b style="flex:1;min-width:140px">#'+esc(o.id)+' · '+esc(o.name)+'</b><span class="pill '+(d>=3?"late":"")+'">'+(d?"من "+num(d)+" يوم":"اليوم")+'</span>'+(b.left>0?'<span class="pill late">باقي '+sar(b.left)+'</span>':'')+
     (ROLE!=="staff"?(b.left>0?'<button class="sm g" data-a="pay" data-id="'+o.id+'">💵 سداد</button>':'')+'<a class="sm g" target="_blank" rel="noopener" href="'+esc(waTo(o.phone,msg))+'">ذكّره واتساب</a>':'')+'<button class="sm" data-a="dlv" data-id="'+o.id+'">✓ تم التسليم</button></div>'}).join("")+'</div>':""}
 /* عملاء غابوا ٦ شهور أو أكثر: للمدير فقط، مع رسالة ترحيب واتساب جاهزة */
 const LOSTK="elg_lost_sent",LOSTD=182;
-function lostMsg(c){const n=String(c.name||"").trim().split(/\s+/)[0]||"";return "هلا والله "+n+" 🤍\nاشتقنا لك في إليغانزا! صار لنا فترة ما تشرّفنا بزيارتك، وحبينا نطمّن عليك ونسأل عن أخبارك.\nمقاساتك محفوظة عندنا، والخيّاط جاهز يفصّل لك ثوبك الجاي على ذوقك، وعندنا أقمشة جديدة نتمنى تشوفها.\nبابنا مفتوح لك دايم، وننتظرك بكل شوق ✨\n— إليغانزا للخياطة الرجالية"}
+function lostMsg(c){const n=fullN(c.name);return "هلا والله "+n+" 🤍\nاشتقنا لك في إليغانزا! صار لنا فترة ما تشرّفنا بزيارتك، وحبينا نطمّن عليك ونسأل عن أخبارك.\nمقاساتك محفوظة عندنا، والخيّاط جاهز يفصّل لك ثوبك الجاي على ذوقك، وعندنا أقمشة جديدة نتمنى تشوفها.\nبابنا مفتوح لك دايم، وننتظرك بكل شوق ✨\n— إليغانزا للخياطة الرجالية"}
 function drawLost(){const el=$("lost");if(!el)return;if(ROLE!=="owner"||!CIDX){el.innerHTML="";return}
   let sent={};try{sent=JSON.parse(localStorage.getItem(LOSTK)||"{}")}catch(e){}
   const L=CIDX.filter(c=>c.last&&c.phone&&Date.now()-c.last>=LOSTD*864e5).map(c=>({c,m:Math.floor((Date.now()-c.last)/864e5/30),s:sent[c.file]&&sent[c.file]>c.last?sent[c.file]:0})).sort((a,b)=>(a.s?1:0)-(b.s?1:0)||b.m-a.m);
@@ -769,7 +770,7 @@ $("scf").onsubmit=async e=>{e.preventDefault();const c=$("sc_code").value.replac
   say("scm","لحظة…");try{await api("staff-code-set",{code:c});$("sc_code").value="";say("scm","انحفظ رمز الموظفين. أعطه للموظفين، وغيّره متى ما بغيت.")}catch(er){say("scm",er.message,true)}};
 function fillSet(){$("st_rev").value=SET.review||"";$("st_rf").value=SET.refFriend||"";$("st_rr").value=SET.refReward||"";$("st_ra").value=SET.refAmt||"";$("st_l6").value=SET.loyal6||"";$("st_sh").value=SET.ship||"";$("st_sp").value=SET.shipPer||5;$("st_sn").value=SET.seller||"";$("st_vat").value=SET.vatNo||""}
 $("st_save").onclick=async()=>{say("st_msg","لحظة…");try{SET=(await api("settings-set",{review:$("st_rev").value.trim(),refFriend:$("st_rf").value,refReward:$("st_rr").value,refAmt:nv("st_ra"),loyal6:nv("st_l6"),ship:nv("st_sh"),shipPer:$("st_sp").value,seller:$("st_sn").value.trim(),vatNo:$("st_vat").value.replace(/\D/g,"")})).settings;fillSet();say("st_msg","انحفظت ✓")}catch(er){say("st_msg",er.message,true)}};
-$("setC").querySelector("details").ontoggle=async function(){if(!this.open)return;try{const r=(await api("refs")).refs;$("refL").innerHTML=r.length?r.map((x,i)=>'<div class="row" style="border-bottom:1px solid var(--line);padding:6px 0;flex-wrap:wrap"><b>'+(i<3?["🥇","🥈","🥉"][i]:"")+' '+esc(x.name)+'</b><span class="pill">ملف '+esc(x.file)+'</span><span class="pill ok">'+num(x.count)+' صديق</span><span class="mut" style="font-size:13px;flex-basis:100%">'+x.friends.map(esc).join("، ")+'</span><a class="sm g" target="_blank" rel="noopener" href="'+esc(waTo(x.phone,"هلا "+x.name.split(" ")[0]+"، شكراً إنك دليت أصدقاءك على إليغانزا 🤍 لك عندنا: "+(SET.refReward||"")))+'">اشكره واتساب</a></div>').join(""):'<p class="mut">ما فيه دعوات مسجلة للحين. اكتب «كود الدعوة» في الطلب لما العميل يقول فلان دلّني.</p>'}catch(e){$("refL").textContent=e.message}};
+$("setC").querySelector("details").ontoggle=async function(){if(!this.open)return;try{const r=(await api("refs")).refs;$("refL").innerHTML=r.length?r.map((x,i)=>'<div class="row" style="border-bottom:1px solid var(--line);padding:6px 0;flex-wrap:wrap"><b>'+(i<3?["🥇","🥈","🥉"][i]:"")+' '+esc(x.name)+'</b><span class="pill">ملف '+esc(x.file)+'</span><span class="pill ok">'+num(x.count)+' صديق</span><span class="mut" style="font-size:13px;flex-basis:100%">'+x.friends.map(esc).join("، ")+'</span><a class="sm g" target="_blank" rel="noopener" href="'+esc(waTo(x.phone,"هلا "+fullN(x.name)+"، شكراً إنك دليت أصدقاءك على إليغانزا 🤍 لك عندنا: "+(SET.refReward||"")))+'">اشكره واتساب</a></div>').join(""):'<p class="mut">ما فيه دعوات مسجلة للحين. اكتب «كود الدعوة» في الطلب لما العميل يقول فلان دلّني.</p>'}catch(e){$("refL").textContent=e.message}};
 const dl=(name,blob)=>{const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500)};
 const stamp=()=>new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Riyadh"});
 /* واتساب تلقائي (Kapso) */
@@ -917,7 +918,7 @@ if(tok)start();else show(false);
 </script>
 <script src="../fx/ready.js?v=1" defer></script><script src="xlsx.min.js" defer></script>
 <script>/* تحديث تلقائي: لو فيه نسخة أحدث من الصفحة، تفتح الجديدة بدل النسخة المحفوظة في الجهاز */
-(function(){var V="2026-12-18c";function chk(){fetch("ver.txt?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(t){t=(t||"").trim();if(t&&t!==V){var u=location.pathname+"?v="+encodeURIComponent(t)+location.hash;if(sessionStorage.getItem("elg_v")!==t){sessionStorage.setItem("elg_v",t);location.replace(u)}}}).catch(function(){})}
+(function(){var V="2026-12-19a";function chk(){fetch("ver.txt?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(t){t=(t||"").trim();if(t&&t!==V){var u=location.pathname+"?v="+encodeURIComponent(t)+location.hash;if(sessionStorage.getItem("elg_v")!==t){sessionStorage.setItem("elg_v",t);location.replace(u)}}}).catch(function(){})}
 chk();document.addEventListener("visibilitychange",function(){if(!document.hidden)chk()})})();</script>
 <script src="../confirm.js?v=1"></script><script src="rules.js?v=7" defer></script><script src="acc.js?v=129" defer></script><script src="room.js?v=1" defer></script><script src="admin.js?v=3" defer></script><script src="report.js?v=5" defer></script>
 </body>
