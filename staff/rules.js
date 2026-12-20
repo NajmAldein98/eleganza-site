@@ -7,6 +7,8 @@ const SF=()=>window.STAFF||{};const ord=b=>((SF().orders&&SF().orders())||[]).fi
 const D={danger:true},S={on:"submit"};
 const amt=v=>(Math.round((Number(String(v).replace(/[^\d.]/g,""))||0)*100)/100).toLocaleString("en-US")+" ريال";
 C.add(
+["#abk_some",()=>"ترجيع السجلات المختارة ("+document.querySelectorAll("#abk_d input:checked").length+")؟\nما يتغير أي سجل موجود."],
+["#abk_all",()=>"استرجاع كامل للبرنامج؟\nكل اللي انضاف أو تعدّل بعد هذي النسخة يختفي. ناخذ نسخة أمان قبل ما نبدأ.",D],
 /* ===== الحذف ===== */
 ['[data-a="del"]',b=>{const o=ord(b);if(!o)return "حذف الطلب نهائياً؟";const np=(o.pays||[]).filter(p=>p.key).length;
   return "حذف الطلب #"+o.id+" ("+o.name+") نهائياً؟"+(np?"\n• تنحذف دفعاته من الحسابات ("+np+")":"")+(o.invM?"\n• يرجع "+o.invM+" م من القماش للمخزون":"")+"\nما تقدر تتراجع بعد الحذف."},D],

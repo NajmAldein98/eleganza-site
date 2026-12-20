@@ -271,7 +271,9 @@ body.pdoc{background:#fff!important}body.pdoc>*:not(#prt){display:none!important
         <div class="f" style="margin-top:8px"><label>رسالة تجربة لجوالك<input id="wa_tp" inputmode="tel" dir="ltr" placeholder="05xxxxxxxx"></label></div>
         <button class="sm" type="button" id="wa_test">أرسل تجربة</button><div class="msg" id="wa_msg"></div>
       </details>
-      <div style="margin-top:14px;border-top:1px solid var(--line);padding-top:12px"><b>💾 النسخة الاحتياطية</b><p class="mut" style="font-size:13px;margin:4px 0 8px">نزّلها كل أسبوع واحفظها في جوجل درايف أو الإيميل. فيها كل الطلبات والمقاسات والحسابات والمخزون والموظفين.</p>
+      <div style="margin-top:14px;border-top:1px solid var(--line);padding-top:12px"><b>النسخ الاحتياطي اليومي</b><p class="mut" style="font-size:13px;margin:4px 0 8px">البرنامج ينسخ كل شيء لحاله الساعة ٣ الفجر: الطلبات والمقاسات والحسابات والمخزون والموظفين وبطاقات الولاء. يحتفظ بآخر ٣٠ يوم، ونسخة من كل شهر لمدة سنة.</p>
+        <div id="abk"><p class="mut">لحظة…</p></div><div class="row" style="flex-wrap:wrap;margin-top:8px"><button class="sm g" type="button" id="abk_run">انسخ الآن</button></div><div class="msg" id="abk_msg" role="status"></div><div id="abk_d"></div>
+        <b style="display:block;margin-top:14px">نسخة تحفظها عندك</b><p class="mut" style="font-size:13px;margin:4px 0 8px">نزّلها مرة في الشهر واحفظها في جوجل درايف، عشان يكون عندك نسخة خارج الخادم.</p>
         <div class="row" style="flex-wrap:wrap"><button class="sm g" type="button" id="bk_json">⬇️ نسخة كاملة (ملف بيانات)</button><button class="sm" type="button" id="bk_xl">⬇️ Excel العملاء والمقاسات</button></div><div class="msg" id="bk_msg"></div></div>
       <div style="margin-top:14px;border-top:1px solid var(--line);padding-top:12px"><b>📥 استيراد العملاء</b><p class="mut" style="font-size:13px;margin:4px 0 8px">ارفع ملف العملاء اللي جهزه لك Claude. يضيف ملفات جديدة بس، وأي جوال موجود يتخطاه.</p>
         <label class="sm g" style="display:inline-flex;cursor:pointer">📂 اختر الملف<input type="file" id="imp_f" accept=".json,.html,.htm,.md,.txt,application/json,text/html,text/plain" style="display:none"></label><div class="msg" id="imp_msg"></div></div>
@@ -918,8 +920,8 @@ if(tok)start();else show(false);
 </script>
 <script src="../fx/ready.js?v=1" defer></script><script src="xlsx.min.js" defer></script>
 <script>/* تحديث تلقائي: لو فيه نسخة أحدث من الصفحة، تفتح الجديدة بدل النسخة المحفوظة في الجهاز */
-(function(){var V="2026-12-19a";function chk(){fetch("ver.txt?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(t){t=(t||"").trim();if(t&&t!==V){var u=location.pathname+"?v="+encodeURIComponent(t)+location.hash;if(sessionStorage.getItem("elg_v")!==t){sessionStorage.setItem("elg_v",t);location.replace(u)}}}).catch(function(){})}
+(function(){var V="2026-12-20a";function chk(){fetch("ver.txt?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(t){t=(t||"").trim();if(t&&t!==V){var u=location.pathname+"?v="+encodeURIComponent(t)+location.hash;if(sessionStorage.getItem("elg_v")!==t){sessionStorage.setItem("elg_v",t);location.replace(u)}}}).catch(function(){})}
 chk();document.addEventListener("visibilitychange",function(){if(!document.hidden)chk()})})();</script>
-<script src="../confirm.js?v=1"></script><script src="rules.js?v=7" defer></script><script src="acc.js?v=129" defer></script><script src="room.js?v=1" defer></script><script src="admin.js?v=3" defer></script><script src="report.js?v=5" defer></script>
+<script src="../confirm.js?v=1"></script><script src="rules.js?v=8" defer></script><script src="backup.js?v=1" defer></script><script src="acc.js?v=129" defer></script><script src="room.js?v=1" defer></script><script src="admin.js?v=3" defer></script><script src="report.js?v=5" defer></script>
 </body>
 </html>

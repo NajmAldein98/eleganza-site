@@ -6,6 +6,7 @@ import { getStore } from "@netlify/blobs";
 import { createHmac, randomBytes, timingSafeEqual, scryptSync } from "node:crypto";
 import { notify, waReady, listTemplates, createTemplates, sendTemplate, LABELS } from "../lib/wa.ts";
 import { vapid, saveSub, dropSub, allSubs, pushFile, pushTeam, pushFiles, once, first } from "../lib/push.ts";
+import { metas, snapshot, missing, restoreSome, restoreAll } from "../lib/backup.ts";
 import { take, clear, ipKey, ownerCheck, ownerReady, ownerStamp, ownerWeak, MIN } from "../lib/guard.ts";
 
 const ALLOWED_ORIGINS = ["https://eleganza-tailor.com", "https://www.eleganza-tailor.com", "https://eleganza-tailor.netlify.app"];
@@ -777,15 +778,38 @@ export default async (req: Request, context: Context) => {
   // نسخة احتياطية كاملة (بدون الأرقام السرية)
   if (action === "backup") {
     const out: Record<string, any> = {};
-    for (const p of ["file/", "order/", "acc/", "inv/", "invlog/", "emp/", "empx/", "close/", "req/", "pref/", "gift/", "booking/"]) {
+    for (const p of ["file/", "order/", "acc/", "vch/", "inv/", "invlog/", "emp/", "empx/", "close/", "req/", "pref/", "gift/", "booking/"]) {
       const { blobs } = await s.list({ prefix: p });
       out[p.slice(0, -1)] = await Promise.all(blobs.map(async (b) => {
         const v: any = await s.get(b.key, { type: "json" }); if (v && typeof v === "object") { delete v.salt; delete v.pin; delete v.fails; delete v.lockUntil; }
         return { key: b.key, ...(v && typeof v === "object" ? v : { value: v }) };
       }));
     }
-    for (const k of ["seats", "targets", "costs", "settings"]) out["config_" + k] = await s.get("config/" + k, { type: "json" });
+    // بطاقات الولاء في مخزن مستقل
+    const ls = loyaltyStore();
+    out.card = await Promise.all((await ls.list({ prefix: "card/" })).blobs.map(async (b) => { const { salt, hash, fails, lockUntil, ...c } = ((await ls.get(b.key, { type: "json" })) || {}) as any; return { key: b.key, ...c }; }));
+    for (const k of ["seats", "targets", "costs", "settings", "plan", "prior", "acct-notes"]) out["config_" + k] = await s.get("config/" + k, { type: "json" });
     return json(req, { at: Date.now(), data: out });
+  }
+  /* ===== النسخ الاحتياطي التلقائي والاسترجاع (للمدير فقط) ===== */
+  if (action === "backup-list") return json(req, { list: await metas() });
+  if (action === "backup-run") { const m = await snapshot(body.safety ? "safety" : "manual", 8000); return json(req, m ? { done: true, meta: m } : { done: false }); }
+  if (action === "backup-missing") { const r = await missing(str(body.id, 60)); return r ? json(req, r) : err(req, "النسخة غير موجودة", 404); }
+  if (action === "backup-restore-some") {
+    const keys = (Array.isArray(body.keys) ? body.keys : []).slice(0, 100).map((k: unknown) => str(k, 200)); if (!keys.length) return err(req, "اختر سجل واحد على الأقل");
+    const r = await restoreSome(str(body.id, 60), keys); return r ? json(req, r) : err(req, "النسخة غير موجودة", 404);
+  }
+  // استرجاع كامل: يتأكد من رمز المالك أول مرة، ويعطي إذن مؤقت يكمل فيه باقي الدفعات
+  if (action === "backup-restore-auth") {
+    const oc = await ownerCheck(body.code, context.ip);
+    if (oc === "locked") return err(req, "محاولات كثيرة، جرّب بعد ربع ساعة", 429);
+    if (oc !== "ok") return err(req, "رمز المالك غير صحيح", 401);
+    return json(req, { pass: sign({ role: "restore", id: str(body.id, 60), exp: Date.now() + 30 * 60 * 1000 }) });
+  }
+  if (action === "backup-restore-all") {
+    const ps = verify(body.pass); if (!ps || ps.role !== "restore" || ps.id !== str(body.id, 60)) return err(req, "اكتب رمز المالك من جديد", 401);
+    try { const r = await restoreAll(str(body.id, 60), str(body.safety, 60)); return r ? json(req, r) : err(req, "النسخة غير موجودة", 404); }
+    catch (e: any) { return err(req, String(e?.message || e)); }
   }
   if (action === "costs-set") {
     // بنود تكلفة الثوب يضيفها المالك ويحذفها براحته؛ مجموعها يصير تكلفة الثوب الواحد
