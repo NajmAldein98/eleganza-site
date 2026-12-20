@@ -8,13 +8,16 @@ let L=[],cur=null,busy=false;
 const msg=(t,b)=>say("abk_msg",t,b);
 async function load(){
   if(SF.role()==="staff")return;
-  try{L=(await api("backup-list")).list}catch(e){$("abk").innerHTML='<p class="mut">'+esc(e.message)+"</p>";return}
+  try{const r=await api("backup-list");L=r.list;pc(r.pc)}catch(e){$("abk").innerHTML='<p class="mut">'+esc(e.message)+"</p>";return}
   draw()}
 function draw(){
   const last=L.find(m=>m.kind!=="safety"),old=!last||Date.now()-last.at>36*36e5;
   $("abk").innerHTML=(last?`<p style="margin:0 0 8px"><span class="pill ${old?"late":"ok"}">${old?"متأخرة":"سليمة"}</span> آخر نسخة: ${when(last.at)}<br><span class="mut" style="font-size:13px">${last.orders} طلب · ${last.files} ملف عميل · ${last.cards} بطاقة ولاء</span></p>`:'<p class="mut">ما فيه نسخة للحين. اضغط «انسخ الآن» لأول نسخة.</p>')+
     (L.length?`<label>استرجاع من نسخة<select id="abk_s"><option value="">اختر النسخة</option>${L.map(m=>`<option value="${esc(m.id)}">${when(m.at)} (${KIND[m.kind]})</option>`).join("")}</select></label>`:"");
   if($("abk_s"))$("abk_s").onchange=e=>{cur=e.target.value;$("abk_d").innerHTML="";if(cur)show()}}
+function pc(k){$("abk_off").classList.toggle("hide",!k);$("abk_pc").textContent=!k?"غير مفعّلة. اضغط الزر لمفتاح تلصقه في ملف الكمبيوتر أول مرة.":k.last?"شغالة. آخر تنزيل: "+when(k.last):"المفتاح جاهز، والكمبيوتر ما نزّل شيء للحين."}
+$("abk_key").onclick=()=>lock(async()=>{const {key}=await api("backup-key-new");await load();$("abk_kv").innerHTML=`<label style="margin-top:8px">انسخ المفتاح والصقه في ملف الكمبيوتر. يظهر مرة وحدة بس.<input id="abk_kx" readonly dir="ltr" value="${esc(key)}"></label>`;$("abk_kx").onclick=e=>e.target.select()});
+$("abk_off").onclick=()=>lock(async()=>{await api("backup-key-off");$("abk_kv").innerHTML="";await load()});
 async function make(safety){for(let i=0;i<40;i++){const r=await api("backup-run",{safety});if(r.done)return r.meta;msg("جاري النسخ… لا تسكّر الصفحة")}throw new Error("أخذت وقت طويل، جرّب مرة ثانية")}
 async function lock(f){if(busy)return;busy=true;$("abk_run").disabled=true;document.querySelectorAll("#abk_d button,#abk_s").forEach(b=>b.disabled=true);
   try{await f()}catch(e){msg(e.message,true)}finally{busy=false;$("abk_run").disabled=false;document.querySelectorAll("#abk_d button,#abk_s").forEach(b=>b.disabled=false)}}

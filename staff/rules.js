@@ -7,6 +7,8 @@ const SF=()=>window.STAFF||{};const ord=b=>((SF().orders&&SF().orders())||[]).fi
 const D={danger:true},S={on:"submit"};
 const amt=v=>(Math.round((Number(String(v).replace(/[^\d.]/g,""))||0)*100)/100).toLocaleString("en-US")+" ريال";
 C.add(
+["#abk_key",()=>"إنشاء مفتاح جديد للكمبيوتر؟\nلو فيه مفتاح قديم يتوقف."],
+["#abk_off",()=>"إيقاف مفتاح الكمبيوتر؟\nيتوقف التنزيل اليومي، والملفات اللي نزلت تبقى عندك.",D],
 ["#abk_some",()=>"ترجيع السجلات المختارة ("+document.querySelectorAll("#abk_d input:checked").length+")؟\nما يتغير أي سجل موجود."],
 ["#abk_all",()=>"استرجاع كامل للبرنامج؟\nكل اللي انضاف أو تعدّل بعد هذي النسخة يختفي. ناخذ نسخة أمان قبل ما نبدأ.",D],
 /* ===== الحذف ===== */

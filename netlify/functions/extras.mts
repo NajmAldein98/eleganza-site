@@ -6,7 +6,7 @@ import { getStore } from "@netlify/blobs";
 import { createHmac, randomBytes, timingSafeEqual, scryptSync } from "node:crypto";
 import { notify, waReady, listTemplates, createTemplates, sendTemplate, LABELS } from "../lib/wa.ts";
 import { vapid, saveSub, dropSub, allSubs, pushFile, pushTeam, pushFiles, once, first } from "../lib/push.ts";
-import { metas, snapshot, missing, restoreSome, restoreAll } from "../lib/backup.ts";
+import { metas, snapshot, exportLatest, missing, restoreSome, restoreAll } from "../lib/backup.ts";
 import { take, clear, ipKey, ownerCheck, ownerReady, ownerStamp, ownerWeak, MIN } from "../lib/guard.ts";
 
 const ALLOWED_ORIGINS = ["https://eleganza-tailor.com", "https://www.eleganza-tailor.com", "https://eleganza-tailor.netlify.app"];
@@ -344,6 +344,18 @@ export default async (req: Request, context: Context) => {
     await s.setJSON("req/" + r.t + "-" + r.id, r);
     await pushTeam({ title: "📲 طلب جديد من التطبيق " + r.id, body: f.name + " · " + r.qty + " ثوب" + (r.fabric ? " · " + r.fabric : ""), url: "/staff/", tag: "req-" + r.id });
     return json(req, { id: r.id });
+  }
+
+  /* ===== تنزيل النسخة على كمبيوتر المحل: بمفتاح خاص للتنزيل فقط ===== */
+  if (action === "backup-pull") {
+    const pk: any = await s.get("config/pull-key", { type: "json" }), k = createHmac("sha256", SECRET).update("pull:" + str(body.key, 64)).digest("hex");
+    if (!pk || typeof pk.h !== "string" || pk.h.length !== k.length || !timingSafeEqual(Buffer.from(pk.h), Buffer.from(k))) {
+      const free = await take([{ key: "pull/ip/" + ipKey(context.ip), max: 10, ms: 15 * MIN }]);
+      return err(req, free ? "المفتاح غير صحيح أو ملغي" : "محاولات كثيرة، جرّب بعد ربع ساعة", free ? 401 : 429);
+    }
+    const f = await exportLatest(); if (!f) return err(req, "ما فيه نسخة للحين", 404);
+    await s.setJSON("config/pull-key", { ...pk, last: Date.now() }, { onlyIfMatch: (await s.getWithMetadata("config/pull-key"))?.etag });
+    return new Response(new Uint8Array(f.gz), { headers: { "content-type": "application/gzip", "cache-control": "no-store", "x-backup-day": f.day } });
   }
 
   if (action === "owner-login") {
@@ -792,7 +804,12 @@ export default async (req: Request, context: Context) => {
     return json(req, { at: Date.now(), data: out });
   }
   /* ===== النسخ الاحتياطي التلقائي والاسترجاع (للمدير فقط) ===== */
-  if (action === "backup-list") return json(req, { list: await metas() });
+  if (action === "backup-list") { const pk: any = await s.get("config/pull-key", { type: "json" }); return json(req, { list: await metas(), pc: pk ? { t: pk.t, last: pk.last || null } : null }); }
+  if (action === "backup-key-new") {
+    const key = rid(32); await s.setJSON("config/pull-key", { h: createHmac("sha256", SECRET).update("pull:" + key).digest("hex"), t: Date.now() });
+    return json(req, { key });
+  }
+  if (action === "backup-key-off") { await s.delete("config/pull-key"); return json(req, { ok: true }); }
   if (action === "backup-run") { const m = await snapshot(body.safety ? "safety" : "manual", 8000); return json(req, m ? { done: true, meta: m } : { done: false }); }
   if (action === "backup-missing") { const r = await missing(str(body.id, 60)); return r ? json(req, r) : err(req, "النسخة غير موجودة", 404); }
   if (action === "backup-restore-some") {

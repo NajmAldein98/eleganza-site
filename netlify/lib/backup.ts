@@ -16,7 +16,8 @@ export type Meta = { id: string; kind: Kind; at: number; day: string; n: number;
 
 const ksa = (t = Date.now()) => new Date(t + 3 * 3600e3).toISOString().slice(0, 10);
 const sha = (b: Uint8Array) => createHash("sha256").update(b).digest("hex");
-const skip = (k: string) => k.startsWith("x:idx/");   // فهارس تنبني لحالها
+// الفهارس تنبني لحالها، ومفتاح الكمبيوتر ما يدخل النسخ عشان ما يرجع مفتاح ملغي مع الاسترجاع
+const skip = (k: string) => k.startsWith("x:idx/") || k === "x:config/pull-key";
 const split = (k: string): [S, string] => [k.slice(0, 1) as S, k.slice(2)];
 const count = (r: Recs, p: string) => Object.keys(r).filter((k) => k.startsWith(p)).length;
 const COUNTERS = ["x:config/file-last", "x:config/order-last", "x:config/voucher-last"];
@@ -51,6 +52,20 @@ export async function load(id: string): Promise<{ meta: Meta; recs: Recs } | nul
   if (!meta || !raw) return null;
   if (sha(new Uint8Array(raw)) !== meta.sha) throw new Error("النسخة تالفة، اختر نسخة ثانية");
   return { meta, recs: unpack(raw) };
+}
+
+// آخر نسخة يومية أو يدوية للتنزيل على كمبيوتر المحل: بدون مفاتيح الخادم ولا الأرقام السرية ولا اشتراكات الإشعارات
+export async function exportLatest(): Promise<{ day: string; gz: Buffer } | null> {
+  const m = (await metas()).find((x) => x.kind !== "safety"), b = m && (await load(m.id)); if (!b) return null;
+  const data: Record<string, unknown> = {};
+  for (const [k, r] of Object.entries(b.recs)) {
+    if (k === SECRET_KEY || k.startsWith("x:push/") || k === "x:config/staff-code") continue;
+    let v: any = r.v; try { v = JSON.parse(r.v); } catch { /* نص عادي */ }
+    if (v && typeof v === "object" && !Array.isArray(v)) for (const f of ["salt", "pin", "hash", "fails", "lockUntil"]) delete v[f];
+    data[k] = v;
+  }
+  const { day, at, orders, files, cards } = b.meta;
+  return { day, gz: gzipSync(Buffer.from(JSON.stringify({ app: "eleganza-backup", day, at, orders, files, cards, count: Object.keys(data).length, data }))) };
 }
 
 // يبني لقطة. لو ما كفّى الوقت يحفظ اللي جمعه ويرجّع null، والاستدعاء الجاي يكمل من مكانه
