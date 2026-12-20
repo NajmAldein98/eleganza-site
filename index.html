@@ -416,7 +416,7 @@ nav{display:none}.cfg,.story-grid{grid-template-columns:minmax(0,1fr)}.stage{pos
 @media(prefers-reduced-motion:reduce){.gem::before{animation:none;opacity:.6}.gem::after{animation:none;opacity:0}}
 </style>
 <link rel="stylesheet" href="extras.css?v=9">
-<link rel="stylesheet" href="more.css?v=2">
+<link rel="stylesheet" href="more.css?v=3">
 </head>
 <body>
 <div id="intro"><video id="iv" playsinline muted preload="none" aria-hidden="true"></video><div class="ibtns"><button id="snd" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg><span data-t="snd">تشغيل الصوت</span></button><button id="skip" type="button" data-t="skip">تخطي</button></div></div>
@@ -448,10 +448,11 @@ nav{display:none}.cfg,.story-grid{grid-template-columns:minmax(0,1fr)}.stage{pos
     <h1 class="rv" id="heroTitle"></h1>
     <div class="tl rv">Eleganza — Tailored to Your Identity</div>
     <p class="rv" id="heroSub"></p>
-    <div class="btns rv"><a class="btn p" href="#fabrics" data-t="hb1">اكتشف مجموعتنا</a><a class="btn s appbtn" href="app/" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true" style="margin-inline-end:6px"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/></svg><span data-t="hb3">تطبيق إليغانزا</span></a></div>
+    <div class="btns rv"><a class="btn p" id="heroBk" href="#contact" data-t="heroBk">احجز مقاسك واتساب</a><a class="btn s" href="#fabrics" data-t="hb1">اكتشف الأقمشة</a><a class="btn s appbtn" href="app/" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true" style="margin-inline-end:6px"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/></svg><span data-t="hb3">تطبيق إليغانزا</span></a></div>
   </div></div>
   <div class="scrollcue" aria-hidden="true"></div>
 </section>
+<div class="quick" role="navigation" aria-label="اختصارات"><a href="#fabrics" data-t="n4">الأقمشة</a><a href="#track" data-t="n10">تتبّع ثوبك</a><a href="#gift" data-t="n11">ثوب هدية</a><a href="#loyalty" data-t="n8">بطاقة الولاء</a></div>
 
 <section class="band loy" id="loyalty">
   <div class="wrap lg">
@@ -716,7 +717,7 @@ nav{display:none}.cfg,.story-grid{grid-template-columns:minmax(0,1fr)}.stage{pos
 <footer><div class="wrap"><span class="gw"><img src="img/logo-crown.png" alt="إليغانزا"><i class="gem" style="left:78.9%;top:23.3%;--gs:15%;--d:2s"></i></span><span data-t="ftC">© إليغانزا للخياطة — جدة</span><span class="fpay" lang="en"><b class="ftb">tabby</b><b class="ftm">tamara</b></span></div></footer>
 </div>
 
-<a class="wa-float" id="waFloat" href="#" aria-label="واتساب"><svg viewBox="0 0 32 32" fill="#fff"><path d="M16 3a13 13 0 0 0-11.2 19.6L3 29l6.6-1.7A13 13 0 1 0 16 3zm0 23.6c-2 0-3.9-.5-5.6-1.5l-.4-.2-3.9 1 1-3.8-.3-.4A10.6 10.6 0 1 1 16 26.6zm5.8-7.9c-.3-.2-1.9-.9-2.2-1s-.5-.2-.7.2-.8 1-1 1.2-.4.2-.7.1a8.7 8.7 0 0 1-4.3-3.8c-.3-.6.3-.5 1-1.7.1-.2 0-.4 0-.5l-1-2.3c-.3-.6-.5-.5-.7-.5h-.6a1.2 1.2 0 0 0-.9.4 3.7 3.7 0 0 0-1.1 2.7 6.4 6.4 0 0 0 1.3 3.4 14.7 14.7 0 0 0 5.6 5c2.1.9 2.9 1 3.9.8.6-.1 1.9-.8 2.2-1.5s.3-1.3.2-1.5-.3-.2-.6-.4z"/></svg></a>
+<a class="wa-float" id="waFloat" href="#" aria-label="واتساب"><svg viewBox="0 0 32 32" fill="#fff"><path d="M16 3a13 13 0 0 0-11.2 19.6L3 29l6.6-1.7A13 13 0 1 0 16 3zm0 23.6c-2 0-3.9-.5-5.6-1.5l-.4-.2-3.9 1 1-3.8-.3-.4A10.6 10.6 0 1 1 16 26.6zm5.8-7.9c-.3-.2-1.9-.9-2.2-1s-.5-.2-.7.2-.8 1-1 1.2-.4.2-.7.1a8.7 8.7 0 0 1-4.3-3.8c-.3-.6.3-.5 1-1.7.1-.2 0-.4 0-.5l-1-2.3c-.3-.6-.5-.5-.7-.5h-.6a1.2 1.2 0 0 0-.9.4 3.7 3.7 0 0 0-1.1 2.7 6.4 6.4 0 0 0 1.3 3.4 14.7 14.7 0 0 0 5.6 5c2.1.9 2.9 1 3.9.8.6-.1 1.9-.8 2.2-1.5s.3-1.3.2-1.5-.3-.2-.6-.4z"/></svg><span data-t="hdrC">احجز مقاسك</span></a>
 
 <div class="zoom" id="zoom" role="dialog" aria-modal="true" aria-label="تكبير القماش"><div class="box"><div class="tex" id="zTex"></div><div class="t"><h3 id="zName"></h3><button class="x" id="zClose" type="button" aria-label="إغلاق">×</button></div><dl class="spec" id="zSpec"></dl><div class="btns" style="padding:0 20px 20px"><a class="btn p" id="zOrder" href="#" data-t="zOrd">اطلب هذا القماش</a></div></div></div>
 
@@ -823,7 +824,7 @@ const DEF_EN={
   hours:"Contact us for opening hours"
 };
 const T={
- ar:{ofN:"ℹ️ العروض والأختام للتفصيل الداخلي فقط (القماش من المحل)، ولا يُجمع عرضين مع بعض، ولا تشمل المواسم.",lyN:"ℹ️ العروض والأختام للتفصيل الداخلي فقط (القماش من المحل)، ولا يُجمع عرضين مع بعض، ولا تشمل المواسم.",hb3:"تطبيق إليغانزا",n12:"التطبيق",n9:"قصص إليغانزا",n10:"تتبّع ثوبك",n11:"ثوب هدية",n8:"بطاقة الولاء",lyK:"بطاقة الولاء",lyH:"كل ثوب… ختم. وعاشر ختم هديتك.",lyL:"بطاقة إلكترونية تنحفظ في جوالك، تجمع فيها أختامك مع كل ثوب تفصّله عندنا.",ly1:"سجّل بطاقتك باسمك أو كمجهول، وبرمز سري لك",ly2:"الختم الخامس: خصم ٥٠٪ على ثوبك السادس",ly3:"الختم العاشر: ثوبك الحادي عشر مجاناً",lyB:"احصل على بطاقتك الآن",lyB2:"افتح بطاقتي",lyDisc:"خصم ٥٠٪",lyCard:"بطاقة الولاء · للخياطة",lyWin:"مبروك! فزت",lyWin2:"ثوبك القادم مجاناً هدية من إليغانزا",lyTap:"اضغط على البطاقة وابدأ تجمع أختامك",skip:"تخطي",snd:"تشغيل الصوت",mtH:"نرجع لكم قريبًا",mtWa:"راسلنا على واتساب",n1:"صمّم ثوبك",n2:"العروض",n3:"قصتنا",n4:"الأقمشة",n5:"رحلة الطلب",n6:"أسئلة",n7:"تواصل",hdrC:"احجز مقاسك",hb1:"اكتشف مجموعتنا",hb2:"صمّم ثوبك",
+ ar:{ofN:"ℹ️ العروض والأختام للتفصيل الداخلي فقط (القماش من المحل)، ولا يُجمع عرضين مع بعض، ولا تشمل المواسم.",lyN:"ℹ️ العروض والأختام للتفصيل الداخلي فقط (القماش من المحل)، ولا يُجمع عرضين مع بعض، ولا تشمل المواسم.",hb3:"تطبيق إليغانزا",n12:"التطبيق",n9:"قصص إليغانزا",n10:"تتبّع ثوبك",n11:"ثوب هدية",n8:"بطاقة الولاء",lyK:"بطاقة الولاء",lyH:"كل ثوب… ختم. وعاشر ختم هديتك.",lyL:"بطاقة إلكترونية تنحفظ في جوالك، تجمع فيها أختامك مع كل ثوب تفصّله عندنا.",ly1:"سجّل بطاقتك باسمك أو كمجهول، وبرمز سري لك",ly2:"الختم الخامس: خصم ٥٠٪ على ثوبك السادس",ly3:"الختم العاشر: ثوبك الحادي عشر مجاناً",lyB:"احصل على بطاقتك الآن",lyB2:"افتح بطاقتي",lyDisc:"خصم ٥٠٪",lyCard:"بطاقة الولاء · للخياطة",lyWin:"مبروك! فزت",lyWin2:"ثوبك القادم مجاناً هدية من إليغانزا",lyTap:"اضغط على البطاقة وابدأ تجمع أختامك",skip:"تخطي",snd:"تشغيل الصوت",mtH:"نرجع لكم قريبًا",mtWa:"راسلنا على واتساب",n1:"صمّم ثوبك",n2:"العروض",n3:"قصتنا",n4:"الأقمشة",n5:"رحلة الطلب",n6:"أسئلة",n7:"تواصل",hdrC:"احجز مقاسك",heroBk:"احجز مقاسك واتساب",ask:"اسأل عنه واتساب",hb1:"اكتشف الأقمشة",hb2:"صمّم ثوبك",
   ofK:"العروض والإعلانات",ofH:"عروض بوقت محدود",oeH:"عروض حصرية… بوقت محدود",oeP:"خصومات وهدايا لفترة قصيرة بس. شوف العروض الحالية قبل ما يخلص وقتها.",oeB:"شوف العروض",
   mkK:"صمّم ثوبك بنفسك",mkH:"اختر تفاصيلك… وشوفها قدامك",mkL:"بعد ما ناخذ مقاسك، اختر اللون والتفاصيل اللي تعجبك، وأرسل لنا بطاقة طلبك بضغطة.",orH:"بطاقة طلبك",mrefL:"رقم القياس أو الاسم (إن وجد)",send:"أرسل اختياراتي واتساب",save:"احفظ في خزانتي",saved:"تم الحفظ ✓",mkN:"التطريز والقماش النهائي نثبّتها معك في المحل. «خزانتي» تنحفظ على جهازك وترجع لها متى ما بغيت.",
   exK:"حصريًا في المحل",exH:"تصاميم خاصة… ما تنعرض أونلاين",exP:"عندنا موديلات وتصاميم خاصة نحتفظ فيها لزبايننا. مرّ علينا وشوفها بنفسك، وخلّ ثوبك ما يشبه أحد.",exB:"زورونا في المحل",
@@ -836,7 +837,7 @@ const T={
   shade:"درجة اللون",texture:"الملمس",season:"الموسم",features:"المميزات",care:"العناية",fabric:"القماش",compare:"قارن",cmpH:"مقارنة بين قماشين",cmpPick:"اختر قماش ثاني للمقارنة.",noFab:"لا توجد أقمشة في هذا الموسم بعد.",
   days:"يوم",hrs:"ساعة",mins:"دقيقة",secs:"ثانية",wa:"واتساب",ig:"إنستقرام",map:"موقعنا على قوقل",mapSub:"افتح الخريطة",sc:"سناب شات",tt:"تيك توك",go:"اضغط هنا",soon:"قريبًا",
   hi:"السلام عليكم، ",mine:"هذي اختياراتي لثوب من إليغانزا",againMsg:"أبغى أعيد تفصيل نفس الثوب بهذي التفاصيل",ref:"رقم القياس/الاسم: ",book:"السلام عليكم، أبغى أحجز موعد قياس في إليغانزا",fabMsg:"السلام عليكم، أبغى أفصّل ثوب من قماش: ",langBtn:"English",socL:"التواصل الاجتماعي",allS:"الكل",seasons:["صيفي","شتوي"]},
- en:{ofN:"ℹ️ Offers and stamps apply to in-house tailoring only (fabric from our shop). Offers can't be combined and don't apply during peak seasons.",lyN:"ℹ️ Offers and stamps apply to in-house tailoring only (fabric from our shop). Offers can't be combined and don't apply during peak seasons.",hb3:"Eleganza app",n12:"App",n9:"Eleganza stories",n10:"Track your thobe",n11:"Gift a thobe",n8:"Loyalty card",lyK:"Loyalty card",lyH:"Every thobe is a stamp. The tenth is on us.",lyL:"A digital card saved on your phone that collects a stamp for every thobe we tailor for you.",ly1:"Register with your name or anonymously, with your own secret code",ly2:"5th stamp: 50% off your sixth thobe",ly3:"10th stamp: your eleventh thobe is free",lyB:"Get your card now",lyB2:"Open my card",lyDisc:"50% off",lyCard:"Loyalty card · Tailoring",lyWin:"Congratulations! You won",lyWin2:"Your next thobe is free, a gift from Eleganza",lyTap:"Tap the card and start collecting stamps",skip:"Skip",snd:"Sound on",mtH:"We'll be back soon",mtWa:"Message us on WhatsApp",n1:"Design",n2:"Offers",n3:"Our story",n4:"Fabrics",n5:"Order journey",n6:"FAQ",n7:"Contact",hdrC:"Book a fitting",hb1:"Explore our collection",hb2:"Design your thobe",
+ en:{ofN:"ℹ️ Offers and stamps apply to in-house tailoring only (fabric from our shop). Offers can't be combined and don't apply during peak seasons.",lyN:"ℹ️ Offers and stamps apply to in-house tailoring only (fabric from our shop). Offers can't be combined and don't apply during peak seasons.",hb3:"Eleganza app",n12:"App",n9:"Eleganza stories",n10:"Track your thobe",n11:"Gift a thobe",n8:"Loyalty card",lyK:"Loyalty card",lyH:"Every thobe is a stamp. The tenth is on us.",lyL:"A digital card saved on your phone that collects a stamp for every thobe we tailor for you.",ly1:"Register with your name or anonymously, with your own secret code",ly2:"5th stamp: 50% off your sixth thobe",ly3:"10th stamp: your eleventh thobe is free",lyB:"Get your card now",lyB2:"Open my card",lyDisc:"50% off",lyCard:"Loyalty card · Tailoring",lyWin:"Congratulations! You won",lyWin2:"Your next thobe is free, a gift from Eleganza",lyTap:"Tap the card and start collecting stamps",skip:"Skip",snd:"Sound on",mtH:"We'll be back soon",mtWa:"Message us on WhatsApp",n1:"Design",n2:"Offers",n3:"Our story",n4:"Fabrics",n5:"Order journey",n6:"FAQ",n7:"Contact",hdrC:"Book a fitting",heroBk:"Book on WhatsApp",ask:"Ask on WhatsApp",hb1:"Explore fabrics",hb2:"Design your thobe",
   ofK:"Offers & announcements",ofH:"Limited-time offers",oeH:"Exclusive offers… for a limited time",oeP:"Discounts and gifts for a short time only. See the current offers before the clock runs out.",oeB:"View offers",
   mkK:"Design your own thobe",mkH:"Choose your details… and see them live",mkL:"Once we have your measurements, pick the colour and details you like, then send us your order card in one tap.",orH:"Your order card",mrefL:"Measurement number or name (if any)",send:"Send my choices on WhatsApp",save:"Save to my wardrobe",saved:"Saved ✓",mkN:"Embroidery and the final fabric are confirmed with you in the shop. “My wardrobe” is saved on your device so you can come back anytime.",
   exK:"Exclusively in store",exH:"Private designs… never shown online",exP:"We keep special models and designs for our customers. Visit us to see them in person — and make sure your thobe looks like no one else's.",exB:"Visit our shop",
@@ -1015,7 +1016,7 @@ const big=col=>texture(col).replace(/3px\)/g,"9px)").replace(/1px,transparent 1p
 function fabrics(){
   FL=lines(C.fabrics);const sn=t("seasons")[season];
   const L=FL.map((f,i)=>[f,i]).filter(([f])=>f[0]===sn);
-  $("fgrid").innerHTML=L.map(([f,i])=>'<div class="fwrap rv"><button type="button" class="fab-card" data-i="'+i+'"><div class="tex" style="'+texture(fcol(f))+'"></div><div class="t"><h3>'+esc(f[1])+'</h3><p>'+esc([f[2],f[3]].filter(Boolean).join(" · "))+'</p></div></button><label class="cmpbtn"><input type="checkbox" data-c="'+i+'"'+(CMP.includes(i)?" checked":"")+'> '+t("compare")+'</label></div>').join("")||'<p class="note">'+t("noFab")+'</p>';
+  $("fgrid").innerHTML=L.map(([f,i])=>'<div class="fwrap rv"><button type="button" class="fab-card" data-i="'+i+'"><div class="tex" style="'+texture(fcol(f))+'"></div><div class="t"><h3>'+esc(f[1])+'</h3><p>'+esc([f[2],f[3]].filter(Boolean).join(" · "))+'</p></div></button><a class="fask" target="_blank" rel="noopener" href="'+wa(t("fabMsg")+f[1]+(f[2]?" ("+f[2]+")":""))+'">'+t("ask")+'</a><label class="cmpbtn"><input type="checkbox" data-c="'+i+'"'+(CMP.includes(i)?" checked":"")+'> '+t("compare")+'</label></div>').join("")||'<p class="note">'+t("noFab")+'</p>';
   compare();watch();
 }
 $("fgrid").addEventListener("click",e=>{const b=e.target.closest(".fab-card");if(!b)return;const f=FL[+b.dataset.i];
@@ -1155,7 +1156,7 @@ function render(){
   const parts=String(C.heroTitle||"").split("*");$("heroTitle").innerHTML=parts.map((p,i)=>i%2?"<em>"+esc(p)+"</em>":esc(p)).join("");
   txt("heroSub",C.heroSub);txt("about",C.about);txt("durTxt",C.duration);txt("delTxt",C.delivery);txt("loc",C.location);txt("hours",C.hours);
   const book=wa(t("book"));
-  ["waFloat","mtWa","hdrC"].forEach(id=>setLink(id,book));
+  ["waFloat","mtWa","hdrC","heroBk"].forEach(id=>setLink(id,book));
   setLink("exMap",safe(C.mapsUrl));
   offers();story();fabrics();journey();social();headerSoc();faq();summary();watch();thread();
   window.dispatchEvent(new Event("elg:render"));
@@ -1251,6 +1252,6 @@ $("reset").addEventListener("click",()=>{CD={...DEF};fillForm();$("msg").textCon
 <script src="extras.js?v=9" defer></script>
 <script src="confirm.js?v=1"></script><script>ELGCONFIRM.add(["#save","حفظ ونشر التعديلات على الموقع؟\nتطلع للزوار خلال دقايق."],["#reset","استرجاع المحتوى الأصلي؟\nتضيع التعديلات اللي ما انحفظت.",{danger:true}]);</script>
 <!-- مساعد MyChatBot موقوف (30 نوفمبر 2026). للإرجاع: widget_id "eleganza-site"، assistant 46224 -->
-<script src="more.js?v=2" defer></script><script src="fx/tailor.js?v=1" defer></script><script src="fx/cloth.js?v=1" defer></script><script src="fx/thread.js?v=1" defer></script>
+<script src="more.js?v=3" defer></script><script src="fx/tailor.js?v=1" defer></script><script src="fx/cloth.js?v=1" defer></script><script src="fx/thread.js?v=1" defer></script>
 </body>
 </html>

@@ -43,3 +43,27 @@
 @media(max-width:700px){.hero .bg video{left:0;top:-128px;width:100%;height:auto;aspect-ratio:9/16;object-position:50% 50%}.hero::after,html[dir=ltr] .hero::after{background:linear-gradient(to top,#0a0a0a 0%,#0a0a0af2 42%,#0a0a0a8c 54%,transparent 68%)}}
 @media(min-width:701px){.hero .bg video{left:0;top:0;width:50%;height:100%;object-position:50% 46%;-webkit-mask:linear-gradient(to left,transparent,#000 24%);mask:linear-gradient(to left,transparent,#000 24%)}.hero .txt{max-width:min(600px,44vw)}.hero::after,html[dir=ltr] .hero::after{background:linear-gradient(to top,#0a0a0a 0%,transparent 26%)}}
 #intro{background:#1d1c1a;transition:opacity .9s ease,visibility .9s}#intro video{mix-blend-mode:normal}#intro.on video{opacity:1}#intro.see:not(.out){opacity:.5}
+
+/* ===== تحسينات ٢٠ ديسمبر ٢٠٢٦ ===== */
+/* زر الواتساب بهوية المحل، وفي الجوال معه اسمه */
+.wa-float{background:var(--g);color:#111;text-decoration:none}.wa-float svg{fill:#111}.wa-float span{display:none}
+@media(max-width:700px){.wa-float{display:inline-flex;align-items:center;gap:8px;width:auto;height:52px;padding:0 20px 0 16px;border-radius:999px;font:700 16px "IBM Plex Sans Arabic",sans-serif;transition:opacity .25s,transform .35s cubic-bezier(.22,1,.36,1),visibility .25s}
+html[dir=rtl] .wa-float{padding:0 16px 0 20px}.wa-float span{display:inline}.wa-float svg{width:24px;height:24px}
+.bk-hero .wa-float,.bk-end .wa-float{opacity:0;visibility:hidden;transform:translateY(16px)}
+#hdrC{transition:opacity .25s,visibility .25s}body:not(.bk-hero):not(.bk-end) #hdrC{opacity:0;visibility:hidden}
+.hero .btns{display:grid;grid-template-columns:1fr 1fr;gap:10px}.hero .btns .btn{padding:0 10px;font-size:15px}.hero #heroBk{grid-column:1/-1;min-height:54px;font-size:17px}.hero .appbtn{order:1;gap:4px}.hero .btns a[href="#fabrics"]{order:2}}
+/* اختصارات الجوال والآيباد، لأن قائمة الرأس مخفية فيها */
+.quick{display:none}
+@media(max-width:900px){.quick{display:grid;grid-template-columns:1fr 1fr;background:var(--bk);padding:20px max(5vw,16px) 0;gap:0 24px}
+.quick a{display:flex;align-items:center;justify-content:space-between;min-height:58px;border-bottom:1px solid var(--line);color:var(--iv);text-decoration:none;font-weight:500;font-size:17px}
+.quick a::after{content:"‹";color:var(--g);font-size:22px;line-height:1}html[dir=ltr] .quick a::after{content:"›"}}
+@media(min-width:701px) and (max-width:900px){.quick{grid-template-columns:repeat(4,1fr)}}
+/* سؤال عن القماش من البطاقة نفسها */
+.fask{display:flex;align-items:center;min-height:44px;padding:0 18px;color:#6f5a30;font-weight:700;font-size:15px;text-decoration:underline;text-underline-offset:5px;text-decoration-color:#b69a66}.fask:hover{color:#111}
+@media(max-width:700px){.fask{padding:0 12px;font-size:14px}}
+/* تابي وتمارا بهدوء */
+.pay.tb,.pay.tm{background:#181715;border-color:var(--line);box-shadow:none}.pay.tb .pw,.ftb{color:#3effc3}.pay.tm .pw,.ftm{color:#f0c3d3}.pay small{color:#c9c2b4}
+.fpay .ftb{background:#181715;border:1px solid var(--line);color:#3effc3}.fpay .ftm{background:#181715;border:1px solid var(--line);color:#f0c3d3}
+.svc #delivery,.svc #pay{background:none}.svc #delivery h2{display:none}
+/* شاشات الجوال القصيرة: العنوان ما يركب على الزر الذهبي */
+@media(max-width:700px){.hero{min-height:max(min(88vh,820px),622px)}html[lang=en] .hero{min-height:max(min(88vh,820px),700px)}.hero .hin{padding-bottom:30px}.hero .bg video{top:-150px}}
