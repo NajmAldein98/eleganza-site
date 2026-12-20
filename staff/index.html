@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>فريق إليغانزا</title>
 <meta name="theme-color" content="#111111">
-<meta name="robots" content="noindex">
+<meta name="robots" content="noindex,nofollow,noarchive">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="../app/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -147,6 +147,9 @@ body.pdoc{background:#fff!important}body.pdoc>*:not(#prt){display:none!important
 #set{display:grid;gap:16px}#set.hide{display:none}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+<style>/* بوابة دخول: هيكل صفحة الفريق لا يظهر قبل تسجيل الدخول */
+body:not(.elg-in) #vApp,body:not(.elg-in) .tabs,body:not(.elg-in) .olinks{display:none!important}
+</style>
 </head>
 <body>
 <div class="top"><span class="gw"><img src="/img/logo-crown.png" alt="إليغانزا"><i class="gem" style="left:78.9%;top:23.3%;--gs:15%"></i></span><h1>صفحة الفريق</h1><button class="out hide" id="logout" type="button">خروج</button><div class="olinks"><a class="out hide owner-link" href="../#admin" target="_blank" rel="noopener">⚙︎ لوحة تحكم الموقع</a><a class="out hide owner-link" href="../card/owner/" target="_blank" rel="noopener">بطاقات الولاء</a></div></div>
@@ -339,7 +342,7 @@ const intl=p=>{p=String(p);return p.startsWith("+")?p.slice(1):"966"+p.replace(/
 const fullN=s=>String(s||"").trim().replace(/\s+/g," ");
 const waTo=(p,m)=>"https://wa.me/"+intl(p)+"?text="+encodeURIComponent(m);
 const fmt=t=>new Date(t).toLocaleDateString("ar-SA-u-ca-gregory",{day:"numeric",month:"short"});
-function show(on){$("vLogin").classList.toggle("hide",on);$("vApp").classList.toggle("hide",!on);$("logout").classList.toggle("hide",!on)}
+function show(on){document.body.classList.toggle("elg-in",!!on);$("vLogin").classList.toggle("hide",on);$("vApp").classList.toggle("hide",!on);$("logout").classList.toggle("hide",!on)}
 function logout(){document.querySelectorAll(".owner-link").forEach(a=>a.classList.add("hide"));tok=null;ROLE="owner";try{localStorage.removeItem(KEY);localStorage.removeItem(KEY+"_role")}catch(e){}show(false)}
 $("logout").onclick=logout;
 $("lf").onsubmit=async e=>{e.preventDefault();say("lm","لحظة…");try{const r=await api("owner-login",{code:$("lc").value.replace(/\D/g,"")});tok=r.token;ROLE=r.role||"owner";try{r.weak?localStorage.setItem("elg_weak","1"):localStorage.removeItem("elg_weak")}catch(x){}try{localStorage.setItem(KEY,tok);localStorage.setItem(KEY+"_role",ROLE)}catch(x){}say("lm","");start()}catch(er){say("lm",er.message,true)}};

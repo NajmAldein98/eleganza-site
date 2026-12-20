@@ -1,0 +1,64 @@
+/* إليغانزا ٢٠٢٦ — تطوير على فرع جانبي: واجهة سينمائية، زر حجز ثابت،
+   رحلة رئيسية قصيرة، أقمشة مصورة، وألوان أهدأ. الهوية كما هي:
+   أسود #111111، ذهبي #B69A66، عاجي #F3F0E9، حجري #77736C. */
+
+/* الواجهة السينمائية: لقطة واحدة من أجواء المحل بدل فيديو الزر */
+.hero .bg img.elg-hero{object-position:68% 50%;animation:none;transform:none}
+html[dir=ltr] .hero .bg{transform:none}
+html[dir=ltr] .hero .bg img.elg-hero{object-position:32% 50%}
+@media(max-width:700px){.hero .bg img.elg-hero{object-position:74% 50%}}
+
+/* زر الحجز في الرأس يبان في الجوال */
+@media(max-width:600px){#hdrC{display:inline-flex!important}}
+
+/* زر واتساب ثابت أسفل الجوال طوال التمرير */
+.elg-sticky{display:none}
+@media(max-width:700px){
+  .elg-sticky{display:flex;position:fixed;inset-inline:14px;bottom:max(14px,env(safe-area-inset-bottom));z-index:60;
+    min-height:56px;border-radius:999px;background:var(--g,#B69A66);color:#111;font-weight:800;font-size:17px;
+    align-items:center;justify-content:center;text-decoration:none;box-shadow:0 14px 36px #000a}
+  body{padding-bottom:86px}
+  .wa-float{display:none} /* الزر الثابت يغني عن العائم الأخضر */
+}
+
+/* «ليش إليغانزا» — بطاقات الرحلة القصيرة */
+.elg-why{background:var(--bk,#111)}
+.elg-links{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:14px;margin-top:28px}
+.elg-links a{border:1px solid #2e2b26;border-radius:18px;padding:20px;text-decoration:none;background:#181715;color:var(--iv,#F3F0E9);transition:border-color .3s,transform .3s}
+.elg-links a:hover{border-color:#b69a6666;transform:translateY(-3px)}
+.elg-links b{display:block;font-size:19px;margin-bottom:4px}
+.elg-links span{color:#a8a296;font-size:15px}
+
+/* اختصار الرئيسية: الأقسام الطويلة مطوية خلف «اكتشف المزيد» وروابطها سليمة */
+.elg-folded{display:none!important}
+.elg-more-wrap{text-align:center;padding:8px 16px 64px;background:var(--bk,#111)}
+.elg-more-wrap .btn{min-height:52px}
+
+/* الأقمشة المصورة */
+.fab-card .tex img{width:100%;height:100%;object-fit:cover;display:block}
+.fab-wa{display:flex;align-items:center;justify-content:center;min-height:48px;margin:0 12px 12px;border-radius:999px;
+  border:1.5px solid var(--g,#B69A66);color:#8c7444;font-weight:700;text-decoration:none;font-size:15px}
+.fab-wa:hover{background:#b69a6622}
+
+/* ألوان أهدأ: تابي/تمارا شارات صغيرة بدل كتل صارخة، وزر واتساب بهوية المحل */
+.pay.tb{background:#181715;border-color:#2e2b26}.pay.tb .pw{color:#3effc3}
+.pay.tm{background:#181715;border-color:#2e2b26}.pay.tm .pw{color:#e8b7cd}
+.pay small{color:#a8a296}
+.ftb{background:#181715;color:#3effc3;border:1px solid #2e2b26}
+.ftm{background:#181715;color:#e8b7cd;border:1px solid #2e2b26}
+.wa-float{background:var(--g,#B69A66)}
+.wa-float svg{fill:#111}
+
+/* تقليل الأسطر الصغيرة فوق العناوين لفخامة أهدأ */
+.kick{font-size:14px}
+.band .kick::before{width:18px}
+
+@media(prefers-reduced-motion:reduce){.elg-links a{transition:none}}
+
+/* إصلاحات بعد المعاينة */
+.hero .bg img.elg-hero{transform:scaleX(-1);object-position:30% 50%}
+@media(max-width:700px){.hero .bg img.elg-hero{object-position:26% 50%}.hero .appbtn{display:none}}
+.fab-card .tex:has(img){background:none}
+.fab-card .tex canvas{display:none!important}
+.fab-wa{padding:8px 10px;text-align:center;line-height:1.5;font-size:14px}
+@media(max-width:700px){.hero .bg img.elg-hero{transform:none;object-position:62% 50%}}

@@ -417,6 +417,7 @@ nav{display:none}.cfg,.story-grid{grid-template-columns:minmax(0,1fr)}.stage{pos
 </style>
 <link rel="stylesheet" href="extras.css?v=9">
 <link rel="stylesheet" href="more.css?v=2">
+<link rel="stylesheet" href="eleganza-2026.css?v=1">
 </head>
 <body>
 <div id="intro"><video id="iv" playsinline muted preload="none" aria-hidden="true"></video><div class="ibtns"><button id="snd" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg><span data-t="snd">تشغيل الصوت</span></button><button id="skip" type="button" data-t="skip">تخطي</button></div></div>
@@ -441,16 +442,30 @@ nav{display:none}.cfg,.story-grid{grid-template-columns:minmax(0,1fr)}.stage{pos
 
 <main id="top">
 <section class="hero">
-  <div class="bg"><video id="hv" src="media/button.mp4" poster="media/button.jpg" muted loop playsinline preload="metadata" aria-hidden="true"></video></div>
+  <div class="bg"><img class="elg-hero" src="img/hero-cinematic.jpg" alt="داخل محل إليغانزا: كنبة صفراء وتاج مضيء ومانيكانات بثياب عاجية"></div>
   <canvas id="dust" aria-hidden="true"></canvas>
   <div class="hin"><div class="txt">
     <span class="gw lgw rv"><img class="lg" src="img/logo-crown.png" alt="إليغانزا للخياطة"><i class="gem" style="left:78.9%;top:23.3%;--gs:15%;--d:1.2s"></i></span>
     <h1 class="rv" id="heroTitle"></h1>
     <div class="tl rv">Eleganza — Tailored to Your Identity</div>
     <p class="rv" id="heroSub"></p>
-    <div class="btns rv"><a class="btn p" href="#fabrics" data-t="hb1">اكتشف مجموعتنا</a><a class="btn s appbtn" href="app/" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true" style="margin-inline-end:6px"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/></svg><span data-t="hb3">تطبيق إليغانزا</span></a></div>
+    <div class="btns rv"><a class="btn p" href="https://wa.me/966575300170?text=%D8%A7%D9%84%D8%B3%D9%84%D8%A7%D9%85%20%D8%B9%D9%84%D9%8A%D9%83%D9%85%D8%8C%20%D8%A3%D8%A8%D9%8A%20%D8%A3%D8%AD%D8%AC%D8%B2%20%D9%85%D9%82%D8%A7%D8%B3%D9%8A" target="_blank" rel="noopener">احجز مقاسك واتساب</a><a class="btn s" href="#fabrics" data-t="hb1">اكتشف الأقمشة</a><a class="btn s appbtn" href="app/" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true" style="margin-inline-end:6px"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/></svg><span data-t="hb3">تطبيق إليغانزا</span></a></div>
   </div></div>
   <div class="scrollcue" aria-hidden="true"></div>
+</section>
+
+
+<section class="band elg-why" id="why">
+  <div class="wrap">
+    <h2 class="rv">حضور ينصنع بالتفاصيل</h2>
+    <p class="lead rv">ياقة ثابتة، كمّ عند المعصم، وقماش ينساب مثل ما لازم. قياس دقيق ينحفظ لطلباتك الجاية، وتفصيل من ٣ أيام إلى أسبوع.</p>
+    <div class="elg-links">
+      <a href="#fabrics"><b>الأقمشة</b><span>يابانية وكشميرية بأسمائها</span></a>
+      <a href="card/"><b>بطاقة الولاء</b><span>كل ثوب… ختم</span></a>
+      <a href="#track"><b>تتبّع ثوبك</b><span>خطوة بخطوة</span></a>
+      <a href="gift/"><b>إهداء ثوب</b><span>والمقاس علينا</span></a>
+    </div>
+  </div>
 </section>
 
 <section class="band loy" id="loyalty">
@@ -786,7 +801,7 @@ const DEF={
   heroSub:"الثوب مو مجرد لبس… هو انعكاس لشخصيتك. في إليغانزا نفصّله على مقاسك وذوقك، من محلنا في جدة إلى باب بيتك.",
   about:"في إليغانزا نؤمن إن الثوب مو مجرد لبس، الثوب حضور. نهتم بالياقة والكبك والخياطة والمقاس، عشان تطلع بثوب تحس إنه انصنع لك أنت.",
   story:"الفكرة | تزورنا وتحكي لنا عن ذوقك ومناسبتك، ونسمعك قبل ما نقص أي شي.\nالقماش | تلمس الأقمشة بنفسك وتختار، والسعر يتحدد حسب القماش.\nالقياس | ناخذ مقاساتك بدقة ونحفظها لطلباتك الجاية.\nالخياطة | يدين خبيرة تفصّل وتخيط كل تفصيلة اخترتها.\nالتسليم | تستلم ثوبك من المحل أو نوصله لين باب بيتك.",
-  fabrics:"صيفي | قطن ناعم | أبيض ثلجي | ناعم ومطفي | خفيف ويتنفس، مناسب لحر جدة | غسيل بارد وكي متوسط | #f5f2ea\nصيفي | ياباني فاخر | أبيض عاجي | ناعم بلمعة هادئة | انسدال جميل ومظهر رسمي | غسيل لطيف وكي على حرارة منخفضة | #f1ede3\nصيفي | رمادي فاتح | رمادي فضي | خفيف ومتماسك | لون عملي وأنيق للدوام | غسيل بارد مع الألوان الفاتحة | #cfd0cf\nشتوي | صوف ناعم | رمادي دخاني | دافئ ومخملي | دفا بدون ثقل | تنظيف جاف يفضّل | #8e8a83\nشتوي | كحلي شتوي | كحلي عميق | سميك وناعم | حضور رسمي للمناسبات | غسيل بارد مقلوب | #28314a\nشتوي | بني داكن | بني شوكولا | دافئ بملمس واضح | لون دافي وراقي | غسيل بارد وكي متوسط | #5b4636",
+  fabrics:"صيفي | ياباني عاجي | أبيض عاجي | ناعم بلمعة هادئة | انسدال جميل ومظهر رسمي | غسيل لطيف وكي على حرارة منخفضة | #f1ede3\nصيفي | ياباني كريمي | كريمي دافئ | ناعم ومطفي | رسمي ودافئ للمناسبات | غسيل بارد وكي متوسط | #efe6d4\nصيفي | ياباني رملي | رملي | خفيف ومتماسك | لون عملي أنيق للدوام | غسيل بارد مع الألوان الفاتحة | #d8c9a8\nصيفي | ياباني لؤلؤي | رمادي لؤلؤي | خفيف بلمعة خفيفة | أنيق ومتماسك طوال اليوم | غسيل لطيف وكي منخفض | #cfd0cf\nشتوي | كشميري فحمي | فحمي | دافئ وناعم | دفا بدون ثقل وحضور هادئ | تنظيف جاف يفضّل | #3a3a3c\nشتوي | كشميري كحلي | كحلي عميق | سميك وناعم | حضور رسمي للمناسبات | غسيل بارد مقلوب | #28314a\nشتوي | كشميري بني | بني دافئ | دافئ بملمس واضح | لون دافي وراقي | غسيل بارد وكي متوسط | #5b4636\nشتوي | كشميري رمادي دافئ | رمادي دافئ | ناعم ومخملي | لون راقي يليق بكل شي | تنظيف جاف يفضّل | #8e8578",
   duration:"عادةً من ٣ أيام إلى أسبوع.\nفي المواسم المزدحمة قد تطول المدة قليلًا.",
   delivery:"التوصيل خلال ٤ – ٥ أيام.\n٣٠ ريال لحد ٥ أثواب، والكميات الأكبر حسب العدد.",
   faq:"كم سعر الثوب؟ | السعر يتحدد في المحل بعد ما تختار القماش، لأن كل قماش له سعره.\nلازم أجي المحل؟ | نعم، القياس واختيار القماش يكون في المحل عشان نضمن لك ثوب مضبوط.\nكم ياخذ التفصيل؟ | عادةً من ٣ أيام إلى أسبوع، وفي المواسم المزدحمة قد يطول قليلًا.\nتوصلون للبيت؟ | نعم، التوصيل خلال ٤ – ٥ أيام، ٣٠ ريال لحد ٥ أثواب.\nأقدر أعدّل اختياراتي بعد ما أرسلها؟ | أكيد، راسلنا واتساب قبل البدء بالخياطة ونعدّلها لك.\nوش سياسة التعديل والاستبدال؟ | التعديل مجاني خلال ٧ أيام إذا كان الخطأ من جهتنا، والتفاصيل كاملة في قسم السياسة.",
@@ -827,7 +842,7 @@ const T={
   ofK:"العروض والإعلانات",ofH:"عروض بوقت محدود",oeH:"عروض حصرية… بوقت محدود",oeP:"خصومات وهدايا لفترة قصيرة بس. شوف العروض الحالية قبل ما يخلص وقتها.",oeB:"شوف العروض",
   mkK:"صمّم ثوبك بنفسك",mkH:"اختر تفاصيلك… وشوفها قدامك",mkL:"بعد ما ناخذ مقاسك، اختر اللون والتفاصيل اللي تعجبك، وأرسل لنا بطاقة طلبك بضغطة.",orH:"بطاقة طلبك",mrefL:"رقم القياس أو الاسم (إن وجد)",send:"أرسل اختياراتي واتساب",save:"احفظ في خزانتي",saved:"تم الحفظ ✓",mkN:"التطريز والقماش النهائي نثبّتها معك في المحل. «خزانتي» تنحفظ على جهازك وترجع لها متى ما بغيت.",
   exK:"حصريًا في المحل",exH:"تصاميم خاصة… ما تنعرض أونلاين",exP:"عندنا موديلات وتصاميم خاصة نحتفظ فيها لزبايننا. مرّ علينا وشوفها بنفسك، وخلّ ثوبك ما يشبه أحد.",exB:"زورونا في المحل",
-  stK:"قصتنا",stH:"من الفكرة… إلى ثوب يليق فيك",fbK:"مكتبة الأقمشة",fbH:"لكل موسم قماشه",fbL:"اضغط على أي قماش لتكبيره. التشكيلة الكاملة تشوفها وتلمسها بنفسك في المحل.",sum:"صيفي",win:"شتوي",fbN:"الأقمشة المعروضة أمثلة توضيحية.",
+  stK:"قصتنا",stH:"من الفكرة… إلى ثوب يليق فيك",fbK:"مكتبة الأقمشة",fbH:"لكل موسم قماشه",fbL:"اضغط على أي قماش لتكبيره. التشكيلة الكاملة تشوفها وتلمسها بنفسك في المحل.",sum:"صيفي",win:"شتوي",fbN:"السعر يتحدد في المحل بعد اختيار القماش. اسأل عن أي قماش واتساب، والتشكيلة الكاملة تشوفها وتلمسها بنفسك في المحل.",
   jrK:"رحلة ثوبك في إليغانزا",jrH:"من القماش… إلى باب بيتك",jrL:"كل ثوب يمر بست مراحل قبل ما يوصلك، وتقدر تسألنا واتساب وين وصل ثوبك في أي وقت.",
   dlK:"المدة والتوصيل",dlH:"ثوبك يوصلك لين بابك",durH:"مدة التفصيل",delH:"التوصيل",polH:"سياسة التعديل والاستبدال",fqK:"أسئلة شائعة",fqH:"كل اللي تبغى تعرفه",
   ctK:"تواصل معنا",ctH:"اختر طريقتك… واضغط",locL:"العنوان",hrsL:"أوقات العمل",pyK:"الدفع بالتقسيط",pyH:"ثوبك الحين… وادفع على راحتك",pyL:"قسّم قيمة طلبك على دفعات مع تابي وتمارا.",tbS:"قسّمها على دفعات",tmS:"قسّمها على دفعات",
@@ -840,7 +855,7 @@ const T={
   ofK:"Offers & announcements",ofH:"Limited-time offers",oeH:"Exclusive offers… for a limited time",oeP:"Discounts and gifts for a short time only. See the current offers before the clock runs out.",oeB:"View offers",
   mkK:"Design your own thobe",mkH:"Choose your details… and see them live",mkL:"Once we have your measurements, pick the colour and details you like, then send us your order card in one tap.",orH:"Your order card",mrefL:"Measurement number or name (if any)",send:"Send my choices on WhatsApp",save:"Save to my wardrobe",saved:"Saved ✓",mkN:"Embroidery and the final fabric are confirmed with you in the shop. “My wardrobe” is saved on your device so you can come back anytime.",
   exK:"Exclusively in store",exH:"Private designs… never shown online",exP:"We keep special models and designs for our customers. Visit us to see them in person — and make sure your thobe looks like no one else's.",exB:"Visit our shop",
-  stK:"Our story",stH:"From an idea… to a thobe worthy of you",fbK:"Fabric library",fbH:"Every season has its fabric",fbL:"Tap any fabric to enlarge it. See and feel the full collection in our shop.",sum:"Summer",win:"Winter",fbN:"Fabrics shown are illustrative examples.",
+  stK:"Our story",stH:"From an idea… to a thobe worthy of you",fbK:"Fabric library",fbH:"Every season has its fabric",fbL:"Tap any fabric to enlarge it. See and feel the full collection in our shop.",sum:"Summer",win:"Winter",fbN:"Price is set in the shop after you choose the fabric. Ask about any fabric on WhatsApp.",
   jrK:"Your thobe's journey at Eleganza",jrH:"From fabric… to your door",jrL:"Every thobe goes through six stages before it reaches you — ask us on WhatsApp anytime where yours is.",
   dlK:"Timing & delivery",dlH:"Your thobe, delivered to your door",durH:"Tailoring time",delH:"Delivery",polH:"Alteration & exchange policy",fqK:"FAQ",fqH:"Everything you want to know",
   ctK:"Contact us",ctH:"Choose your way… and tap",locL:"Address",hrsL:"Opening hours",pyK:"Pay in instalments",pyH:"Your thobe now… pay at your pace",pyL:"Split your order into payments with Tabby and Tamara.",tbS:"Split it into payments",tmS:"Split it into payments",
@@ -1015,7 +1030,9 @@ const big=col=>texture(col).replace(/3px\)/g,"9px)").replace(/1px,transparent 1p
 function fabrics(){
   FL=lines(C.fabrics);const sn=t("seasons")[season];
   const L=FL.map((f,i)=>[f,i]).filter(([f])=>f[0]===sn);
-  $("fgrid").innerHTML=L.map(([f,i])=>'<div class="fwrap rv"><button type="button" class="fab-card" data-i="'+i+'"><div class="tex" style="'+texture(fcol(f))+'"></div><div class="t"><h3>'+esc(f[1])+'</h3><p>'+esc([f[2],f[3]].filter(Boolean).join(" · "))+'</p></div></button><label class="cmpbtn"><input type="checkbox" data-c="'+i+'"'+(CMP.includes(i)?" checked":"")+'> '+t("compare")+'</label></div>').join("")||'<p class="note">'+t("noFab")+'</p>';
+  const FIMG={"ياباني عاجي":"japanese-ivory","ياباني كريمي":"japanese-cream","ياباني رملي":"japanese-sand","ياباني لؤلؤي":"japanese-pearl","كشميري فحمي":"kashmiri-charcoal","كشميري كحلي":"kashmiri-navy","كشميري بني":"kashmiri-brown","كشميري رمادي دافئ":"kashmiri-taupe"};
+  $("fgrid").innerHTML=L.map(([f,i])=>{const im=FIMG[f[1]];const tex=im?'<div class="tex"><img src="img/fabrics/'+im+'.jpg" alt="قماش '+esc(f[1])+'" loading="lazy"></div>':'<div class="tex" style="'+texture(fcol(f))+'"></div>';
+    return '<div class="fwrap rv"><button type="button" class="fab-card" data-i="'+i+'">'+tex+'<div class="t"><h3>'+esc(f[1])+'</h3><p>'+esc([f[2],f[3]].filter(Boolean).join(" · "))+'</p></div></button><a class="fab-wa" target="_blank" rel="noopener" href="'+wa(t("fabMsg")+f[1])+'">اسأل عن هذا القماش واتساب</a><label class="cmpbtn"><input type="checkbox" data-c="'+i+'"'+(CMP.includes(i)?" checked":"")+'> '+t("compare")+'</label></div>'}).join("")||'<p class="note">'+t("noFab")+'</p>';
   compare();watch();
 }
 $("fgrid").addEventListener("click",e=>{const b=e.target.closest(".fab-card");if(!b)return;const f=FL[+b.dataset.i];
@@ -1251,6 +1268,6 @@ $("reset").addEventListener("click",()=>{CD={...DEF};fillForm();$("msg").textCon
 <script src="extras.js?v=9" defer></script>
 <script src="confirm.js?v=1"></script><script>ELGCONFIRM.add(["#save","حفظ ونشر التعديلات على الموقع؟\nتطلع للزوار خلال دقايق."],["#reset","استرجاع المحتوى الأصلي؟\nتضيع التعديلات اللي ما انحفظت.",{danger:true}]);</script>
 <!-- مساعد MyChatBot موقوف (30 نوفمبر 2026). للإرجاع: widget_id "eleganza-site"، assistant 46224 -->
-<script src="more.js?v=2" defer></script><script src="fx/tailor.js?v=1" defer></script><script src="fx/cloth.js?v=1" defer></script><script src="fx/thread.js?v=1" defer></script>
+<script src="more.js?v=2" defer></script><script src="eleganza-2026.js?v=1" defer></script><script src="fx/tailor.js?v=1" defer></script><script src="fx/cloth.js?v=1" defer></script><script src="fx/thread.js?v=1" defer></script>
 </body>
 </html>
